@@ -17,21 +17,26 @@
   their summary before closing the page.
 
   ROUTE:     the main menu explains the site. The arcade (five finished games to play and open up) is
-             always available. Then come eight levels, then "My Game" (learners program a small playable game), then a test.
-             My Game and the test open after level 8. In My Game, learners make their own variables
-             under Settings (any of five types) and use them in every rule. The game can be shown
-             in 3D or flat 2D. 3D needs WebGL and falls back to 2D without it.
-  LECTURERS: "Lecturer controls" in the footer opens any level, My Game or the test, and
-             resets progress.
-  SHARING:   "Share my game" turns a game into a code that classmates paste into the arcade. The code
-             holds only the game and an optional "Made by" name. Codes are checked block by block when
-             they are opened, so a code cannot run anything on the page.
-  REWARDS:   each level, the test and the full arcade earn an outfit for the player. Outfits are for
-             looks only, and none of them depend on speed or marks.
-  LEARNING:  each level starts with short lessons on its new data types and blocks. All of them
-             stay available under "Block guide".
-  EDITING:   level content is in the LEVELS array, lessons in LESSONS, game goals in GOALS, test
-             questions in QUIZ, arcade games in ARCADE, outfits in HATS.
+             always available. Then come ten levels. "My Game" (learners program a small playable game)
+             opens after level 8, and the test opens after level 10. In My Game, learners make their own
+             variables under Settings, write their own function, and can read every rule as a Blueprint
+             and as Unity C#. The game shows in 3D or flat 2D. 3D needs WebGL and falls back to 2D.
+  BUG LAB:   broken versions of the levels. Learners make each bug happen, find the block to blame, then
+             fix it. Each one opens when its level is solved.
+  WARM-UP:   three questions from earlier levels, on the main menu. Anything a learner got wrong comes back first,
+             then whatever they have not seen for longest. It makes a good lesson starter.
+  LECTURERS: "Lecturer controls" in the footer opens any part, copies a link to it for your class,
+             and resets progress. Links need the page to be on a web address. They end in #level-3,
+             #bug-lab, #arcade, #game or #test. A link opens that part, even if it is still locked.
+  SHARING:   "Share my game" turns a game into a code or a link for classmates. It holds only the game and
+             an optional "Made by" name. Games are checked block by block when they are opened, so a
+             code cannot run anything on the page.
+  REWARDS:   each level, the Bug lab, the test and the full arcade earn an outfit for the player. Outfits are
+             for looks only, and none of them depend on speed or marks.
+  LEARNING:  each level starts with short lessons on its new ideas. All of them stay available under
+             "Block guide". Wrong answers explain the mistake behind them.
+  EDITING:   level content is in the LEVELS array, lessons in LESSONS, bugs in BUGS, game goals in GOALS,
+             test questions in QUIZ, arcade games in ARCADE, outfits in HATS.
 -->
 <html lang="en-GB">
 <head>
@@ -85,17 +90,18 @@ button:disabled{cursor:not-allowed}
 .link:hover{color:var(--ink)}
 
 /* Header and footer */
-.top{display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap;padding:10px clamp(16px,3vw,40px);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:10px clamp(16px,3vw,40px);border-bottom:1px solid var(--line)}
 #homeBtn{padding:4px 14px;min-height:38px}#homeBtn[aria-current]{background:var(--solid);color:var(--on-solid)}
-.levels{display:flex;gap:6px;list-style:none;margin:0;padding:0}
-.levels button{width:38px;height:38px;border-radius:6px;border:2px solid var(--line);background:var(--card);font-weight:600;position:relative}
+.levels{display:flex;gap:4px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.levels button{width:36px;height:38px;padding:0;border-radius:6px;border:2px solid var(--line);background:var(--card);font-weight:600;position:relative}
 .levels button:hover:not(:disabled){border-color:var(--ink)}
 .levels button:disabled{color:var(--muted);background:var(--soft);border-style:dashed}
 .levels button.done{border-color:var(--ink)}
+.levels button.done{padding-right:10px}.levels li:nth-child(n+10) button{width:44px}
 .levels button.done::after{content:"";position:absolute;right:4px;top:4px;width:8px;height:4px;border:solid var(--edge);border-width:0 0 2px 2px;transform:rotate(-45deg)}
 .levels button[aria-current]{background:var(--solid);color:var(--on-solid);border-color:var(--ink)}
 .levels button[aria-current].done::after{border-color:var(--on-solid)}
-.top .end{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.top .end .btn{padding:4px 13px;min-height:38px}#themeBtn[aria-pressed=true]{box-shadow:inset 0 -3px var(--solid)}
+.top .end{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}.top .end .btn{padding:4px 11px;min-height:38px}#themeBtn[aria-pressed=true]{box-shadow:inset 0 -3px var(--solid)}
 main{flex:1;width:100%;max-width:1480px;margin:0 auto;padding:22px clamp(16px,3vw,40px) 48px}
 footer{border-top:1px solid var(--line);padding:10px clamp(16px,3vw,40px);font-size:.9rem;color:var(--muted)}
 .lect{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 0 14px}
@@ -325,7 +331,7 @@ dialog .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 
 /* My Game */
 .navs{display:flex;gap:6px}
-.navs .btn{padding:4px 14px;min-height:38px;margin:0}
+.navs .btn{padding:4px 11px;min-height:38px;margin:0}
 .navs .btn[aria-current]{background:var(--solid);color:var(--on-solid)}
 main:has(.studio){max-width:1900px}
 .studio{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:20px;align-items:start}
@@ -478,7 +484,7 @@ main:has(.studio){max-width:1900px}
 /* Lessons */
 .card{max-width:1080px}
 .learn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px 40px;align-items:start;margin-top:8px}
-.learn>:only-child{grid-column:1/-1}
+.learn{grid-template-areas:"tx demo" "ask demo";grid-template-rows:auto 1fr}.learn.solo{grid-template-columns:minmax(0,72ch);grid-template-areas:"tx" "ask"}.learn .tx{grid-area:tx}.learn .demo{grid-area:demo}.learn .ask{grid-area:ask}
 .lh{display:flex;gap:12px;align-items:center;font-size:1.8rem;color:var(--c,var(--ink))}
 .lh .g svg{width:28px;height:28px}.lh .g svg *{fill:var(--c)}
 .is{font-size:1.22rem;margin:10px 0 18px}
@@ -514,14 +520,40 @@ main:has(.studio){max-width:1900px}
 .cells .now{box-shadow:0 0 0 5px var(--signal)}
 .inside{border:2px dashed var(--edge);border-radius:10px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start}
 .inside>b{flex:1 0 100%}
-.ask{margin:22px 0 18px;border-top:1px solid var(--line);padding-top:16px}
-.answers{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
-.answers .btn{text-align:left}
+.ask{margin:0;border-top:1px solid var(--line);padding-top:16px}#warmQ .ask{border:0;margin-top:10px}#warmQ .ask h3{font:600 1.4rem/1.3 var(--display);margin-bottom:14px}
+.answers{display:grid;gap:8px;margin-top:10px}
+.answers .btn{text-align:left;font-weight:500}
 .answers .yes{background:var(--win);color:#fff!important;border-color:var(--win)}
 .answers .tried{border-style:dashed;color:var(--muted)}
 .fb{min-height:1.6em;margin-top:10px}
 @keyframes runby{to{transform:translateX(250px)}}
 .run-by{animation:runby linear infinite}
+
+@media(max-width:560px){.top{gap:8px}.top>*{width:100%}#homeBtn{width:auto}.levels{flex-wrap:nowrap}.levels li{flex:1}.levels li button,.levels li:nth-child(n+10) button{width:100%;padding:0}.levels li button.done{padding:0;border-bottom-width:5px}.levels button.done::after{display:none}.steps{flex-wrap:nowrap}.steps li{padding:8px 7px;font-size:.93rem}.navs .btn,.top .end .btn{flex:auto;padding:4px 5px;font-size:.92rem;white-space:nowrap}.top .end,.navs{gap:6px;margin:0;flex-wrap:nowrap}}
+
+pre,code,pre *,code *{font-variant-ligatures:none}   /* some code fonts draw <= as one symbol, which nobody can type */
+
+/* Bug lab */
+.said::before{content:"\201c"}.said::after{content:"\201d"}
+.cabs li>.scene{flex:none;border:0;border-bottom:1px solid var(--line);border-radius:0}.cabs li.off{border:2px dashed var(--line);background:none}.cabs li.off .scene{opacity:.45}.cabs li.off h2,.cabs li.off .said{color:var(--muted)}
+.steps{gap:0;flex-wrap:wrap}.steps li{border-bottom:4px solid var(--line);padding:8px 18px;font-weight:600;color:var(--muted)}.steps li.was,.steps li[aria-current]{color:var(--ink);border-color:var(--ink)}.steps li[aria-current]{background:var(--signal-soft)}
+.steps li.was::before{content:"";display:inline-block;width:11px;height:5px;border:solid var(--ink);border-width:0 0 3px 3px;transform:rotate(-45deg);margin:0 9px 4px 0}
+.node.ruled{border-style:dashed}.node.ruled h3,.node.ruled .pins,.node.ruled .does{opacity:.45}.node.ruled::before{content:"Not this one";position:absolute;right:-2px;bottom:calc(100% + 5px);font:600 .82rem var(--body);color:var(--ink);background:var(--card);border:1px solid var(--edge);padding:0 7px;border-radius:4px;z-index:3}
+.cover:disabled{color:inherit;cursor:default}.node:has(.cover:disabled:hover){background:var(--card)}
+#bugEnd .exp{max-width:80ch}#bugEnd .eng{margin-top:12px}
+.region{margin:-28px -18px -18px;border:2px dashed var(--muted);border-radius:12px;pointer-events:none;align-self:stretch}.region b{display:block;padding:3px 14px;font-size:.92rem;color:var(--muted)}
+
+/* Matching each block to its line of code */
+.match{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px 28px;margin-top:14px}.tr h3{font-size:1.2rem;margin-top:6px}.match h4{margin:0 0 6px;font-size:1rem}
+.slots{list-style:none;margin:0;padding:0}.slots li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:center;border-top:1px solid var(--line);padding:9px 0}.slots .bp{padding:0}
+.drop{border:2px dashed var(--muted);border-radius:6px;background:none;min-height:54px;padding:8px 12px;text-align:left;color:var(--muted)}.drop:hover:not(:disabled){border-color:var(--ink)}.drop.has{border-style:solid;color:var(--ink);background:var(--soft)}.slots .ok .drop{border-color:var(--win);border-left-width:8px;color:var(--ink)}
+.drop code,.bank code{font:.88rem/1.5 var(--code);white-space:pre-wrap;overflow-wrap:anywhere;display:block}
+.bank{display:grid;gap:8px;align-content:start;position:sticky;top:12px}.bank .chip{text-align:left;font-weight:400}.bank .chip.held{pointer-events:none;position:relative;z-index:9;box-shadow:0 8px 20px #0004}
+.tr .bar .btn{margin-top:0}.mnote{font-weight:600}
+@media(max-width:900px){.match{grid-template-columns:minmax(0,1fr)}.match>:last-child{order:-1}.bank{position:static}}
+@media(max-width:560px){.slots li{grid-template-columns:minmax(0,1fr);gap:6px}}
+#ruleRows{margin-top:4px}#ruleRows>.note{max-width:80ch;margin-bottom:8px}.full #ruleCode{display:none}.fnote{margin-bottom:8px}
+.lect .lnk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-basis:100%}.lect .txt{width:auto;max-width:100%;padding:5px 8px}
 
 /* Block guide */
 #guide{width:min(1120px,95vw);height:min(760px,92vh);padding:0;overflow:hidden}
@@ -544,7 +576,7 @@ main:has(.studio){max-width:1900px}
 .btn:active:not(:disabled),.chip:active,.opts button:active{transform:translateY(1px) scale(.985)}
 input[type=range]{min-height:32px}
 #gMute[aria-pressed=false]{text-decoration:line-through;color:var(--muted)}
-@media(max-width:820px){.learn{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){.learn{grid-template-columns:minmax(0,1fr);grid-template-areas:"tx" "demo" "ask"}}
 @media(max-width:640px){.gwrap{grid-template-columns:minmax(0,1fr);grid-template-rows:150px 1fr}.gwrap nav{border-right:0;border-bottom:1px solid var(--line)}}
 @media(prefers-reduced-motion:reduce){.run-by{animation:none}.btn,.chip{transition:none}}
 </style>
@@ -597,6 +629,7 @@ const action = (id, title, does, c, r, run, extra) => Object.assign({id, title, 
 const guy = (x, y, down) => `<g transform="translate(${x} ${y})${down ? " rotate(90 13 30)" : ""}"><g class="guy"><rect width="26" height="46" rx="13" fill="var(--hero)"/><rect x="11" y="10" width="15" height="8" rx="4" fill="var(--card)"/></g></g>`;
 const floor = '<path d="M0 116h300" stroke="var(--muted)" stroke-width="2"/>';
 const bar = (x, y, w, v) => `<rect x="${x}" y="${y}" width="${w}" height="14" rx="3" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><rect x="${x+2}" y="${y+2}" width="${Math.max(0, Math.min(100, v || 0)) / 100 * (w - 4)}" height="10" fill="var(--int)"/>`;
+const metres = n => `${show(n)} ${n === 1 ? "metre" : "metres"}`;
 const txt = (x, y, s, a) => `<text x="${x}" y="${y}" text-anchor="${a || "middle"}">${esc(s)}</text>`;
 
 /* ---------- Levels ----------
@@ -933,7 +966,91 @@ const LEVELS = [
     [["If the component is on this same object", [["ref","Drag it from the Components panel into the graph"]]], "Health myHealth = GetComponent<Health>();"]],
   just:["Why do you check the component is there before using it?", "You could start with: Not every object has…"],
   reflect:["Why is it useful for the trap to look for Health, and not for \"the player\"?", "You could start with: If I added an enemy with Health…"]
+},
+{
+  title:"Write it once", concept:"Functions and parameters", cols:4, gap:40, pace:850,
+  brief:"Slimes take 10 HP and lava takes 40. Both should hurt the player, then check for a KO. Build that rule once, as a function, and let both of them call it.",
+  predict:{q:"Slimes and lava both hurt the player, but by different amounts. How many Take damage functions do you need?",
+    opts:["One, because the amount can be handed over each time", "Two, one for each kind of danger", "One for every amount of HP"], right:0,
+    after:"One function is enough. The only thing that changes is the Amount, so whoever calls the function hands it over."},
+  task:"Finish the function in the lower half, then make both dangers call it with their own Amount.",
+  region:{r:3, span:2, title:"Inside the function"},
+  nodes:[
+    event("slime", "Slime touches player", 1, 1), value("ten", "10", "int", 10, 2, 1), event("lava", "Player steps in lava", 1, 2), value("forty", "40", "int", 40, 2, 2),
+    {id:"c1", title:"Call Take damage", does:"For the slime", kind:"call", fn:"fn", c:3, r:1, ins:[IN, P("amt","int","Amount")], outs:[OUT]},
+    {id:"c2", title:"Call Take damage", does:"For the lava", kind:"call", fn:"fn", c:3, r:2, ins:[IN, P("amt","int","Amount")], outs:[OUT]},
+    {id:"fn", title:"Take damage", does:"Runs when something calls it", kind:"entry", c:1, r:3, ins:[], outs:[OUT, P("amt","int","Amount")]},
+    action("hurt", "Lower HP", "HP = HP \u2212 Amount, never below 0", 2, 3, (s, read) => { const a = s.hp, n = read("n"); s.hp = Math.max(0, a - n); return `HP goes from ${show(a)} to ${show(s.hp)}.`; }, {ins:[IN, P("n","int","Amount")], outs:[OUT]}),
+    branch("br", "KO check", 3, 3),
+    action("ko", "Show KO screen", "KO = true", 4, 3, s => { s.ko = true; return "The KO screen appears."; }),
+    {id:"low", title:"HP at most 0?", kind:"cmp", c:2, r:4, op:"<=", lit:0, key:"hp", ins:[], outs:[P("v","bool","Answer")]}
+  ],
+  start:["slime.out>c1.in", "fn.out>hurt.in", "low.v>br.c"],
+  vars:[["hp","HP","int"],["ko","KO","bool"]],
+  cases:[["slime",100,"Slime at 100 HP: down to 90",90],["lava",100,"Lava at 100 HP: down to 60",60],["lava",30,"Lava at 30 HP: 0 and a KO",0],["slime",10,"Slime at 10 HP: 0 and a KO",0]].map(([by, hp, label, end]) => ({
+    label, init:{hp, ko:false, by}, events:[by], goal:(s, r) => {
+      const who = by === "slime" ? "The slime" : "The lava", want = by === "slime" ? 10 : 40, call = r.visited.find(v => v === "c1" || v === "c2"), hits = r.visited.filter(v => v === "hurt").length;
+      if (!call) return {at:by, why:`${who} touched the player, but this event does not call Take damage. The function is ready and waiting, and nobody asked it to run.`};
+      if (!hits) return {at:"fn", why:"The function was called, but its Then pin does not reach Lower HP. The function ran and did nothing."};
+      if (hits > 1) return {at:"hurt", why:`Lower HP ran ${hits} times from a single touch. Look for a wire that sends the signal through it again.`};
+      if (hp - s.hp !== Math.min(hp, want)) return r.sent[call].amt !== want ? {at:call, why:`${who} should take ${want} HP, but HP went from ${hp} to ${s.hp}. The function did as it was told. Look at the Amount this call handed over.`}
+        : {at:"hurt.n", why:`This call handed over ${want}, but Lower HP took ${hp - s.hp}. Inside the function, use the Amount that came in, not a fixed number.`};
+      if (!s.hp && !r.visited.includes("br")) return {at:"hurt.out", why:"HP reached 0, but nobody checked. Put the KO check inside the function, straight after Lower HP, and every caller gets it for free."};
+      if (!s.hp && !s.ko) return {at:"br", why:"HP reached 0 and the check ran, but the KO screen never appeared. Look at when the check happens, and where its True pin leads."};
+      if (s.hp && s.ko) return {at:"ko", why:`The KO screen appeared with ${s.hp} HP left. Only the True pin on the KO check should lead to it.`};
+    }})),
+  scene:s => floor + (s.by === "lava" ? '<path d="M96 116q6-10 14-4 8-12 18-2 10-10 20 0 10-10 20 1 8-9 16-1 8-4 12 6z" fill="var(--fire)"/>' : '<g fill="var(--float)" stroke="var(--ink)" stroke-width="2"><path d="M196 116q-4-30 22-30t22 30z"/></g><circle cx="210" cy="101" r="2.500" fill="var(--ink)"/><circle cx="225" cy="101" r="2.500" fill="var(--ink)"/>')
+    + guy(137, s.by === "lava" ? 62 : 70, s.ko) + bar(20, 14, 150, s.hp) + txt(180, 26, "HP " + show(s.hp), "start") + (s.ko ? '<rect x="222" y="40" width="62" height="36" rx="4" fill="var(--solid)"/><text x="253" y="64" text-anchor="middle" style="fill:var(--on-solid);font-size:18px">KO</text>' : ""),
+  hints:["There are two jobs here. The top half decides who calls the function and with what. The lower half decides what the function does.",
+    "Amount comes in at the top, on each Call block. Inside the function it comes back out of the Take damage block, and that is the value Lower HP needs.",
+    "Wire 10 and 40 to the two Amount pins, and Player steps in lava to its Call block. Inside the function, wire Amount to Amount on Lower HP, Lower HP to KO check, and True to Show KO screen."],
+  par:"A Blueprint function and a C# method both have a name, a list of inputs, and a body. The body is written once and called from as many places as you like.",
+  rows:[
+    [["Function: Take Damage", [["int","Input: Amount"]]], "void TakeDamage(int amount)\n{"],
+    [["Set HP", [["int","Max (Integer): HP \u2212 Amount, 0"]]], "    hp = Mathf.Max(hp - amount, 0);"],
+    [["Branch, then Show KO Screen", [["bool","Condition from HP <= 0"],["exec","From True"]]], "    if (hp <= 0)\n        ShowKOScreen();\n}"],
+    [["Take Damage, called when the slime touches", [["exec","From the slime's event"],["int","Amount: 10"]]], "TakeDamage(10);"],
+    [["Take Damage, called when stepping in lava", [["exec","From the lava's event"],["int","Amount: 40"]]], "TakeDamage(40);"]],
+  just:["Why is one function with an Amount better than two separate rules?", "You could start with: If I found a mistake in the damage rule…"],
+  reflect:["Name one function your own game would need. What would you hand it each time?", "You could start with: My game needs a function called…"]
+},
+{
+  title:"The same speed everywhere", concept:"Delta time", cols:3, gap:40, pace:300,
+  brief:"Move speed is 4, which should mean 4 metres a second on any computer. Right now, players with faster computers move further. Make it fair.",
+  predict:{q:"One computer draws 30 frames a second and another draws 120. The player moves 1 metre on every frame. After one second, who is further ahead?",
+    opts:["Nobody, they have moved the same distance", "The player on the slower computer", "The player on the faster computer"], right:2,
+    after:"The faster computer gets four times as far, because more frames means more moves. Multiplying by Delta time fixes that: when there are more moves, each one is smaller."},
+  task:"Press Play and compare the two computers. Then use Maths to turn a speed in metres a second into a distance for one frame.",
+  nodes:[
+    Object.assign(event("tick", "Every frame", 1, 1), {outs:[OUT, P("dt","float","Delta time")], help:"delta"}), get("speed", "Move speed", "float", "speed", 1, 2),
+    {id:"sum", title:"Maths", kind:"math", two:true, dec:true, c:2, r:2, ops:MATHS, ins:[P("a","float","First number"), P("b","float","Second number")], outs:[P("v","float","Answer")]},
+    action("move", "Move forward", "Position = Position + Distance", 3, 1, (s, read) => { const d = read("n"); s.x = cap(Math.round((s.x + d) * 1000) / 1000); s.n++; return `Frame ${s.n}: the player moves ${show(d)} m, so they are now ${show(s.x)} m along.`; }, {ins:[IN, P("n","float","Distance")]})
+  ],
+  start:["tick.out>move.in", "speed.v>move.n"],
+  vars:[["speed","Move speed","float"],["dt","Delta time","float"],["x","Position","float"]],
+  cases:[[4,"Slow computer, 4 frames in a second: moves 4 metres"],[8,"Fast computer, 8 frames in a second: moves 4 metres"]].map(([f, label]) => ({
+    label, init:{speed:4, dt:1 / f, x:0, n:0, f}, events:Array(f).fill("tick"), goal:(s, r) => {
+      if (!s.n) return {at:"tick", why:"A whole second went by and the player never moved. Every frame fired, but its signal does not reach Move forward."};
+      if (s.x === 4) return;
+      if (r.vals.sum === undefined) return s.x === 1 ? {at:"move.n", why:`Each frame moved the player by Delta time alone, so they covered 1 metre in the second. Move speed was never used, so changing it would do nothing.`}
+        : {at:"move.n", why:`Move forward added the whole speed, 4 metres, on every one of ${f} frames. That is ${metres(s.x)} in one second. Speed is for a whole second, so each frame should only get its small share of it.`};
+      return {at:"sum", why:`Each frame moved ${metres(r.vals.sum)}, so after ${f} frames the player is ${metres(s.x)} along. It should be 4. A frame lasts ${s.dt} seconds. What do you do to 4 metres a second to find the distance for that long?`};
+    }})),
+  scene:s => { const at = Math.max(0, Math.min(9.5, s.x)), px = 14 + at * 25; return floor + '<path d="M126 116V52h26l-6 8 6 8h-26" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/>' + Array.from({length:11}, (_, i) => `<path d="M${26 + i * 25} 116v6" stroke="var(--muted)" stroke-width="2"/>`).join("") + guy(px, 70) + txt(10, 22, (s.f || 0) < 6 ? "Slow computer" : "Fast computer", "start") + txt(290, 22, `${show(s.x)} m`, "end") + txt(139, 44, "4 m") + (s.x > 9.5 ? txt(290, 62, "Far off the screen", "end") : ""); },
+  exp:{q:"Now the number means something. Choose a Move speed that takes the player exactly 10 metres in one second.", fields:[["speed","Move speed",0,20]], hit:s => s.x === 10, tell:s => `The player moved ${metres(s.x)} in one second.`,
+    yes:"Move speed is now truly metres a second, so a designer can type the number they want and trust it."},
+  hints:["Read what happened. How far does the player move on each frame, and how many frames are there?",
+    "Delta time is the length of one frame in seconds. With 4 frames in a second, it is 0.25. A quarter of a second should move the player a quarter of 4 metres.",
+    "Wire Move speed to First number and Delta time to Second number. Choose \"multiply by\", and wire Answer to Distance."],
+  par:"Almost every script that moves something needs this. Leave it out and your game runs at a different speed on every computer.",
+  rows:[
+    [["Event Tick", [["exec","Execution out"],["float","Delta Seconds"]]], "void Update()\n{"],
+    [["Float * Float", [["float","Move Speed"],["float","Delta Seconds"]]], "    float distance = moveSpeed * Time.deltaTime;"],
+    [["Add Actor Local Offset", [["exec","From Event Tick"],["float","Delta Location X: the answer"]]], "    transform.Translate(0, 0, distance);\n}"]],
+  just:["Why do both computers agree once you multiply by Delta time?", "You could start with: The fast computer moves the player more often, but…"],
+  reflect:["What else in a game changes a little on every frame, and would need Delta time?", "You could start with: A countdown timer…"]
 }];
+const CORE = 8;   // My Game opens after this many levels
 
 /* ---------- Runner: follows whatever wires the learner built ----------
    Shared by the levels, My Game and the test. ops holds the choices made on blocks:
@@ -950,8 +1067,8 @@ const textOf = (n, ops) => ops[n.id + "$"] ?? n.text;
 
 function runner(L, wires, ops, st, emit) {
   const W = wires.map(w => { const [f, t] = w.split(">"); return {id:w, f, t}; });
-  const r = {visited:[], ends:[], vals:{}, made:{}, item:{}};
-  let used = [], count = 0, depth = 0, total = 0;
+  const r = {visited:[], ends:[], vals:{}, made:{}, item:{}, sent:{}, args:null}, work = st.work || {n:0};   // work: how much one event has done, shared with any function it calls
+  let used = [], count = 0, depth = 0;
   const push = (node, msg, more) => { emit(Object.assign({node, msg, wires:used}, more)); used = []; };
   const halt = (at, why) => { throw {at, why, wires:used}; };
 
@@ -985,6 +1102,10 @@ function runner(L, wires, ops, st, emit) {
     }
     if (n.kind === "get") return n.vid ? varOf(st, n.vid) : st[n.key];
     if (n.kind === "event") return st[p.id];
+    if (n.kind === "entry") {
+      if (!r.args) halt(n.id + "." + p.id, `${p.label} is empty, because nothing has called ${n.title}. It only holds a value while the function is running.`);
+      return r.args[p.id];
+    }
     if (n.kind === "rand") {
       const top = Math.max(1, Math.round(numIn(n))), v = 1 + Math.floor((st.dice ? st.dice() : Math.random()) * top); r.vals[n.id] = v;
       push(n.id, `The random number from 1 to ${top} is ${v}.`); return v;
@@ -1016,7 +1137,7 @@ function runner(L, wires, ops, st, emit) {
       push(n.id, `Is it there? The answer is ${v}.`);
       return v;
     }
-    const a = n.key ? st[n.key] : read(n, "a"), b = n.text != null ? textIn(n) : numIn(n), op = n.op || (n.ops && ops[n.id] in n.ops ? ops[n.id] : "");
+    const a = n.key ? st[n.key] : read(n, "a"), b = n.two ? read(n, "b") : n.text != null ? textIn(n) : numIn(n), op = n.op || (n.ops && ops[n.id] in n.ops ? ops[n.id] : "");
     if (!op) halt(n.id, `${n.title} does not know what to do with ${show(a)} and ${show(b)} yet. Choose an operator from its menu.`);
     if (op === "/" && b === 0) halt(n.id, "A number cannot be divided by 0. Change the second number.");
     let v = {">":a > b, "<":a < b, "==":a === b, "!=":a !== b, ">=":a >= b, "<=":a <= b, "+":a + b, "-":a - b, "*":a * b, "/":n.dec ? a / b : Math.trunc(a / b)}[op];
@@ -1032,7 +1153,7 @@ function runner(L, wires, ops, st, emit) {
   };
   const run = (n, via) => {
     if (++count > 60) halt(n.id, "The signal keeps coming back to this block and never finishes. Look for a wire that leads backwards.");
-    if (++total > 3000) halt(n.id, "This rule is trying to do thousands of things at once. Lower the number on a loop, or use fewer loops inside each other.");
+    if (++work.n > 3000) halt(n.id, "This rule is trying to do thousands of things at once. Lower the number on a loop, or use fewer loops inside each other.");
     r.visited.push(n.id);
     const done = msg => { used.push(via); push(n.id, msg); };
     if (n.kind === "branch") {
@@ -1055,12 +1176,18 @@ function runner(L, wires, ops, st, emit) {
       const base = count;
       for (let i = 0; i < times; i++) { count = base; fire(n, "body"); }
       fire(n, "done");
+    } else if (n.kind === "call") {
+      const f = nodeIn(L, n.fn), arg = {}; n.ins.slice(1).forEach(p => arg[p.id] = read(n, p.id));
+      if (r.args) halt(n.id, `${f.title} is calling itself from the inside, so it would never finish. Keep the Call blocks outside the function.`);
+      done(`The call hands over ${n.ins.slice(1).map(p => `${p.label} = ${show(arg[p.id])}`).join(" and ")}.`);
+      r.sent[n.id] = r.args = arg; push(f.id, `${f.title} starts.`); fire(f, "out");
+      r.args = null; push(n.id, `${f.title} has finished, so the signal goes back to the call.`); fire(n, "out");
     } else {
       done(n.run(st, pid => read(n, pid), {num:numIn(n), text:textIn(n), opt:ops[n.id], wired:pid => wired(n, pid), out:v => r.made[n.id] = v, halt:stop(n)}));
       if (n.outs.length) fire(n, "out");
     }
   };
-  return {r, push, event:id => { const n = nodeIn(L, id); count = depth = total = 0; push(id, `Event: ${n.title}.`); fire(n, "out"); }};
+  return {r, push, event:id => { const n = nodeIn(L, id); count = depth = 0; if (!st.work) work.n = 0; push(id, `Event: ${n.title}.`); fire(n, "out"); }};
 }
 
 function simulate(L, wires, ops) {
@@ -1069,7 +1196,7 @@ function simulate(L, wires, ops) {
     const c = L.cases[ci], st = clone(c.init), R = runner(L, wires, ops, st, s => steps.push(Object.assign(s, {ci, st:clone(st)})));
     let fail = null;
     try { c.events.forEach(R.event); fail = c.goal && c.goal(st, R.r); }
-    catch (x) { if (!x.why) throw x; fail = x; }
+    catch (x) { if (!x.why) throw x; fail = Object.assign(x, {halt:true}); }
     if (fail) { R.push(fail.at.split(".")[0], "Stopped. See the message above the board.", {fail, wires:fail.wires || []}); return {steps, cases:L.cases, ok:false}; }
     R.push(null, c.goal ? "Test passed." : "Finished.", {pass:!!c.goal});
   }
@@ -1159,7 +1286,8 @@ function moveWorld(w, dt, dir) {
 }
 
 /* ---------- My Game: the blocks learners can add ---------- */
-const RULES = {start:"Game starts", action:"Player presses Space", coin:"Player touches a coin", enemy:"Player touches an enemy", medkit:"Player touches a medkit", exit:"Player touches the exit", tick:"Every second"};
+const RULES = {start:"Game starts", action:"Player presses Space", coin:"Player touches a coin", enemy:"Player touches an enemy", medkit:"Player touches a medkit", exit:"Player touches the exit", tick:"Every second", func:"My function"};
+const EVENTS = Object.keys(RULES).filter(k => k !== "func");   // My function has no event. It runs when another rule calls it.
 const TOUCH = ["coin","enemy","medkit","exit"];
 const act = (title, does, run, extra) => Object.assign({title, does, kind:"action", col:3, ins:[IN], outs:[OUT], run}, extra);
 const getter = (title, type, key, does) => ({title, kind:"get", key, col:1, info:does, ins:[], outs:[P("v", type, "Value")]});
@@ -1228,6 +1356,12 @@ const BLOCKS = {
   lose:act("Show KO screen", "Ends the game with a loss", w => { w.over = w.over || "lose"; return "The KO screen appears."; }, {outs:[], help:"action"}),
   getc:{title:"Get component", does:"Finds one part of an object", kind:"getc", col:2, ops:{Health:"Health", Movement:"Movement", Mesh:"Mesh", Collider:"Collider"}, plain:true, ins:[Object.assign(P("a","ref","From object"), {tip:TIP.object})], outs:[P("v","ref","Component")]},
   valid:{title:"Is it there?", does:"True if the reference holds something", kind:"valid", col:3, ins:[P("a","ref","Object")], outs:[P("v","bool","Answer")]},
+  call:act("Call My function", "Runs the blocks in My function", (w, read, x) => {
+    if (w.inFunc) x.halt("", "My function is calling itself from the inside, so it would never finish. Call it from a rule with an event.");
+    w.inFunc = true; w.num = x.num;
+    try { const res = runRule(w.game, "func", w); if (res.err) throw Object.assign(res.err, {rule:"func"}); w.inside.push(...res.r.visited); } finally { w.inFunc = false; }
+    return `My function ran with Number = ${show(x.num)}.`;
+  }, {num:{def:1, pin:"n"}, ins:[IN, amount("int","Number")], help:"func"}),
   toggle:act("Switch component", "Turns the target on or off", (w, read, x) => {
     const c = theComp(read, x.halt, "", "Switch component");
     if (!x.opt) x.halt("", "Choose on or off from the menu on this block.");
@@ -1236,7 +1370,7 @@ const BLOCKS = {
   }, {ins:[IN, target("")], ops:{off:"off", on:"on"}, plain:true, help:"comp"})
 };
 const PALETTE = [["Get: read a value", ["score","left","time","hp","getspeed"]], ["Set: change a value", ["points","setscore","health","sethp","clamp","speed"]],
-  ["Decide", ["branch","cmp","math","logic","not","rand","valid"]], ["Repeat", ["repeat","each","all"]], ["Objects and components", ["player","getc","toggle","jump","remove","place"]],
+  ["Decide", ["branch","cmp","math","logic","not","rand","valid"]], ["Repeat", ["repeat","each","all"]], ["Functions", ["call"]], ["Objects and components", ["player","getc","toggle","jump","remove","place"]],
   ["Spawn", ["coin","enemy","medkit"]], ["Game", ["message","join","win","lose"]]];
 
 /* ---------- My Game: the learner's own variables ----------
@@ -1274,8 +1408,9 @@ function varName(vars, want, self) {
 }
 /* The same variable written in each engine. */
 const csName = n => { const w = n.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean), t = w.map((x, i) => i ? x[0].toUpperCase() + x.slice(1) : x[0].toLowerCase() + x.slice(1)).join(""); return /^[a-z]/.test(t) ? t : "value" + t; };
-const csLine = v => `public ${({int:"int", float:"float", bool:"bool", string:"string", ref:"GameObject"})[v.type]} ${csName(v.name)}${v.type === "ref" ? "" : " = " + (v.type === "string" ? JSON.stringify(v.start) : v.type === "float" ? v.start + "f" : v.start)};`;
-const ueLine = v => `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${v.type === "ref" ? "Actor, Object Reference" : TYPES[v.type].name}${v.type === "ref" ? "" : `, default ${v.type === "string" ? show(v.start) : v.start}`}`;
+const csLine = (v, kind) => `public ${({int:"int", float:"float", bool:"bool", string:"string", ref:kind || "GameObject"})[v.type]} ${csName(v.name)}${v.type === "ref" ? "" : " = " + (v.type === "string" ? JSON.stringify(v.start) : v.type === "float" ? v.start + "f" : v.start)};`;
+const REF_UE = {Health:"BP_Health", Movement:"Character Movement Component", MeshRenderer:"Static Mesh Component", Collider:"Primitive Component"};
+const ueLine = (v, kind) => `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${v.type === "ref" ? (REF_UE[kind] || "Actor") + ", Object Reference" : TYPES[v.type].name}${v.type === "ref" ? "" : `, default ${v.type === "string" ? show(v.start) : v.start}`}`;
 
 /* Compare, Maths and Join text take on the type of whatever is wired in, as Unreal's operator nodes do. */
 function adapt(nodes, wires) {
@@ -1307,7 +1442,7 @@ function blankGame() {
 }
 /* Turns saved blocks into the same shape as a level, so the board and runner can use them. */
 function ruleLevel(ev, rule, vars) {
-  return {cols:4, gap:34, edit:true, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, vars), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", RULES[ev], 1, 1), {x:n.x, y:n.y}, !TOUCH.includes(ev) ? {} : {outs:[OUT, P("touched", "ref", "Touched " + ev)]})), rule.wires)};
+  return {cols:4, gap:34, edit:true, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, vars), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", RULES[ev], 1, 1), {x:n.x, y:n.y}, ev === "func" ? {outs:[OUT, P("num", "int", "Number")], help:"func"} : !TOUCH.includes(ev) ? {} : {outs:[OUT, P("touched", "ref", "Touched " + ev)]})), rule.wires)};
 }
 /* Brings games saved by earlier versions up to date, and drops anything damaged. */
 function fixGame(g) {
@@ -1322,6 +1457,7 @@ function fixGame(g) {
   g.best = g.best || null; return g;
 }
 function runRule(game, ev, w) {
+  if (!w.inFunc) Object.assign(w, {game, work:{n:0}, inside:[]});   // inside: the blocks that ran in My function
   const steps = [], rule = game.rules[ev], R = runner(ruleLevel(ev, rule, game.cfg.vars), rule.wires, rule.ops, w, s => steps.push(s));
   let err = null;
   try { R.event("ev"); } catch (x) { if (!x.why) throw x; err = x; }
@@ -1333,8 +1469,9 @@ function trial(game, ev, setup) {
   const w = makeWorld(game.cfg);
   w.dice = () => .5; if (TOUCH.includes(ev)) { let t = w.things.find(o => o.k === ev); if (!t) t = spawn(w, ev); w.touched = t; }
   if (setup) setup(w);
-  const t = w.touched, res = runRule(game, ev, w);
-  return Object.assign(res, {w, t, gone:t && !w.things.includes(t)});
+  if (ev === "func") Object.assign(w, {game, work:{n:0}, inside:[], inFunc:true, num:5});
+  const t = w.touched, res = runRule(game, ev, w), kinds = (rule, ids) => ids.map(id => (game.rules[rule].nodes.find(n => n.id === id) || {}).b).filter(Boolean);
+  return Object.assign(res, {w, t, gone:t && !w.things.includes(t), ran:kinds(ev, res.r.visited).concat(kinds("func", w.inside))});
 }
 const GOALS = [
   {title:"Collect each coin once", rule:"coin", text:"Coins already add 1 to the score, but they stay there and can be taken again and again. Make each one disappear.",
@@ -1357,18 +1494,21 @@ const GOALS = [
     test:g => [50, 95].every(hp => { const a = trial(g, "medkit", w => w.hp = hp); return !a.err && a.w.hp > hp && a.w.hp <= 100 && a.gone; })},
   {title:"Send in a wave", rule:"start", text:"Add at least three more coins or enemies, using a single Spawn block and a loop. You can use any rule you like.",
     hint:"Add Repeat, and wire its Loop body to a Spawn block. The number on Repeat sets how many.",
-    test:g => Object.keys(RULES).some(ev => { const a = trial(g, ev); return !a.err && a.w.spawned >= 3 && a.r.visited.some(id => { const n = g.rules[ev].nodes.find(x => x.id === id); return n && (n.b === "repeat" || n.b === "each"); }); })},
+    test:g => EVENTS.some(ev => { const a = trial(g, ev); return !a.err && a.w.spawned >= 3 && a.ran.some(b => b === "repeat" || b === "each"); })},
   {title:"Control a component", rule:"enemy", text:"Reach into an object and switch one of its components off. For example, an enemy that hits you could freeze, or vanish but stay dangerous.",
     hint:"Wire Touched enemy to a new Get component and choose Movement. Wire that to Switch component, set to off. Then wire the event flow through it.",
-    test:g => Object.keys(RULES).some(ev => { const a = trial(g, ev); return !a.err && a.w.switched > 0; })},
+    test:g => EVENTS.some(ev => { const a = trial(g, ev); return !a.err && a.w.switched > 0; })},
   {title:"Make your own variable", rule:"set", text:"Your game can only remember what you give it a variable for. In Settings, add one of your own, such as Lives. Then use its Set or Change block in any rule.",
     hint:"Open Settings and select Add a variable. Then open a rule, select Add a block, and your variable is at the top of the list. Wire the event flow through its Set or Change block.",
-    test:g => g.cfg.vars.length > 0 && Object.keys(RULES).some(ev => { const a = trial(g, ev); return !a.err && writes(g, ev).some(id => a.r.visited.includes(id)); })},
+    test:g => g.cfg.vars.length > 0 && EVENTS.some(ev => { const a = trial(g, ev); return !a.err && a.ran.some(b => /^(set|add):/.test(b)); })},
   {title:"Let your variable decide", rule:"coin", text:"Now make the game act on what it remembers. Read your variable in a rule and let its value choose between two routes.",
     hint:"Add your variable's own block to read it. A Boolean can go straight into Condition on a Branch. A number or some text goes through Compare first. Something must also change the variable, or it always picks the same route.",
-    test:g => Object.keys(RULES).some(ev => decides(g, ev))}
+    test:g => EVENTS.concat(callsOf(g) ? "func" : []).some(ev => decides(g, ev))},
+  {title:"Write your own function", rule:"func", text:"Some of your blocks do the same job in more than one place. Build that job once in My function, then call it from two places, handing over a different Number each time.",
+    hint:"Damage is a good one. In My function, wire Number into Change HP, then check for 0 HP. Add Call My function to Player touches an enemy with \u221225, and to Every second with \u22121. Remember to take the old damage blocks out.",
+    test:g => g.rules.func.wires.some(w => w.startsWith("ev.num>")) && EVENTS.reduce((n, ev) => { const a = trial(g, ev); return n + (!a.err && a.w.inside.length ? new Set(a.r.visited.filter(id => g.rules[ev].nodes.some(x => x.id === id && x.b === "call"))).size : 0); }, 0) > 1}
 ];
-const writes = (g, ev) => g.rules[ev].nodes.filter(n => /^(set|add):/.test(n.b || "")).map(n => n.id);
+const callsOf = g => EVENTS.some(k => g.rules[k].nodes.some(n => n.b === "call" && g.rules[k].wires.some(w => w.endsWith(`>${n.id}.in`))));
 /* True when a Branch takes both routes depending on a variable that some rule changes. */
 function decides(g, ev) {
   const r = g.rules[ev], changed = new Set(Object.values(g.rules).flatMap(x => x.nodes.filter(n => /^(set|add):/.test(n.b || "") && x.wires.some(w => w.endsWith(`>${n.id}.in`))).map(n => n.b.split(":")[1])));
@@ -1384,7 +1524,8 @@ function decides(g, ev) {
     });
   });
 }
-const IDEAS = ["Make an Integer called Lives. Take one away at 0 HP, set HP back to 100, and only show the KO screen when Lives is 0.",
+const IDEAS = ["Make a String called Mood that starts as \"calm\". Touching a medkit sets it to \"angry\", and enemies only hurt the player when it is \"angry\". You have made a state.",
+  "Make an Integer called Lives. Take one away at 0 HP, set HP back to 100, and only show the KO screen when Lives is 0.",
   "Make a Boolean called Has key. A medkit sets it to true, and the exit only opens when it is true.",
   "Make an Integer called Combo that goes up with every coin and resets when an enemy hits. Add Combo to the score.",
   "Make an Object reference called Last enemy. Remember the enemy that hit you, then remove it when the player presses Space.",
@@ -1498,9 +1639,118 @@ function cleanGame(o) {
   g.next = next; g.tab = "set"; g.played = true; return {game:fixGame(g), by:words(o.by, 24).trim()};
 }
 
-/* ---------- Outfits: one for each level, one for the test and one for the arcade. They change the look and nothing else. ---------- */
-const HATS = [["cap","Baseball cap"],["top","Top hat"],["band","Headband"],["cone","Traffic cone"],["gem","Floating gem"],["halo","Halo"],["crate","Wooden crate"],["prop","Propeller hat"],["wizard","Wizard hat"],["crown","Gold crown"]]
-  .map(([id, name], i) => ({id, name, lv:i < LEVELS.length ? i : null, how:i < LEVELS.length ? `Solve level ${i + 1}` : i === LEVELS.length ? "Finish the test" : "Win all five arcade games"}));
+/* ---------- My Game: the same rule in each engine ----------
+   Follows the wires in the order the signal does and writes one row for each step: the Blueprint node, and the C# for it.
+   The C# belongs on the player. Values with a sum or a question in them carry op, so they get brackets when they sit inside another. */
+const UNITY = {Health:"Health", Movement:"Movement", Mesh:"MeshRenderer", Collider:"Collider"}, UNREAL = {Health:"BP_Health", Movement:"Character Movement", Mesh:"Static Mesh", Collider:"Box Collision"};
+/* The kind of thing a reference variable holds, worked out from the rules that set it. */
+function refKind(g, vid, deep = 0) {
+  const kinds = new Set();
+  Object.values(g.rules).forEach(r => r.nodes.filter(n => n.b === "set:" + vid).forEach(n => {
+    const w = r.wires.find(x => x.endsWith(`>${n.id}.n`)), from = w && r.nodes.find(x => x.id === w.split(".")[0]); if (!from) return;
+    kinds.add(from.b === "getc" ? UNITY[r.ops[from.id]] || "GameObject" : /^get:/.test(from.b || "") && deep < 4 ? refKind(g, from.b.split(":")[1], deep + 1) : "GameObject");
+  }));
+  return kinds.size === 1 ? [...kinds][0] : "GameObject";
+}
+function translate(g, ev) {
+  const r = g.rules[ev], lv = ruleLevel(ev, r, g.cfg.vars), node = id => nodeIn(lv, id), kindOf = id => (r.nodes.find(n => n.id === id) || {}).b, src = {}, next = {};
+  r.wires.forEach(w => { const [f, t] = w.split(">"); if (pinIn(lv, f).p.type === "exec") next[f] = t.split(".")[0]; else src[t] = f; });
+  if (!next["ev.out"]) return null;
+  const rows = [], parts = new Map(), yours = new Set(), vars = new Set(), named = new Map(), made = new Map(), pad = d => "    ".repeat(d);
+  const lit = (v, float) => float ? v + "f" : String(v), wrap = x => x.op ? `(${x.cs})` : x.cs, wrapU = x => x.op ? `(${x.ue})` : x.ue, none = {cs:"/* nothing wired in */", ue:"nothing wired in"};
+  const val = (n, pid, deep) => { const from = src[n.id + "." + pid]; return !from ? null : deep > 20 ? none : out(...from.split("."), (deep || 0) + 1); };
+  const amount = (n, float, deep) => { const w = n.num.pin && val(n, n.num.pin, deep), v = numOf(n, r.ops); return w || {cs:lit(v, float), ue:show(v), n:v}; };
+  const two = (a, sym, b, ueSym) => ({cs:`${wrap(a)} ${sym} ${wrap(b)}`, ue:`${wrapU(a)} ${ueSym || sign(sym)} ${wrapU(b)}`, op:true});
+  function out(id, pid, deep) {
+    const n = node(id), b = kindOf(id), get = p => val(n, p, deep) || none;
+    if (id === "ev") return pid === "touched" ? {cs:"touched.gameObject", on:"touched.", ue:"Other Actor", whose:`the ${LABEL[ev].toLowerCase()}`, type:"GameObject", name:"touched"} : {cs:"number", ue:"Number"};
+    if (n.vid) { const v = g.cfg.vars.find(x => x.id === n.vid); vars.add(v); return {cs:csName(v.name), ue:v.name, whose:v.name, type:v.type === "ref" ? refKind(g, v.id) : null}; }
+    if (n.kind === "math") return two(get("a"), r.ops[id] || "?", amount(n, n.dec, deep));
+    if (n.kind === "cmp") return two(get("a"), r.ops[id] || "?", n.text != null ? val(n, n.pin, deep) || {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))} : amount(n, n.dec, deep));
+    if (n.kind === "logic") return n.ins.length < 2 ? {cs:"!" + wrap(get("a")), ue:"NOT " + wrapU(get("a"))} : two(get("a"), r.ops[id] === "and" ? "&&" : r.ops[id] === "or" ? "||" : "?", get("b"), r.ops[id] === "or" ? "OR" : "AND");
+    if (n.kind === "rand") { const a = amount(n, false, deep); return {cs:`Random.Range(1, ${a.n != null ? a.n + 1 : wrap(a) + " + 1"})`, ue:`Random Integer in Range, 1 to ${a.ue}`}; }
+    if (n.kind === "join") { const t = textOf(n, r.ops), a = get("a"); return {cs:`${JSON.stringify(t)} + ${wrap(a)}`, ue:`Append ${show(t)} and ${wrapU(a)}`, op:true}; }
+    if (n.kind === "valid") { const a = get("a"); return {cs:`${a.cs} != null`, ue:`Is Valid: ${a.ue}`, op:true}; }
+    if (n.kind === "loop") return Object.assign({type:"GameObject"}, named.get(id) || none);
+    if (n.kind === "getc") {
+      const a = val(n, "a", deep), want = r.ops[id]; if (!a || !want) return {cs:"/* choose an object and a component */", ue:"not finished yet"};
+      if (want === "Health" || want === "Movement") yours.add(want);
+      const call = `${a.on != null ? a.on : a.cs + "."}GetComponent<${UNITY[want]}>()`, mine = {ue:`${want} on ${a.whose || a.ue}`, type:UNITY[want]}; if (!a.name) return Object.assign(mine, {cs:call});
+      const name = a.name + want; parts.set(name, [["Get Component by Class: " + UNREAL[want], [["ref", "Target: " + a.ue]]], `${pad(1)}${UNITY[want]} ${name} = ${call};`]); return Object.assign(mine, {cs:name});
+    }
+    if (b === "player") return {cs:"gameObject", on:"", ue:"Self", whose:"the player", type:"GameObject", name:"player"};
+    if (b === "all") { const k = r.ops[id]; return k ? {cs:`GameObject.FindGameObjectsWithTag("${LABEL[k]}")`, ue:`Get All Actors of Class: BP_${LABEL[k]}`, each:k} : none; }
+    if (b === "hp" || b === "getspeed") { const t = get("t"), w = b === "hp" ? "hp" : "speed"; return {cs:`${t.cs}.${w}`, ue:`${w === "hp" ? "HP" : "Speed"} from ${t.ue}`}; }
+    if (["coin","enemy","medkit"].includes(b)) return {cs:made.get(id) || none.cs, ue:"Return Value of Spawn Actor", whose:"the new " + b, type:"GameObject"};
+    return {score:{cs:"score", ue:"Score"}, left:{cs:"coinsLeft", ue:"Coins Left"}, time:{cs:"seconds", ue:"Seconds"}}[b] || none;
+  }
+  /* What one action block becomes: the node, its pins, and the line of code. */
+  function step(n, b) {
+    const t = n.ins.some(p => p.id === "t") ? val(n, "t") : {}, tp = t && t.ue ? [["ref", "Target: " + t.ue]] : [], a = n.num ? amount(n, b === "speed" || (n.vid && n.num.step)) : null, kind = a && (b === "speed" || (n.vid && n.num.step) ? "float" : "int");
+    const more = (to, name) => a.n < 0 ? [`${name} \u2212 ${show(-a.n)}`, `${to} -= ${lit(-a.n, kind === "float")};`] : [`${name} + ${wrapU(a)}`, `${to} += ${a.cs};`], own = f => { yours.add(f); return f; };
+    if (!t) return [n.title, [], `// ${n.title} has no target yet.`];
+    if (n.vid) {
+      const v = g.cfg.vars.find(x => x.id === n.vid), to = csName(v.name); vars.add(v);
+      if (/^add:/.test(b)) { const [u, c] = more(to, v.name); return ["Set " + v.name, [[v.type, u]], c]; }
+      const x = a || val(n, "n") || (v.type === "string" ? {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))} : v.type === "bool" && r.ops[n.id] ? {cs:r.ops[n.id], ue:r.ops[n.id]} : none); return ["Set " + v.name, [[v.type, x.ue]], `${to} = ${x.cs};`];
+    }
+    if (n.kind === "action" && ["coin","enemy","medkit"].includes(b)) {
+      const L = LABEL[b], used = Object.values(src).includes(n.id + ".made"); own("RandomSpot"); let name = "";
+      if (used) { name = made.get(n.id); if (!name) { name = "new" + L; let i = 2; while ([...made.values()].includes(name)) name = "new" + L + i++; made.set(n.id, name); parts.set(name, [["Local variable: New " + L, [["ref", "Actor, Object Reference"]]], `${pad(1)}GameObject ${name} = null;`]); } }
+      return ["Spawn Actor from Class: BP_" + L, [["exec", "Spawn Transform: a random spot"]], `${name ? name + " = " : ""}Instantiate(${b}Prefab, RandomSpot(), Quaternion.identity);`];
+    }
+    const by = {
+      points:() => { const [u, c] = more("score", "Score"); return ["Set Score", [["int", u]], c]; }, setscore:() => ["Set Score", [["int", a.ue]], `score = ${a.cs};`],
+      health:() => { const [u, c] = more(t.cs + ".hp", "HP"); return ["Set HP", [...tp, ["int", u]], c]; }, sethp:() => ["Set HP", [...tp, ["int", a.ue]], `${t.cs}.hp = ${a.cs};`],
+      clamp:() => ["Set HP", [...tp, ["int", "Clamp (Integer): HP, 0, 100"]], `${t.cs}.hp = Mathf.Clamp(${t.cs}.hp, 0, 100);`], speed:() => ["Set Max Walk Speed", [...tp, ["float", a.ue]], `${t.cs}.speed = ${a.cs};`],
+      remove:() => ["Destroy Actor", tp, `Destroy(${t.cs});`], place:() => ["Set Actor Location", [...tp, ["exec", "New Location: a random spot"]], `${t.cs}.transform.position = ${own("RandomSpot")}();`], jump:() => ["Jump", tp, `${t.cs}.Jump();`],
+      message:() => { const x = val(n, "n") || {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))}; return ["Print String", [["string", "In String: " + x.ue]], `${own("ShowMessage")}(${x.cs});`]; },
+      win:() => ["Create Widget: the win screen", [], own("WinGame") + "();"], lose:() => ["Create Widget: the KO screen", [], own("ShowKOScreen") + "();"], call:() => ["My Function", [["int", "Number: " + a.ue]], `MyFunction(${a.cs});`],
+      toggle:() => r.ops[n.id] ? [t.type === "MeshRenderer" ? "Set Visibility" : t.type === "Collider" ? "Set Collision Enabled" : "Set Component Tick Enabled", [...tp, ["bool", r.ops[n.id] === "on" ? "true" : "false"]], `${t.cs}.enabled = ${r.ops[n.id] === "on"};`] : [n.title, tp, "// Choose on or off for this one."]
+    }[b]; return by ? by() : [n.title, [], "// " + n.title];
+  }
+  let pre = "";
+  const emit = (title, pins, code, d) => { rows.push([[title, pins], pre + code.split("\n").map(l => pad(d) + l).join("\n")]); pre = ""; }, shut = d => rows[rows.length - 1][1] += `\n${pad(d)}}`;
+  const free = (base, seen) => { let s = base, i = 2; while (seen.some(x => named.get(x) && named.get(x).cs === s)) s = base + i++; return s; };
+  function walk(id, d, via, seen) {
+    while (id) {
+      const n = node(id), b = kindOf(id), pins = via ? [["exec", via]] : []; via = "";
+      if (seen.includes(id)) return emit("Back to " + n.title, pins, "// This wire goes back to an earlier block. Code would need a loop here.", d);
+      if (rows.length > 60) return emit("And so on", pins, "// This rule is long, so the rest is left out here.", d);
+      seen = seen.concat(id);
+      if (b === "branch") {
+        const c = val(n, "c"), t = next[id + ".t"], f = next[id + ".f"], flip = !t && f; pins.push(["bool", "Condition: " + (c ? c.ue : "nothing wired in")]);
+        emit("Branch", pins, `if (${!c ? none.cs : flip ? "!" + wrap(c) : c.cs})\n{`, d);
+        if (t) walk(t, d + 1, "From True", seen); if (t && f) { shut(d); pre = `${pad(d)}else\n${pad(d)}{\n`; } if (f) walk(f, d + 1, "From False", seen); shut(d); return;
+      }
+      if (b === "repeat" || b === "each") {
+        if (b === "repeat") { const i = "ijkmnpqrstuvw"[seen.filter(x => kindOf(x) === "repeat").length - 1] || "count", a = amount(n); emit("For Loop", pins.concat([["int", "First Index: 1"], ["int", "Last Index: " + a.ue]]), `for (int ${i} = 0; ${i} < ${wrap(a)}; ${i}++)\n{`, d); }
+        else { const l = val(n, "l") || none, name = free(l.each || "item", seen); named.set(id, {cs:name, ue:"Array Element", whose:"the current " + (l.each || "item")}); emit("For Each Loop", pins.concat([["refs", "Array: " + l.ue]]), `foreach (GameObject ${name} in ${l.cs})\n{`, d); }
+        if (next[id + ".body"]) walk(next[id + ".body"], d + 1, "From Loop Body", seen); shut(d); id = next[id + ".done"]; via = "From Completed"; continue;
+      }
+      const [title, more, code] = step(n, b); emit(title, pins.concat(more), code, d); id = next[id + ".out"];
+    }
+  }
+  walk(next["ev.out"], 1, "", []); rows[rows.length - 1][1] += "\n}";
+  const L = LABEL[ev], head = L ? [[["Event ActorBeginOverlap", [["ref", "Other Actor"]]], "void OnTriggerEnter(Collider touched)\n{"], [["Actor Has Tag, then Branch", [["string", "Tag: " + L]]], `    if (!touched.CompareTag("${L}"))\n        return;   // not the ${L.toLowerCase()}, so stop here`]]
+    : {start:[[["Event BeginPlay", [["exec", "Execution out"]]], "void Start()\n{"]], action:[[["Input Action: Jump", [["exec", "Started"]]], "// Called by the Player Input component\nvoid OnJump()\n{"]], tick:[[["Set Timer by Event", [["float", "Time: 1.0 seconds"], ["bool", "Looping: true"]]], "// Start this off once, in Start():\n// InvokeRepeating(\"EverySecond\", 1f, 1f);\nvoid EverySecond()\n{"]], func:[[["Function: My Function", [["int", "Input: Number"]]], "void MyFunction(int number)\n{"]]}[ev];
+  const mine = [...vars]; if (mine.length) head.unshift([["Your variables", mine.map(v => [v.type, ueLine(v, refKind(g, v.id))])], mine.map(v => csLine(v, refKind(g, v.id))).join("\n")]);
+  return {rows:[...head, ...parts.values(), ...rows], yours:[...yours].sort()};
+}
+const pairHtml = ([bp, code]) => `<div class="pair">${bpHtml(bp)}<pre><code>${esc(code)}</code></pre></div>`;
+/* Fills the panel under the canvas, but only while it is open. */
+function drawCode() {
+  const box = $("#ruleCode"); if (!box || !box.open) return;
+  const t = translate(G(), G().tab), names = t && t.yours, list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+  $("#ruleRows").innerHTML = !t ? '<p class="note">Wire a block to the event, and its code appears here.</p>'
+    : `<p class="note">This is your rule, in the order it runs. The C# would go in a script on the player.${names.length ? ` You would write ${esc(list(names))} yourself, or find ${names.length > 1 ? "them" : "it"} in a project template.` : ""}${TOUCH.includes(G().tab) ? " A Unity script can hold only one OnTriggerEnter, so give each touch rule its own script, or put the rules together with one if for each tag." : ""}</p><div class="pair head"><div>Unreal Engine 5 Blueprint</div><div>Unity C#</div></div>${t.rows.map(x => pairHtml(x)).join("")}<div class="bar"><button class="btn" id="copyCs">Copy the C#</button><span role="status" class="note" id="copyCsMsg"></span></div>`;
+  if (t) $("#copyCs").onclick = async () => $("#copyCsMsg").textContent = await copyText(t.rows.map(x => x[1]).join("\n")) ? "Copied. Compare it with a script from your own project." : "Your browser blocked copying. Select the code and press Ctrl+C.";
+}
+
+/* ---------- Outfits: one for each level, and one each for the Bug lab, the test and the arcade. They change the look and nothing else. ---------- */
+const HATS = [["cap","Baseball cap",0],["top","Top hat",1],["band","Headband",2],["cone","Traffic cone",3],["gem","Floating gem",4],["halo","Halo",5],["crate","Wooden crate",6],["prop","Propeller hat",7],["chef","Chef's hat",8],["race","Racing helmet",9],
+  ["sleuth","Detective hat","Fix every bug in the Bug lab"],["wizard","Wizard hat","Finish the test"],["crown","Gold crown","Win all five arcade games"]]
+  .map(([id, name, by]) => ({id, name, lv:typeof by === "number" ? by : null, how:typeof by === "number" ? `Solve level ${by + 1}` : by}));
 
 /* ---------- Test questions. Two versions of most, so a retake is not a repeat. ---------- */
 const QUIZ = [
@@ -1525,8 +1775,26 @@ const QUIZ = [
   {kind:"parts", topic:"Components", lv:6, v:[["A floating coin. You can see it, and it notices when the player touches it. It stays still and cannot be damaged.",["Mesh","Collider"]],["An invisible patrol guard. You cannot see it. It walks around, notices the player, and can be defeated.",["Collider","Movement","Health"]]],
     q:"Switch on only the components this object needs.", why:v => `It needs ${v[1].join(", ")}. Each ability in the description matches one component.`},
   {kind:"code", topic:"Using a component from code", lv:7, q:"A bomb should do 10 damage to anything that has Health. Complete the Unity code.", v:[0],
-    why:() => "Get the component from the other object, check it is not null, then call the function on the component you got back."}
+    why:() => "Get the component from the other object, check it is not null, then call the function on the component you got back."},
+  {kind:"number", topic:"Functions", lv:8, q:"Read the code from top to bottom. What does the last line leave behind?", v:[
+    ["void TakeDamage(int amount)\n{\n    hp = hp - amount;\n}\n\nhp = 100;\nTakeDamage(10);\nTakeDamage(40);", "HP", 50, "The function runs twice. The first call takes 10 and the second takes 40, so 100 becomes 90 and then 50."],
+    ["void AddCoins(int amount)\n{\n    coins = coins + amount * 2;\n}\n\ncoins = 5;\nAddCoins(3);\nAddCoins(1);", "Coins", 13, "The function doubles whatever it is handed. The calls add 6 and then 2, so 5 becomes 11 and then 13."]],
+    why:v => v[3]},
+  {kind:"code", topic:"Delta time", lv:9, q:"This script should move an object at 5 metres a second on any computer. Complete it.", v:[
+    ["public float moveSpeed = 5f;\n\nvoid @0\n{\n    float distance = moveSpeed @1 @2;\n    transform.Translate(0, 0, distance);\n}", [["Update()", ["Start()", "Update()", "OnTriggerEnter(Collider other)"]], ["*", ["+", "/", "*"]], ["Time.deltaTime", ["60", "Time.deltaTime", "Time.time"]]]]],
+    why:() => "Update runs on every frame. Multiplying the speed by Time.deltaTime gives the distance for one frame, however long that frame was."},
+  {kind:"blame", topic:"Debugging", lv:1, at:"bug", q:"Read what the player says, then select the block that is to blame.", v:["shop", "gate"], why:v => FAULTS[v].why}
 ];
+/* Two small broken rules for the debugging question. */
+const FAULTS = {
+  shop:{say:"A potion costs 30 gold. I have exactly 30, but the shop will not sell it to me.", right:"cmp", why:"The player has 30, and 30 is not greater than 30. Compare should ask whether Gold is at least 30.",
+    names:["Player buys potion", "Gold", "Holds 30", "Number > 30", "Give potion", "Say \"Not enough gold\""], yes:"t"},
+  gate:{say:"The gate should open from level 10. I am level 12 and it sends me away. My friend is level 3 and walked straight in.", right:"br", why:"Compare gives the right answer both times. The Branch has its two routes the wrong way round.",
+    names:["Player touches gate", "Player level", "Holds 12", "Number \u2265 10", "Open gate", "Say \"Come back later\""], yes:"f"}
+};
+const faultGraph = ({names:n, yes}) => ({cols:4, gap:34, nodes:[event("ev", n[0], 1, 1), {id:"val", title:n[1], does:n[2], kind:"calc", c:1, r:2, ins:[], outs:[P("v","int","Value")]},
+    {id:"cmp", title:"Compare", does:n[3], kind:"cmp", c:2, r:2, ins:[P("a","int","Number")], outs:[P("v","bool","Answer")]}, branch("br", "Branch", 3, 1), action("yes", n[4], "", 4, 1), action("no", n[5], "", 4, 2)],
+  start:["ev.out>br.in", "val.v>cmp.a", "cmp.v>br.c", `br.${yes}>yes.in`, `br.${yes === "t" ? "f" : "t"}>no.in`]});
 const QUIZ_WIRE = {title:"", cols:3, gap:34, nodes:[event("tick", "Every frame", 1, 1), Object.assign(event("over", "Player overlaps coin", 1, 2), {outs:[OUT, P("coin", "ref", "Touched coin")]}), event("start", "Game starts", 1, 3),
     action("gone", "Remove object", "Takes the target out of the game", 3, 1, (s, read) => { read("t"); s.here = false; return "The coin is gone."; }, {ins:[IN, P("t", "ref", "Target object")], outs:[OUT]}), action("add", "Add to score", "Score = Score + 1", 2, 1, s => { s.score++; return `Score is ${s.score}.`; }, {outs:[OUT]})],
   cases:[["over", 1, false], ["tick", 0, true], ["start", 0, true]].map(([e, n, coin]) => ({label:e, init:{score:0, here:true, coin:{kind:"actor", label:"Coin"}}, events:[e], goal:s => s.score === n && s.here === coin ? null : {at:e, why:"-"}}))};
@@ -1719,38 +1987,167 @@ join:{lv:0, group:"Get and set", name:"Join text", is:"This puts a value on the 
   ue:"Append and Format Text", cs:"\"Lives: \" + lives"},
 spawn:{lv:7, group:"Objects and components", name:"Spawn", is:"Spawn adds a new object to the game while it is running.",
   use:["Waves of enemies, coins from a chest, bullets from a gun", "Its New pin gives you a reference to the object it made, so you can change that one straight away"],
-  ue:"Spawn Actor from Class", cs:"Instantiate(prefab)"}
+  ue:"Spawn Actor from Class", cs:"Instantiate(prefab)"},
+klass:{lv:6, group:"Objects and components", name:"Class and instance", is:"A class is the design for an object. An instance is one real object made from that design.",
+  use:["Design one Coin, then place 50 of them in the level", "Change the design, and every coin made from it changes too", "Each instance still keeps its own values. Hurting one enemy does not hurt the rest"],
+  demo:{s:{c:"fire", hp:[60,60,60]}, ctl:[["pick","c","Colour in the Enemy class",{fire:"Orange", hero:"Blue", float:"Green"}],["do","Hurt the middle one",s => s.hp[1] = Math.max(0, s.hp[1] - 20)],["do","Heal them all",s => s.hp = [60,60,60]]],
+    view:s => pic(floor + s.hp.map((h, i) => `<path d="M${34 + i * 92} 116q-4-44 24-44t24 44z" fill="var(--${s.c})" stroke="var(--ink)" stroke-width="3" ${h ? "" : 'opacity=".25"'}/><circle cx="${50 + i * 92}" cy="96" r="3.500" fill="var(--card)"/><circle cx="${67 + i * 92}" cy="96" r="3.500" fill="var(--card)"/>` + bar(28 + i * 92, 44, 60, h * 100 / 60) + txt(58 + i * 92, 34, "HP " + h)).join("")) + tell(`One class, three instances. The colour comes from the class, so all three match. HP belongs to each instance${s.hp[1] < 60 ? ", so only the middle one is hurt" : ""}.`)},
+  ask:["You make the Enemy design bigger. There are 20 enemies in the level already. What happens?", ["All 20 get bigger", "Only new enemies are bigger", "Only the first one gets bigger"], 0, "They are all made from the same design, so one change reaches every instance."],
+  no:{1:"The ones already in the level were made from the design too, so they follow it.", 2:"No instance is special. They all follow the same design."},
+  ue:"a Blueprint Class. Drag it into the level to make an instance", cs:"a prefab. Drag it into the scene, or copy it with Instantiate"},
+
+func:{lv:8, group:"Functions", name:"Function", is:"A function is a set of blocks with a name. You build it once, then run it from anywhere by calling it.",
+  use:["A rule you need in several places: take damage, open a door, end the game", "Fix a mistake once, and it is fixed everywhere", "A good name says what it does, so your logic reads like a sentence"],
+  demo:{s:{hp:100, d:10, by:""}, ctl:[["num","d","Damage, inside the function",1,50],["do","Slime touches player",s => { s.by = "Slime"; s.hp = Math.max(0, s.hp - s.d); }],["do","Spikes hit player",s => { s.by = "Spikes"; s.hp = Math.max(0, s.hp - s.d); }],["do","Heal",s => { s.by = ""; s.hp = 100; }]],
+    view:s => row(mini("event", "Slime", "", s.by === "Slime"), link("exec", s.by === "Slime"), mini("act", "Call Take damage", "", s.by === "Slime")) + row(mini("event", "Spikes", "", s.by === "Spikes"), link("exec", s.by === "Spikes"), mini("act", "Call Take damage", "", s.by === "Spikes")) + `<div class="inside" style="margin-top:14px"><b>Take damage</b>${mini("act", "Change HP", `by \u2212${s.d}`, !!s.by)}</div>` + pic(bar(75, 16, 150, s.hp), 46) + tell(s.by ? `${s.by} called the function, and it took ${s.d} HP. Change the number inside it, then try both again.` : "Two events call the same function. There is only one set of damage blocks.")},
+  ask:["Five enemies all call the same Take damage function. The damage rule has a mistake. How many places must you fix?", ["One", "Five", "Six"], 0, "All five call the same blocks, so one fix reaches every enemy."],
+  no:{1:"That would be true if each enemy had its own copy. They share one function.", 2:"The calls are fine. Only the blocks inside the function are wrong."},
+  ue:"a function, listed in the My Blueprint panel", cs:"a method, such as void TakeDamage() { … }"},
+param:{lv:8, group:"Functions", name:"Input (parameter)", is:"An input lets you hand a function a value each time you call it. Programmers call it a parameter.",
+  use:["One Take damage function, with a different Amount for each enemy", "The caller chooses the value. The function decides what to do with it", "The value only lasts while the function is running"],
+  demo:{s:{a:15, hp:100, m:""}, ctl:[["num","a","Amount to hand over",0,100],["do","Call Take damage",s => { const w = s.hp; s.hp = Math.max(0, w - s.a); s.m = `The function was called with Amount = ${s.a}, so HP went from ${w} to ${s.hp}.`; }],["do","Heal",s => { s.hp = 100; s.m = ""; }]],
+    view:s => row(mini("act", "Call Take damage", `Amount: <b>${s.a}</b>`, !!s.m), link("int", true, s.a), mini("event", "Take damage", "Amount comes in"), link("int", true, s.a), mini("act", "HP \u2212 Amount", "")) + pic(floor + guy(137, 70, !s.hp) + bar(75, 24, 150, s.hp)) + tell(s.m || "Choose an Amount, then call the function. Try it again with a different one.")},
+  ask:["A slime takes 10 HP and a dragon takes 60. What is the neatest way?", ["Two functions with almost the same blocks", "One function with an Amount input", "One function that always takes 35"], 1, "The blocks are the same and only the number differs, so make the number an input."],
+  no:{0:"That works today, but every change has to be made twice.", 2:"35 is wrong for both of them. The caller should choose."},
+  ue:"an input on the function, shown as a pin", cs:"the part in brackets: void TakeDamage(int amount)"},
+ret:{lv:8, group:"Functions", name:"Return value", is:"Some functions hand an answer back to whoever called them. That answer is the return value.",
+  use:["Work out damage hands back a number", "Is the player alive? hands back true or false", "You have used this already: Get component and Random number both hand something back"],
+  demo:{s:{a:30, r:12}, ctl:[["num","a","Attack",0,99],["num","r","Armour",0,99]],
+    view:s => { const v = Math.max(0, s.a - s.r); return row(mini("act", "Work out damage", `${s.a} \u2212 ${s.r}`, true), link("int", true, v), mini("act", "Take damage", `Amount: <b>${v}</b>`)) + tell(`Work out damage changes nothing in the game. It hands back <b>${v}</b>, and the next block decides what to do with it.${s.r >= s.a ? " Armour can block all of it, but it never heals." : ""}`); }},
+  ask:["Which of these needs a return value?", ["Play a sound", "Work out the price of a sword", "Shake the camera"], 1, "You want an answer back, so that you can show it or compare it with the player's gold."],
+  no:{0:"That one just does something. There is no answer to hand back.", 2:"That one just does something. There is no answer to hand back."},
+  ue:"an output on the function, sent through a Return Node", cs:"return attack - armour;  in a method that starts with int, not void"},
+
+delta:{lv:9, group:"Events", name:"Delta time", is:"Delta time is the length of the last frame, in seconds. Multiply by it, and movement is the same on every computer.",
+  use:["A faster computer draws more frames, so Every frame fires more often there", "Distance for this frame = Speed \u00d7 Delta time", "Use it for anything that changes a little on every frame: movement, timers, fading"],
+  demo:{s:{f:"30", d:false}, ctl:[["pick","f","Frames drawn each second",{10:"10, an old laptop", 30:"30, a games console", 60:"60, a good computer", 120:"120, a gaming PC"}],["flip","d","Multiply by Delta time"]],
+    view:s => { const f = +s.f, m = s.d ? 4 : f * .1, x = 20 + Math.min(m, 12) * 20; return pic(floor + `<path d="M${33} 122h${x - 20}" stroke="var(--signal)" stroke-width="7"/>` + guy(x, 70) + txt(10, 22, "After one second", "start") + txt(290, 22, `${m} metres`, "end")) + tell(s.d ? `Delta time is 1 \u00f7 ${f} = <b>${(1 / f).toFixed(3)}</b> seconds. Smaller frames, smaller steps, and always 4 metres in total.` : `The player moves 0.1 metres on each frame, so ${f} frames is <b>${m}</b> metres. Try another computer.`); }},
+  ask:["Speed is 6 metres a second, and this frame lasted half a second. How far should the player move?", ["6 metres", "3 metres", "12 metres"], 1, "6 \u00d7 0.5 = 3. Half a second is worth half the distance."],
+  no:{0:"6 metres is for a whole second. This frame was shorter than that.", 2:"That is 6 divided by 0.5. A shorter frame should move the player less, not more."},
+  ue:"Delta Seconds, a pin on Event Tick", cs:"Time.deltaTime"},
+
+state:{lv:9, group:"Going further", name:"State", is:"A state is what an object is doing right now, chosen from a short list. Each state has its own rules.",
+  use:["An enemy can Patrol, Chase or Attack, but only one at a time", "A door can be Open, Closed or Locked", "It replaces a tangle of Booleans, such as Is chasing and Is attacking, that could all be true at once"],
+  demo:{s:{d:10}, ctl:[["range","d","Distance to the player",1,12]],
+    view:s => { const n = s.d <= 2 ? "Attack" : s.d <= 6 ? "Chase" : "Patrol"; return row(mini("flow", "Patrol", "over 6 m", n === "Patrol"), link("exec", n !== "Patrol"), mini("flow", "Chase", "6 m or less", n === "Chase"), link("exec", n === "Attack"), mini("flow", "Attack", "2 m or less", n === "Attack")) + pic(floor + guy(24, 70) + `<path d="M${36 + s.d * 18} 116q-3-36 20-36t20 36z" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/>` + txt(56 + s.d * 18 > 262 ? 262 : 56 + s.d * 18, 66, n)) + tell(`State = <b>${n}</b>. Move the slider and watch the enemy change its mind.`); }},
+  ask:["Why use one State variable here, and not three Booleans?", ["It is quicker to type", "The enemy can only be in one state at a time", "Booleans do not work on enemies"], 1, "One variable holds one value, so the enemy can never be patrolling and attacking at once."],
+  no:{0:"It may be shorter, but the real reason is about mistakes it makes impossible.", 2:"Booleans work anywhere. The trouble is that all three could be true together."},
+  ue:"an Enumeration, with a Switch on Enum node", cs:"enum State { Patrol, Chase, Attack }  with a switch"},
+debug:{lv:1, group:"Going further", name:"Debugging", is:"Debugging is finding out why a game does not do what you expected, then fixing the cause.",
+  use:["Make it happen on purpose, so you know when it is fixed", "Step through, and look for the first moment a value is wrong", "Change one thing, then test everything again, including the parts that already worked"],
+  ask:["A player reports a bug. What do you do first?", ["Rebuild the rule from the beginning", "Make the same bug happen yourself", "Change a few things and see if it helps"], 1, "If you can make it happen, you can watch it happen. You will also know for certain when it has gone."],
+  no:{0:"You might build the same mistake again. Find out what went wrong first.", 2:"If it stops, you will not know why. If it does not, you may have added a second bug."},
+  ue:"breakpoints (F9), Print String, and the Message Log", cs:"Debug.Log, breakpoints, and the Console window"}
 };
-const LEARN = [["variable","int","float","bool","string","exec"], ["event","get","branch"], ["cmp","math","set"], ["clamp"], ["list","loop","repeat"], ["tick"], ["object","comp"], ["ref","getc","valid"]];
-const GROUPS = ["Data types","Events","Get and set","Decide","Repeat","Objects and components"];
+/* Why each wrong answer in a quick check is wrong, by its place in the list above. Newer lessons keep theirs in "no". */
+Object.entries({
+  variable:{0:"The name is the label on the box. It still says HP.", 2:"Losing HP does not change what kind of value it is. It is still an Integer."},
+  int:{1:"Speed is something you measure, and you may want 4.5. That needs a decimal point.", 2:"A name is text, so it needs a String."},
+  float:{0:"Memory is not the reason. Think about which speeds you could choose.", 2:"The type does not move anything. It decides which values you can pick."},
+  bool:{0:"\"How many\" needs a number. A Boolean can only say yes or no.", 2:"\"What is it called\" needs some text."},
+  string:{0:"It would be an Integer without the quotes. Look at it again.", 2:"A Float has a decimal point and no quotes."},
+  exec:{0:"Blocks do not start by themselves. Something has to tell them.", 2:"Nothing collects the leftover blocks at the end. Without a signal, it is skipped."},
+  get:{0:"Only a Set or Change block can move the score. Get just looks at it.", 2:"Reading a value does not use it up."},
+  branch:{0:"That route is for when Condition is true. Here it is false.", 2:"A Branch never sends the signal both ways."},
+  cmp:{0:"That would be a different job. Compare only answers a question.", 2:"Both numbers go in. What comes out is the answer to a question about them."},
+  math:{0:"5 is what Maths worked out, but nobody stored it.", 2:"\u22121 is the change, not the result."},
+  set:{0:"Set replaces the value, so HP would drop to 20.", 2:"40 + 60 would make 100."},
+  clamp:{0:"Only numbers below 0 become 0.", 2:"Only numbers above 100 become 100."},
+  list:{0:"It is tidier, but think about what happens when the player picks up a fourth item.", 2:"Speed is not the reason. Think about how many items fit."},
+  loop:{1:"That is how many times Loop body fires.", 2:"Completed always fires, even when the list is empty."},
+  repeat:{0:"It would work, but changing 20 to 30 would mean adding ten more blocks.", 2:"A Branch takes a true or false. It cannot count."},
+  event:{0:"Starting the game fires a different event, Game starts.", 2:"The blocks wait. Touching the door is what sets them off."},
+  tick:{0:"Game starts fires before anyone has reached the door.", 2:"That would creak about 60 times a second."},
+  object:{0:"A name is only a label. Calling it a crate does not make it solid.", 2:"The game is quite happy. The object is just empty."},
+  comp:{0:"Mesh only decides what the player looks like.", 2:"The level holds the objects, but each object looks after its own HP."},
+  ref:{0:"Hurting a copy would leave the real player unharmed.", 2:"Two objects can share a name. A reference points at exactly one."},
+  getc:{1:"That is the wrong component, on the wrong object.", 2:"An enemy is an object, not a yes or no answer."},
+  valid:{0:"The crate has no HP to lose.", 2:"Asking for a component never adds one."},
+  target:{0:"There is only one score, and it belongs to the game.", 2:"A message appears on the screen, not on an object."},
+  convert:{0:"It is cut off, not rounded up.", 2:"An Integer has nowhere to keep the .9."},
+  logic:{0:"Or would give true here. And needs both.", 2:"And always gives an answer, either true or false."},
+  random:{1:"Then a 1 would come up only once in 50 rolls.", 2:"That is a 1 in 10 chance."},
+  join:{0:"The types do not match, so the game would stop there.", 2:"Messages can show any text you send them."}
+}).forEach(([k, no]) => LESSONS[k].no = no);
+const LEARN = [["variable","int","float","bool","string","exec"], ["event","get","branch"], ["cmp","math","set"], ["clamp"], ["list","loop","repeat"], ["tick"], ["object","klass","comp"], ["ref","getc","valid"], ["func","param","ret"], ["delta"]];
+const GROUPS = ["Data types","Events","Get and set","Decide","Repeat","Functions","Objects and components","Going further"];
 /* Header colour of a block, by the kind of job it does. */
-const CAT = {event:"event", branch:"flow", loop:"flow", repeat:"flow", action:"act", setup:"act"};
+const CAT = {event:"event", branch:"flow", loop:"flow", repeat:"flow", action:"act", setup:"act", call:"act", entry:"event"};
 const catOf = n => CAT[n.kind] || "data";
-const helpOf = n => n.help || {event:"event", value:"value", get:n.outs[0] && n.outs[0].type === "ref" ? "ref" : "get", getp:"get", branch:"branch", cmp:"cmp", math:"math", loop:"loop", repeat:"repeat", setup:"set", getc:"getc", valid:"valid", all:"list", calc:"get"}[n.kind] || (/^(Set|Change|Add|Take|Heal|Count|Fire|Reload|Update)/.test(n.title) ? "set" : "action");
+const helpOf = n => n.help || {event:"event", value:"value", get:n.outs[0] && n.outs[0].type === "ref" ? "ref" : "get", getp:"get", branch:"branch", cmp:"cmp", math:"math", loop:"loop", repeat:"repeat", setup:"set", getc:"getc", valid:"valid", all:"list", calc:"get", call:"func", entry:"func"}[n.kind] || (/^(Set|Change|Lower|Add|Take|Heal|Count|Fire|Reload|Update)/.test(n.title) ? "set" : "action");
+
+/* ---------- Bug lab: broken versions of the levels ----------
+   lv: the level whose blocks, tests and scene are used. start and ops: the broken wiring. at: the blocks that count as finding it.
+   near: what to say about a block that is not the cause. why: shown when it is found. learn, ue and cs: shown when it is fixed. */
+const BUGS = [
+  {lv:1, title:"The door that lets thieves in", report:"I did not have the key, and the door opened anyway. My friend had the key and was told it was locked.", kind:"Swapped routes",
+    start:["touch.out>br.in", "key.v>br.c", "br.t>msg.in", "br.f>open.in"], ops:{}, at:["br"],
+    near:{key:"Has key gives the right answer in both tests. Follow what happens to it next.", open:"Open door works perfectly. The question is who sent the signal there.", msg:"Show message works perfectly. The question is who sent the signal there."},
+    why:"The Branch gets the right answer, but its two routes are the wrong way round.", learn:"Read a Branch out loud: \"if the player has the key, then\". Follow the True pin and check that the sentence makes sense.",
+    ue:"select the Branch, press F9 to add a breakpoint, and watch which pin lights up", cs:"add Debug.Log inside the if and the else, and see which one prints"},
+  {lv:2, title:"The gun with a phantom bullet", report:"My gun was empty and I could still fire it once. After that, the counter said \u22121.", kind:"Off-by-one error",
+    start:["fire.out>br.in", "ammo.v>cmp.a", "ammo.v>sum.a", "sum.v>set.n", "cmp.v>br.c", "br.t>set.in", "br.f>rel.in"], ops:{cmp:">=", sum:"-"}, at:["cmp"],
+    near:{sum:"Taking 1 away is right for a real shot. The trouble is that this shot should never have happened.", br:"The Branch did as it was told. It was given true, so it went True. Who gave it that answer?", set:"The shot does what it should. Ask why the game allowed one at all.", ammo:"Ammo really was 0. That is the correct number to check."},
+    why:"0 is at least 0, so the check says yes to an empty gun. It is wrong by exactly one.", learn:"Test the edge. If a rule changes at 0, always try 1, 0 and \u22121. Most mistakes with \"at least\" and \"greater than\" only show up there.",
+    ue:"hover over the pins while the game is paused at a breakpoint to read their values", cs:"Debug.Log(ammo) just before the if shows the value being checked"},
+  {lv:3, title:"The health that went below zero", report:"I stepped on a trap with 20 HP left and the screen said \u221210. How can I have less than nothing?", kind:"Right blocks, wrong order",
+    start:["trap.out>clamp.in", "clamp.out>dmg.in", "dmg.out>br.in", "low.v>br.c", "br.t>ko.in"], ops:{}, at:["clamp", "dmg"],
+    near:{br:"The KO check runs last and reads the newest HP, so it is in the right place.", low:"The question is right. \u221210 is at most 0, so the answer is true.", ko:"The KO screen does appear. Look at the number, not the screen."},
+    why:"Clamp HP tidies up before there is any mess. The damage lands afterwards, so nothing pulls HP back to 0.", learn:"Order matters: change the value, tidy it up, then show it or check it.",
+    ue:"step through with F10 and watch HP after each node", cs:"put Debug.Log(hp) after each line and look for the first wrong number"},
+  {lv:4, title:"The vault that cannot count", report:"There were two gems in my bag, but the vault display said 1. I think it changed while it was still counting.", kind:"Work done inside the loop",
+    start:["vault.out>loop.in", "bag.v>loop.l", "loop.el>cmp.a", "cmp.v>br.c", "loop.body>br.in", "br.t>add.in", "br.f>show.in"], ops:{}, at:["show", "loop"],
+    near:{br:"The Branch sorts gems from everything else correctly. Look at what is waiting at the end of its False route.", cmp:"Every item is compared with \"Gem\" and every answer is right.", add:"The count itself is right. It does reach 2. Look at when the display is updated.", bag:"The bag holds the right items."},
+    why:"Show total runs in the middle of the loop, whenever an item is not a gem. The last gem is counted after the display has been updated.", learn:"Ask of every block near a loop: once for each item, or once at the end? Results belong on Completed.",
+    ue:"add Print String inside the loop body and count how many lines appear", cs:"check whether the line is inside or outside the closing brace of the foreach"},
+  {lv:5, title:"The health bar that tells lies", report:"I took a medkit. I am sure it worked, because I survived the next hit, but the bar did not move.", kind:"Showing an old value",
+    start:["over.out>br.in", "hp.v>cmp.a", "cmp.v>br.c", "br.t>hud.in", "hud.out>heal.in", "heal.out>gone.in"], ops:{cmp:"<"}, at:["hud", "heal"],
+    near:{cmp:"80 is less than 100, so the player does need healing. The check is right.", br:"The Branch sends the signal the right way. Look at the order of what comes after it.", gone:"The medkit goes when it should.", hp:"HP is read correctly. It is about to change, though.", over:"The event fires at the moment of contact, as it should.", tick:"Nothing is wired to this block, so it plays no part in what happens."},
+    why:"The bar copies HP before Heal has changed it, so it shows the old number.", learn:"The screen does not follow a variable by itself. Update it after every change. If a display is one step behind, look at the order.",
+    ue:"compare the variable in the Details panel with what the widget shows", cs:"watch the field in the Inspector while the game runs, and compare it with the screen"},
+  {lv:7, title:"The crate that crashes the game", report:"The fire trap works on me. But when I pushed a crate into it, the whole game stopped.", kind:"Null reference",
+    start:["touch.out>dmg.in", "touch.other>getH.a", "getH.v>dmg.t"], ops:{}, at:["dmg", "valid", "br"],
+    near:{getH:"It looked for a Health component on the crate and found none. Giving back nothing is the honest answer. What happens to that nothing next?", getM:"This block is not wired to anything, so it never runs.", touch:"The event is right to fire. Crates can touch traps too."},
+    why:"A crate has no Health component, so Take damage is called on nothing. The game never checks first, although the blocks to do it are on the board.", learn:"When you ask for something that might not exist, check it before you use it. This is the most common crash in both engines, so learn to recognise its name.",
+    ue:"the Message Log says \"Accessed None\" and names the node. Add Is Valid before it", cs:"the Console says NullReferenceException and gives the line number. Add if (health != null)"},
+  {lv:8, title:"The lava that only tickles", report:"Lava is supposed to be deadly, but it hurts exactly as much as a slime does.", kind:"Wrong value handed over",
+    start:["slime.out>c1.in", "lava.out>c2.in", "ten.v>c1.amt", "ten.v>c2.amt", "fn.out>hurt.in", "fn.amt>hurt.n", "hurt.out>br.in", "low.v>br.c", "br.t>ko.in"], ops:{}, at:["c2", "forty"],
+    near:{hurt:"Lower HP takes away exactly the Amount it is given. Where did that Amount come from?", fn:"The function is fine. It works for slimes, and it is the same function.", c1:"The slime should take 10, and it does.", ten:"10 is right for the slime. Who else is using it?", br:"The KO check is right. HP simply never gets low enough."},
+    why:"The lava calls the right function but hands it the slime's Amount.", learn:"If a function works for one caller and not for another, look at what each caller hands over. Do not change the function.",
+    ue:"put a breakpoint on the function's entry node and read Amount for each call", cs:"Debug.Log(amount) as the first line of the method shows what each caller sent"}
+];
+const NEAR = {event:"The event fires at the right moment. Follow the signal from there.", value:"This value is correct. Where does it go?", get:"It reads the right value. Where does it go?", cmp:"It asks the right question. Look at where the answer goes, and at what happens before and after.", math:"The sum is right. Look at when it runs, and where the answer goes.", branch:"It picks the route it is told to pick. Look at who tells it, and at what is waiting on each route.", action:"This block does its own job correctly. Think about when it runs, and who sent the signal."};
+const bugLevel = b => Object.assign({}, LEVELS[b.lv], {start:b.start, guide:null, exp:null, hints:[]});
 
 /* ---------- Saved progress ---------- */
 const KEY = "state-and-pins-v3";
 let canSave = true;
-const blank = () => ({theme:null, mute:false, gameIntro:false, level:0, at:"home", open:0, openGame:false, openTest:false, name:"", hat:null, seen:null, arcade:{}, guest:null, kept:null, game:blankGame(), test:{tries:0, i:0, marks:[], done:null},
-  l:LEVELS.map(() => ({stage:"learn", card:0, learnt:false, guess:null, solved:false, skip:false, wires:null, parts:null, ops:{}, built:null, exp:false, hints:0, just:"", refl:""}))});
+const blank = () => ({theme:null, mute:false, gameIntro:false, level:0, at:"home", open:0, openGame:false, openTest:false, name:"", hat:null, seen:null, arcade:{}, asks:{}, warm:null, bugs:{}, bug:null, openBugs:false, guest:null, kept:null, game:blankGame(), test:{tries:0, i:0, marks:[], done:null},
+  l:LEVELS.map(() => ({stage:"learn", card:0, learnt:false, guess:null, solved:false, skip:false, wires:null, parts:null, ops:{}, built:null, exp:false, hints:0, match:null, just:"", refl:""}))});
 let S = blank();
 try {
   const raw = localStorage.getItem(KEY);
-  if (raw) { const d = JSON.parse(raw); if (d && Array.isArray(d.l) && d.l.length === LEVELS.length && d.game && d.test) S = Object.assign(blank(), d); }
+  if (raw) { const d = JSON.parse(raw); if (d && Array.isArray(d.l) && d.l.length <= LEVELS.length && d.game && d.test) {
+    const b = blank(); S = Object.assign(b, d, {l:b.l.map((x, i) => Object.assign(x, d.l[i]))});   // levels added since then start fresh
+    if (d.l.length < LEVELS.length && d.l.every(x => x.solved)) S.openTest = true;   // a test that was open stays open
+  } }
   else {   // bring levels over from the version before the lessons were added
     const o = JSON.parse(localStorage.getItem("state-and-pins-v2") || "null");
-    if (o && Array.isArray(o.l) && o.l.length === LEVELS.length) {
-      S.l = S.l.map((d, i) => Object.assign(d, o.l[i], {learnt:!!(o.l[i].solved || o.l[i].guess != null)}, o.l[i].guess == null && !o.l[i].solved ? {stage:"learn"} : {}));
+    if (o && Array.isArray(o.l) && o.l.length <= LEVELS.length) {
+      S.l = S.l.map((d, i) => !o.l[i] ? d : Object.assign(d, o.l[i], {learnt:!!(o.l[i].solved || o.l[i].guess != null)}, o.l[i].guess == null && !o.l[i].solved ? {stage:"learn"} : {}));
       S.name = o.name || ""; S.level = o.level || 0; S.open = o.open || 0;
       if (o.game && o.game.cfg) { Object.assign(S.game.cfg, o.game.cfg); S.game.note = o.game.note || ""; }
     }
   }
-  if (S.test.i > QUIZ.length || (S.test.done && S.test.done.marks.length !== QUIZ.length)) S.test = blank().test;
+  if (S.test.i > QUIZ.length || (S.test.done && S.test.done.marks.length > QUIZ.length)) S.test = blank().test;
+  if (S.test.done && S.test.done.marks.length < QUIZ.length) {   // questions added since then show as new
+    const m = S.test.done.marks; S.test.done.of = m.length; if (S.test.i === m.length) S.test.i = QUIZ.length; while (m.length < QUIZ.length) m.push(null);
+  }
   fixGame(S.game); if (S.kept) fixGame(S.kept);
   try { if (S.guest) fixGame(S.guest.game); } catch (e) { S.guest = null; if (S.at === "game") S.at = "arcade"; }
   localStorage.setItem(KEY + "-test", "1"); localStorage.removeItem(KEY + "-test");
 } catch (e) { canSave = false; }
-if (!Array.isArray(S.seen)) S.seen = LEVELS.map((l, i) => S.l[i].solved ? HATS[i].id : "").concat(S.test.done ? "wizard" : "").filter(Boolean);   // outfits already earned before outfits existed
+if (!Array.isArray(S.seen)) S.seen = HATS.filter(h => h.lv != null ? S.l[h.lv].solved : h.id === "wizard" && S.test.done).map(h => h.id);   // outfits already earned before outfits existed
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { canSave = false; } };
 
 /* ---------- Light and dark ---------- */
@@ -1767,8 +2164,8 @@ let picked = null, sim = null, pos = -1, timer = null, drag = null, justDragged 
 
 const solvedCount = () => S.l.filter(d => d.solved).length;
 const levelOpen = i => i <= S.open || (i > 0 && S.l[i - 1].solved);
-const gameOpen = () => S.openGame || solvedCount() === LEVELS.length;
-const testOpen = () => S.openTest || solvedCount() === LEVELS.length;
+const gameOpen = () => S.openGame || S.l.slice(0, CORE).every(d => d.solved);
+const testOpen = () => S.openTest || !!S.test.done || solvedCount() === LEVELS.length;
 const stageOpen = s => s === "learn" || (s === "predict" ? D.learnt || D.guess != null || D.skip || D.solved : 0) || (s === "build" ? D.guess != null || D.skip || D.solved : D.solved);
 
 function go(where, stage) {
@@ -1788,6 +2185,8 @@ function render() {
   if (S.at === "arcade") return renderArcade();
   if (S.at === "game") return renderGame();
   if (S.at === "test") return renderTest();
+  if (S.at === "bug") return S.bug == null ? renderBugs() : renderBug();
+  if (S.at === "warm") return renderWarm();
   L = LEVELS[S.level]; D = S.l[S.level];
   const real = ref => { const [a, b] = ref.split("."), n = nodeIn(L, a); return n && n.ins.concat(n.outs).some(p => p.id === b); };
   D.wires = (D.wires || L.start).filter(w => w.split(">").every(real));   // ignore damaged or out-of-date saves
@@ -1806,12 +2205,13 @@ function renderTop() {
   $("#top").innerHTML = `<button class="btn" id="homeBtn" ${cur("home")}>Main menu</button><nav aria-label="Levels"><ol class="levels">${LEVELS.map((l, i) => {
     const o = levelOpen(i), d = S.l[i].solved;
     return `<li><button data-l="${i}" class="${d ? "done" : ""}" ${o ? "" : "disabled"} ${S.at === "level" && S.level === i ? 'aria-current="page"' : ""} title="${esc(l.title)}" aria-label="Level ${i + 1}: ${esc(l.title)}${d ? ", solved" : o ? "" : ", locked"}">${i + 1}</button></li>`;
-  }).join("")}</ol></nav><nav class="navs" aria-label="Play, make and test"><button class="btn" id="arcBtn" ${cur("arcade")}>Arcade</button><button class="btn" id="gameBtn" ${cur("game")} ${gameOpen() ? "" : 'disabled aria-label="My Game, opens after level 8" title="Opens after level 8"'}>My Game</button><button class="btn" id="testBtn" ${cur("test")} ${testOpen() ? "" : 'disabled aria-label="Test, opens after level 8" title="Opens after level 8"'}>Test</button></nav>
+  }).join("")}</ol></nav><nav class="navs" aria-label="Play, make and test"><button class="btn" id="arcBtn" ${cur("arcade")}>Arcade</button><button class="btn" id="bugBtn" ${cur("bug")}>Bug lab</button><button class="btn" id="gameBtn" ${cur("game")} ${gameOpen() ? "" : 'disabled aria-label="My Game, opens after level 8" title="Opens after level 8"'}>My Game</button><button class="btn" id="testBtn" ${cur("test")} ${testOpen() ? "" : `disabled aria-label="Test, opens after level ${LEVELS.length}" title="Opens after level ${LEVELS.length}"`}>Test</button></nav>
   <div class="end"><button class="btn" id="guideBtn">Block guide</button><button class="btn" id="themeBtn" aria-pressed="${dark()}">Dark mode</button><button class="btn" id="sumBtn">My summary</button></div>`;
   $("#guideBtn").onclick = () => openGuide();
   $("#themeBtn").onclick = () => { S.theme = dark() ? "light" : "dark"; save(); setTheme(); if (S.at === "home" && show3) { if ($("[data-hat]")) drawHats(); show3.paint(); } };
   $("#homeBtn").onclick = () => go("home");
   $("#arcBtn").onclick = () => go("arcade");
+  $("#bugBtn").onclick = () => openBug(null);
   $("#gameBtn").onclick = () => go("game");
   $("#testBtn").onclick = () => go("test");
   $("#sumBtn").onclick = openSummary;
@@ -1829,10 +2229,12 @@ function renderHome() {
       <div class="in"><div class="front"><h1>State &amp; Pins</h1>
         <p class="lead">Learn how games think. Wire up rules with blocks, watch them run, then make a game of your own. The same ideas work in Unreal Engine and Unity.</p>
         <nav aria-label="Main menu"><ul class="mm">
-          ${item("play", n === LEVELS.length ? "Replay a level" : begun ? `Continue level ${i + 1}` : "Start level 1", n === LEVELS.length ? "All eight solved" : LEVELS[i].title)}
+          ${item("play", n === LEVELS.length ? "Replay a level" : begun ? `Continue level ${i + 1}` : "Start level 1", n === LEVELS.length ? "Every level solved" : LEVELS[i].title)}
+          ${warmPool().length > 2 ? item("warm", "Warm-up", "Three questions to keep it fresh") : ""}
           ${item("arcade", "Arcade", won ? `${won} of ${ARCADE.length} games won` : "Five small games to play and open up")}
+          ${item("bug", "Bug lab", bugsFixed() ? `${bugsFixed()} of ${BUGS.length} bugs fixed` : "Broken games for you to fix")}
           ${item("game", "My Game", gameOpen() ? S.game.cfg.title : "Opens after level 8", !gameOpen())}
-          ${item("test", "Test", testOpen() ? (T().done ? `Best: ${T().done.best} of ${QUIZ.length}` : "Show what you know") : "Opens after level 8", !testOpen())}
+          ${item("test", "Test", testOpen() ? (T().done ? `Best: ${T().done.best} of ${T().done.of || QUIZ.length}` : "Show what you know") : `Opens after level ${LEVELS.length}`, !testOpen())}
           ${item("about", "What is this site for?", "A one-minute answer")}</ul></nav></div>
         <aside class="live" aria-labelledby="heroH"><h2 id="heroH">This scene runs on five values</h2>
           <div class="dials"><label class="t-float" for="hSpeed">${glyph("float")}<span>Speed <small>Float</small></span><b id="hSpeedV">4.5</b><input type="range" id="hSpeed" min="0" max="9" step="0.5" value="4.5"></label>
@@ -1845,7 +2247,7 @@ function renderHome() {
     <section class="sect" id="about" aria-labelledby="aboutH"><div class="two"><div><h2 id="aboutH" tabindex="-1">What this site is for</h2>
         <p>Every game runs on rules, such as "when the player touches a coin, add 1 to the score". This site teaches you to build those rules yourself. It is made for Level 3 Games Development, and you do not need to have coded before.</p>
         <p>You build with blocks and wires, so you can see the logic run one step at a time. When a rule goes wrong, the site shows you the exact block and tells you why.</p></div>
-      <ol class="route"><li><b>Play</b><span>Try five small games in the arcade and look inside them.</span></li><li><b>Learn</b><span>Solve eight levels. Each one teaches its ideas first.</span></li><li><b>Make</b><span>Program your own game and share it with a classmate.</span></li><li><b>Show</b><span>Take the test, then copy a summary into your coursework.</span></li></ol></div>
+      <ol class="route"><li><b>Play</b><span>Try five small games in the arcade and look inside them.</span></li><li><b>Learn</b><span>Solve ten levels. Each one teaches its ideas first.</span></li><li><b>Fix</b><span>Find out why a game is broken in the Bug lab, then repair it.</span></li><li><b>Make</b><span>Program your own game and share it with a classmate.</span></li><li><b>Show</b><span>Take the test, then copy a summary into your coursework.</span></li></ol></div>
       <h3>One rule, three places</h3><p class="note">Learn it here and you can read it in both engines.</p>
       <div class="three"><figure><figcaption>Here</figcaption>${row(mini("event", "Player touches a coin", ""), link("exec", true, ""), mini("act", "Add to score", "+ 1"))}</figure>
         <figure><figcaption>Unreal Engine 5 Blueprint</figcaption>${row(mini("event", "On Component Begin Overlap", ""), link("exec", true, ""), mini("act", "Set Score", "Score + 1"))}</figure>
@@ -1858,7 +2260,7 @@ function renderHome() {
     ${get3D() ? `<section class="sect" aria-labelledby="hatH"><h2 id="hatH">Dress your player</h2><p class="note">Earn an outfit for every level you solve. You wear it in every game you play.</p>
       <ul class="hats">${[{id:null, name:"No outfit"}, ...HATS].map(h => { const o = !h.id || hatOpen(h); return `<li><button data-hat="${h.id || ""}" aria-pressed="${(S.hat || null) === h.id}" ${o ? "" : "disabled"}><canvas width="240" height="240" aria-hidden="true"></canvas><b>${h.name}</b><span>${h.id ? (o ? "Earned" : h.how) : "Just the robot"}</span></button></li>`; }).join("")}</ul></section>` : ""}</div>`;
   const jump = id => { const h = $(id); h.scrollIntoView({block:"start"}); h.focus({preventScroll:true}); };
-  $$("[data-m]").forEach(b => b.onclick = () => ({play:() => n === LEVELS.length ? jump("#levH") : go(i), arcade:() => go("arcade"), game:() => go("game"), test:() => go("test"), about:() => jump("#aboutH")})[b.dataset.m]());
+  $$("[data-m]").forEach(b => b.onclick = () => ({play:() => n === LEVELS.length ? jump("#levH") : go(i), arcade:() => go("arcade"), bug:() => openBug(null), warm:startWarm, game:() => go("game"), test:() => go("test"), about:() => jump("#aboutH")})[b.dataset.m]());
   $(".mm").onkeydown = e => { const l = $$("[data-m]:not(:disabled)"), at = l.indexOf(document.activeElement), d = {ArrowDown:1, ArrowUp:-1}[e.key]; if (d) { e.preventDefault(); l[(at + d + l.length) % l.length].focus(); } };
   $$("[data-lv]").forEach(b => b.onclick = () => go(+b.dataset.lv));
   $$("[data-hat]").forEach(b => b.onclick = () => { S.hat = b.dataset.hat || null; save(); $$("[data-hat]").forEach(x => x.setAttribute("aria-pressed", x === b)); beep([[520, 780, 0, .09]]); });
@@ -1867,7 +2269,7 @@ function renderHome() {
 
 /* ---------- Outfits ---------- */
 const wonArcade = id => !!(S.arcade[id] && S.arcade[id].time != null);
-const hatOpen = h => h.lv != null ? S.l[h.lv].solved : h.id === "wizard" ? !!T().done : ARCADE.every(a => wonArcade(a.id));
+const hatOpen = h => h.lv != null ? S.l[h.lv].solved : h.id === "wizard" ? !!T().done : h.id === "sleuth" ? bugsFixed() === BUGS.length : ARCADE.every(a => wonArcade(a.id));
 const homeLook = () => dark() ? "night" : "meadow";
 /* Draws one still picture with the shared 3D canvas, then copies it on to a small one. */
 function still(cv, w, o) {
@@ -1878,8 +2280,8 @@ function still(cv, w, o) {
 const alone = () => ({player:thing("player", 240, 160), things:[], over:null});
 function drawHats() { $$("[data-hat]").forEach(b => still($("canvas", b), alone(), {look:homeLook(), cam:[262, 252, 62, 240, 160, 32], fov:42, hat:b.dataset.hat || null, dim:b.disabled})); }
 /* A short celebration when something new is earned. It opens once for each outfit. */
-function celebrate(title, i) {
-  const h = HATS[i]; if (!hatOpen(h) || S.seen.includes(h.id) || !get3D() || $("dialog[open]")) return;
+function celebrate(title, id) {
+  const h = HATS.find(x => x.id === id); if (!hatOpen(h) || S.seen.includes(h.id) || !get3D() || $("dialog[open]")) return;
   S.seen.push(h.id); save();
   const d = $("#pop"), w = alone(), back = document.activeElement, k = LOOKS[homeLook()];
   d.innerHTML = `<h2 id="popH">${esc(title)}</h2><p>You earned a new outfit: <b>${h.name}</b>.</p><div class="view"><canvas id="pv" width="1440" height="960" role="img" aria-label="Your robot jumps for joy, wearing the ${h.name.toLowerCase()}"></canvas></div><div class="row"><button class="btn main" id="popYes">Wear it</button><button class="btn" id="popNo">Not now</button></div>`;
@@ -1936,11 +2338,13 @@ function openShare() {
   const d = $("#pop"), g = S.game; d.className = ""; d.onclose = null;
   d.innerHTML = `<h2 id="popH">Share ${esc(g.cfg.title)}</h2><p>Copy this code and send it to a classmate. They paste it into the arcade to play your game, look inside it and change their own copy.</p>
     <label for="by">Made by (optional, and anyone with the code can see it)</label><input class="txt" id="by" maxlength="24" autocomplete="off" value=""><label for="codeOut">Game code</label><textarea id="codeOut" readonly spellcheck="false"></textarea>
-    <div class="row"><button class="btn main" id="codeCopy">Copy the code</button><button class="btn" id="popNo">Close</button><span role="status" id="codeSaid"></span></div>`;
+    <div class="row"><button class="btn main" id="codeCopy">Copy the code</button>${canLink ? '<button class="btn" id="linkCopy">Copy a link</button>' : ""}<button class="btn" id="popNo">Close</button><span role="status" id="codeSaid"></span></div>`;
   const fill = () => { $("#codeOut").value = packGame(g, $("#by").value.trim()); $("#codeSaid").textContent = ""; }; fill(); $("#by").oninput = fill;
   $("#popNo").onclick = () => d.close(); $("#codeCopy").onclick = async () => { const ok = await copyFrom($("#codeOut")); $("#codeSaid").textContent = ok ? "Copied. Paste it into a message." : "Your browser blocked copying. The code is selected, so press Ctrl+C (Cmd+C on a Mac)."; };
+  if ($("#linkCopy")) $("#linkCopy").onclick = async () => $("#codeSaid").textContent = await copyText(linkTo("play=" + $("#codeOut").value)) ? "Copied. The link is long, so if an app cuts it short, send the code." : "Your browser blocked copying. Send the code instead.";
   d.showModal();
 }
+async function copyText(text) { const a = document.createElement("textarea"); a.value = text; a.style.cssText = "position:fixed;opacity:0"; ($("dialog[open]") || document.body).append(a); const ok = await copyFrom(a); a.remove(); return ok; }
 async function copyFrom(t) {
   try { await navigator.clipboard.writeText(t.value); return true; }
   catch (e) { t.focus(); t.select(); try { return document.execCommand("copy"); } catch (x) { return false; } }
@@ -1949,33 +2353,158 @@ async function copyFrom(t) {
 function renderPredict() {
   const p = L.predict;
   $("#stage").innerHTML = `<section class="focus"><h2>${esc(p.q)}</h2><p class="note">A guess is fine. You will find out by building it.</p>
-    <div class="opts">${p.opts.map((o, i) => `<button aria-pressed="${D.guess === i}" data-o="${i}">${esc(o)}</button>`).join("")}</div></section>`;
+    <div class="opts">${mixed(p.q, p.opts.length).map(i => `<button aria-pressed="${D.guess === i}" data-o="${i}">${esc(p.opts[i])}</button>`).join("")}</div></section>`;
   $$("[data-o]").forEach(b => b.onclick = () => { D.guess = +b.dataset.o; go(S.level, "build"); });
 }
 
 function renderReflect() {
-  const i = S.level, last = i === LEVELS.length - 1;
+  const i = S.level, last = i === LEVELS.length - 1, half = i === CORE - 1;
   const f = (id, q, v) => `<div class="field"><label for="${id}">${esc(q[0])}</label><p class="note" id="${id}N">${esc(q[1])}</p><textarea id="${id}" aria-describedby="${id}N">${esc(v)}</textarea></div>`;
   $("#stage").innerHTML = `<section class="focus"><h2>Put it in your own words</h2><p class="note">One or two sentences each. They go into your summary, ready for your coursework or blog.</p>
     ${f("just", L.just, D.just)}${f("refl", L.reflect, D.refl)}
-    <div class="bar"><button class="btn main" id="nextBtn">${last ? "Make your own game" : "Go to level " + (i + 2)}</button></div></section>`;
+    <div class="bar"><button class="btn main" id="nextBtn">${last ? "Take the test" : "Go to level " + (i + 2)}</button>${last || half ? '<button class="btn" id="gameNow">Make your own game</button>' : ""}${half ? '<span class="note">My Game is open now. Two more levels open the test.</span>' : ""}</div></section>`;
   $("#just").oninput = e => { D.just = e.target.value; save(); };
   $("#refl").oninput = e => { D.refl = e.target.value; save(); };
-  if (last) S.openGame = true;
-  $("#nextBtn").onclick = () => go(last ? "game" : i + 1);
+  if (last || half) S.openGame = true; if (last) S.openTest = true;
+  $("#nextBtn").onclick = () => go(last ? "test" : i + 1);
+  if ($("#gameNow")) { renderTop(); $("#gameNow").onclick = () => go("game"); }
 }
 
+/* ---------- Bug lab: screens ----------
+   Three steps, in the order a programmer works: make the bug happen, find the block to blame, fix it. Until the
+   block is found, a failed test says only that something is wrong, never where. */
+const bugOpen = i => S.openBugs || S.l[BUGS[i].lv].solved, bugsFixed = () => BUGS.filter((b, i) => S.bugs[i] && S.bugs[i].solved).length;
+const bugAt = i => S.bugs[i] || (S.bugs[i] = {played:false, miss:[], found:false, solved:false, wires:BUGS[i].start.slice(), ops:clone(BUGS[i].ops)});
+let blamed = null;
+function openBug(i) { blamed = null; S.bug = i; go("bug"); }
+function renderBugs() {
+  document.title = "Bug lab | State & Pins";
+  main.innerHTML = `<div class="arc"><h1>Bug lab</h1><p class="brief">These games are broken on purpose. Read what the player says, make it happen yourself, find the block to blame, then put it right. You will do the same job in Unreal and Unity.</p>
+    <div class="bar"><button class="btn" id="howBug">How to find a bug</button><b>${bugsFixed()} of ${BUGS.length} fixed</b></div>
+    <ul class="cabs">${BUGS.map((b, i) => { const l = LEVELS[b.lv], o = bugOpen(i), d = S.bugs[i]; return `<li class="${o ? "" : "off"}"><svg class="scene" viewBox="0 0 300 128" aria-hidden="true">${l.scene(l.cases[0].init)}</svg><div class="cab"><h2>${esc(b.title)}</h2><p class="said">${esc(b.report)}</p>
+      <div class="bar"><button class="btn main" data-bug="${i}" ${o ? "" : "disabled"} aria-label="${esc(b.title)}: ${d && d.solved ? "look again" : "investigate"}">${!d || !d.played ? "Investigate" : d.solved ? "Look again" : "Carry on"}</button><span class="note">${!o ? `Opens after level ${b.lv + 1}` : !d ? "" : d.solved ? `Fixed: ${esc(b.kind.toLowerCase())}` : d.found ? "Cause found" : ""}</span></div></div></li>`; }).join("")}</ul></div>`;
+  $("#howBug").onclick = () => openGuide("debug");
+  $$("[data-bug]").forEach(b => b.onclick = () => openBug(+b.dataset.bug));
+}
+function renderBug() {
+  const i = S.bug, b = BUGS[i]; if (!b || !bugOpen(i)) { S.bug = null; return renderBugs(); }
+  L = bugLevel(b); D = bugAt(i);
+  D.wires = D.wires.filter(w => w.split(">").every(ref => { const [a, p] = ref.split("."), n = nodeIn(L, a); return n && n.ins.concat(n.outs).some(x => x.id === p); }));
+  document.title = `${b.title} | State & Pins`;
+  main.innerHTML = `<div class="lvl"><div><div class="ttl"><h1>${esc(b.title)}</h1><p class="concept">Bug ${i + 1} of ${BUGS.length}</p></div><p class="brief said">${esc(b.report)}</p></div><ol class="stages steps" id="bugSteps" aria-label="Steps"></ol></div>
+    ${workHtml(boardHtml(D.found ? "play" : "suspect"), false)}<div id="bugEnd"></div>`;
+  bindBoard(); bindRun();
+  $$("[data-ch]").forEach(x => x.onclick = () => blame(x.dataset.ch));
+  $("#resetBoard").hidden = !D.found;
+  $("#resetBoard").onclick = () => { D.wires = b.start.slice(); D.ops = clone(b.ops); picked = null; stopRun(); save(); renderBug(); };
+  refresh();
+}
+function blame(id) {
+  const b = BUGS[S.bug]; stopRun();
+  if (!id || b.at.includes(id)) { D.found = true; blamed = null; save(); renderBug(); $("#play").focus({preventScroll:true}); if (id) beep([[660,660,0,.09],[880,880,.09,.14]], "triangle"); return; }
+  if (!D.miss.includes(id)) D.miss.push(id); blamed = id; save(); refresh();
+}
+/* Hides which block failed. A crash still names the block that was running, as a real error message does. */
+function veil(s) {
+  const z = s.steps[s.steps.length - 1]; if (!z.fail) return s;
+  Object.assign(z, z.fail.halt ? {crash:true, msg:`Error: the game stopped while running ${nodeIn(L, z.node).title}.`} : {node:null, msg:"The game ran to the end, but this test did not pass."}, {bug:true, fail:null, wires:[]}); return s;
+}
+function refreshBug() {
+  const b = BUGS[S.bug], cur = curStep(), end = sim && pos === sim.steps.length - 1, at = D.found ? 2 : D.played ? 1 : 0;
+  refreshPins(cur, null); drawState(cur);
+  $("#bugSteps").innerHTML = ["Make it happen", "Find the cause", "Fix it"].map((t, k) => `<li ${at === k && !D.solved ? 'aria-current="step"' : ""} class="${k < at || D.solved ? "was" : ""}">${t}</li>`).join("");
+  $$("[data-ch]").forEach(x => { x.disabled = !D.played; x.closest(".node").classList.toggle("ruled", D.miss.includes(x.dataset.ch)); });
+  if (D.found) {
+    if (cur && cur.fail) say("stop", `${nodeIn(L, cur.node).title}: this is where it went off course`, cur.fail.why);
+    else if (end && sim.ok) say("win", "Fixed. Every test passed.", "You made it happen, found the cause, and tested the fix. That is debugging.", ["See what to remember", () => { $("#bugEnd").scrollIntoView({block:"nearest"}); $("#bugEnd .btn").focus({preventScroll:true}); }]);
+    else if (cur) say("", `Test ${cur.ci + 1} of ${L.cases.length}`, cur.msg);
+    else if (picked) sayPicked("");
+    else if (D.solved) say("win", `Fixed: ${b.kind.toLowerCase()}`, b.why);
+    else say("guide", `You found it. ${b.why}`, "Now put it right. Change a wire or a setting, then press Play. Every test must pass, not only the one that failed.");
+  }
+  else if (cur && cur.bug) say("stop", cur.crash ? "The game stopped with an error. That is the bug." : "There it is. That is the bug.", `This test did not pass: "${L.cases[cur.ci].label}". Now select the block you think is to blame. Press Step to go through it again slowly.`);
+  else if (cur) say("", `Test ${cur.ci + 1} of ${L.cases.length}`, cur.msg);
+  else if (blamed) { const n = nodeIn(L, blamed); say("", `It is not ${n.title}.`, b.near[blamed] || NEAR[n.kind] || NEAR[n.kind === "entry" ? "event" : "action"], D.miss.length > 2 ? ["Show me the cause", () => blame(null)] : null); }
+  else if (D.played) say("", "Which block is to blame?", "Select it on the board. Press Step to watch the game again, one block at a time.");
+  else say("", "First, make it happen.", "Press Play and watch the blocks run. Look for the moment that matches what the player said.");
+  const next = BUGS.findIndex((x, k) => bugOpen(k) && !(S.bugs[k] && S.bugs[k].solved));
+  $("#bugEnd").innerHTML = !D.solved ? "" : `<section class="exp" aria-labelledby="memH"><h2 id="memH">What to remember: ${esc(b.kind.toLowerCase())}</h2><p>${esc(b.learn)}</p><p class="eng"><b>To find it in Unreal:</b> ${esc(b.ue)}.<br><b>To find it in Unity:</b> ${esc(b.cs)}.</p><div class="bar">${next < 0 ? "" : '<button class="btn main" id="bugNext">Next bug</button>'}<button class="btn ${next < 0 ? "main" : ""}" id="bugAll">Back to the Bug lab</button></div></section>`;
+  if ($("#bugNext")) $("#bugNext").onclick = () => openBug(next);
+  if ($("#bugAll")) $("#bugAll").onclick = () => openBug(null);
+}
+
+/* ---------- Warm-up: three questions from earlier levels ----------
+   Remembering an idea after a gap is what makes it stick, so questions that went wrong come back first, then the oldest. */
+const warmPool = () => LEARN.flatMap((l, i) => S.l[i].learnt || S.l[i].solved ? l : []).filter(k => LESSONS[k].ask);
+function startWarm() {
+  const rank = k => { const a = S.asks[k]; return !a ? 0 : a.ok ? a.at : a.at - 1e14; };
+  S.warm = {list:mix(warmPool()).sort((a, b) => rank(a) - rank(b)).slice(0, 3), i:0, miss:[]}; go("warm");
+}
+function renderWarm() {
+  document.title = "Warm-up | State & Pins"; const w = S.warm; if (!w || !w.list.length) { S.at = "home"; return renderHome(); }
+  const n = w.list.length;
+  if (w.i >= n) {
+    const more = nextLevel(), left = solvedCount() < LEVELS.length;
+    main.innerHTML = `<div class="quiz"><h1>Warm-up done</h1><p class="brief" style="margin-top:8px">${w.miss.length ? `${n - w.miss.length} of ${n} right first time. The others will come back in your next warm-up.` : `All ${n} right first time.`}</p>
+      <ul class="res">${w.list.map(k => `<li><b>${esc(LESSONS[k].name)}</b><span>${w.miss.includes(k) ? "To revisit" : "Remembered"}</span>${w.miss.includes(k) ? `<button class="btn" data-again="${k}">Read it again</button>` : ""}</li>`).join("")}</ul>
+      <div class="bar"><button class="btn main" id="wOn">${left ? `Continue level ${more + 1}` : "Back to the main menu"}</button><button class="btn" id="wMore">Three more questions</button></div></div>`;
+    $$("[data-again]").forEach(b => b.onclick = () => openGuide(b.dataset.again)); $("#wOn").onclick = () => go(left ? more : "home"); $("#wMore").onclick = startWarm; return;
+  }
+  const k = w.list[w.i];
+  main.innerHTML = `<div class="quiz"><h1>Warm-up: question ${w.i + 1} of ${n}</h1><ol class="dots" aria-hidden="true">${w.list.map((_, j) => `<li class="${j < w.i ? "was" : j === w.i ? "is" : ""}"></li>`).join("")}</ol><div id="warmQ">${askHtml(k, mix(LESSONS[k].ask[1].map((_, j) => j)))}</div>
+    <div class="bar"><button class="btn main" id="wNext" hidden>${w.i === n - 1 ? "Finish" : "Next question"}</button></div></div>`;
+  bindAsk(k, $("#warmQ"), first => { if (!first) w.miss.push(k); $("#wNext").hidden = false; $("#wNext").focus({preventScroll:true}); });
+  $("#wNext").onclick = () => { w.i++; go("warm"); };
+}
+
+/* ---------- Links straight to one part, such as #level-3, #bug-lab or #play=SP1-... ----------
+   A lecturer can send a class to the same screen, and a learner can share a game. Following a link opens that part. */
+const canLink = /^https?:$/.test(location.protocol) && self === top, linkTo = part => location.href.split("#")[0] + "#" + part;
+function follow() {
+  let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch (e) { return false; }
+  const [, part, num] = /^(level|bug)-(\d+)$/.exec(h) || [], i = num - 1, game = h.startsWith("play=") ? unpackGame(h.slice(5)) : null;
+  if (!(part === "level" ? LEVELS[i] : part === "bug" ? BUGS[i] : ["arcade","bug-lab","game","test"].includes(h) || h.startsWith("play="))) return false;
+  try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* some embeds do not allow this */ }
+  $$("dialog[open]").forEach(d => d.close());
+  if (part === "level") { S.open = Math.max(S.open, i); go(i); }
+  else if (part === "bug") { S.openBugs = true; openBug(i); }
+  else if (game) openGuest(null, game.game, game.by);
+  else if (h === "bug-lab") openBug(null);
+  else if (h === "game") { S.openGame = true; go("game"); }
+  else if (h === "test") { S.openTest = true; go("test"); }
+  else { go("arcade"); if (h !== "arcade") $("#codeMsg").textContent = "Part of that game link is missing. Ask for the game code instead, and paste it here."; }
+  return true;
+}
+addEventListener("hashchange", follow);
+
 /* ---------- Learn screen and block guide ---------- */
+/* Answers are listed in a mixed order, so the right one is not always in the same place. The order is the same for
+   everybody, so a class can still talk about "the first answer". */
+function mixed(key, n) {
+  let h = 2166136261; for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const a = Array.from({length:n}, (_, i) => i); for (let i = n - 1; i > 0; i--) { h = Math.imul(h ^ h >>> 15, 2246822507) >>> 0; const j = h % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a;
+}
+function askHtml(k, order) {
+  const [q, opts] = LESSONS[k].ask;
+  return `<section class="ask" aria-label="Quick check"><h3>Quick check: ${esc(q)}</h3><div class="answers">${(order || mixed(q, opts.length)).map(i => `<button class="btn" data-a="${i}">${esc(opts[i])}</button>`).join("")}</div><p class="fb" role="status"></p></section>`;
+}
+function bindAsk(k, el, done) {
+  const x = LESSONS[k]; let tries = 0;
+  $$("[data-a]", el).forEach(b => b.onclick = () => {
+    const i = +b.dataset.a, ok = i === x.ask[2]; if (!tries++) { S.asks[k] = {ok, at:Date.now()}; save(); }   // the first answer is what the warm-up goes by
+    $$("[data-a]", el).forEach(o => { o.classList.toggle("yes", ok && o === b); if (o === b && !ok) o.classList.add("tried"); });
+    $(".fb", el).innerHTML = `<b>${ok ? "Yes." : "Not quite."}</b> ${esc(ok ? x.ask[3] : (x.no && x.no[i]) || "Have another go.")}`;
+    if (ok && done) { done(tries === 1); done = null; }
+  });
+}
 function lessonHtml(k, head) {
   const x = LESSONS[k], known = S.l[x.lv].solved;
-  return `<div class="learn"><div><${head} class="lh ${x.type ? "t-" + x.type : ""}">${x.type ? glyph(x.type) : ""}${esc(x.name)}</${head}><p class="is">${esc(x.is)}</p><h3>What it is for</h3><ul>${x.use.map(u => `<li>${esc(u)}</li>`).join("")}</ul>
+  return `<div class="learn ${x.demo ? "" : "solo"}"><div class="tx"><${head} class="lh ${x.type ? "t-" + x.type : ""}">${x.type ? glyph(x.type) : ""}${esc(x.name)}</${head}><p class="is">${esc(x.is)}</p><h3>What it is for</h3><ul>${x.use.map(u => `<li>${esc(u)}</li>`).join("")}</ul>
     ${head === "h2" ? "" : known ? `<p class="eng"><b>In Unreal:</b> ${esc(x.ue)}<br><b>In Unity:</b> ${esc(x.cs)}</p>` : `<p class="note">Solve level ${x.lv + 1} to see what Unreal and Unity call it.</p>`}</div>
-    ${x.demo ? `<section class="demo" aria-label="Try it"><h3>Try it</h3><div class="ctl"></div><div class="out" aria-live="polite"></div></section>` : ""}</div>
-    ${x.ask ? `<section class="ask" aria-label="Quick check"><h3>Quick check: ${esc(x.ask[0])}</h3><div class="answers">${x.ask[1].map((a, i) => `<button class="btn" data-a="${i}">${esc(a)}</button>`).join("")}</div><p class="fb" role="status"></p></section>` : ""}`;
+    ${x.demo ? `<section class="demo" aria-label="Try it"><h3>Try it</h3><div class="ctl"></div><div class="out" aria-live="polite"></div></section>` : ""}${x.ask ? askHtml(k) : ""}</div>`;
 }
 function bindLesson(k, el) {
-  const x = LESSONS[k];
-  $$("[data-a]", el).forEach(b => b.onclick = () => { const ok = +b.dataset.a === x.ask[2]; $$("[data-a]", el).forEach(o => { o.classList.toggle("yes", ok && o === b); if (o === b && !ok) o.classList.add("tried"); }); $(".fb", el).innerHTML = `<b>${ok ? "Yes." : "Not quite. Have another go."}</b> ${ok ? esc(x.ask[3]) : ""}`; });
+  const x = LESSONS[k]; if (x.ask) bindAsk(k, el);
   if (!x.demo) return;
   const s = clone(x.demo.s), out = $(".out", el), draw = () => out.innerHTML = x.demo.view(s), uid = "c" + el.id;
   $(".ctl", el).innerHTML = x.demo.ctl.map(([t, a, label, ...o], i) => {
@@ -2008,7 +2537,6 @@ function openGuide(k, block) {
   if (timer) pause();
   if (playing) { stopGame(); refresh(); }
   const d = $("#guide"); k = k || "variable";
-  const col = {Events:"event", "Get and set":"act", Decide:"flow", Repeat:"flow", "Objects and components":"data"};
   d.innerHTML = `<div class="gtop"><h2 id="guideH">Block guide</h2><button class="btn" id="gClose">Close</button></div><div class="gwrap"><nav aria-label="Guide topics">${GROUPS.map(g => `<h3>${g}</h3>${Object.entries(LESSONS).filter(([, x]) => x.group === g).map(([id, x]) => `<button data-k="${id}" class="${x.type ? "t-" + x.type : ""}" ${id === k ? 'aria-current="true"' : ""}>${x.type ? glyph(x.type) : ""}${esc(x.name)}</button>`).join("")}`).join("")}
       <h3>Header colours</h3><p class="note swatches">${[["event","starts a chain"],["flow","decides or repeats"],["act","changes something"],["data","gives a value"]].map(([c, t]) => `<span><i class="c-${c}"></i>${t}</span>`).join("")}</p></nav>
     <div id="gBody" tabindex="-1">${block ? `<p class="this"><b>${esc(block.title)}</b>${block.does || block.info ? `: ${esc(block.does || block.info)}` : ""}. It works like this:</p>` : ""}${lessonHtml(k, "h3")}</div></div>`;
@@ -2020,9 +2548,10 @@ function openGuide(k, block) {
 
 /* ---------- The block board (levels, My Game and the test all use this) ---------- */
 function boardHtml(mode) {
-  const off = mode === "choose" ? "disabled" : "";
+  const still = mode === "suspect", off = mode === "choose" || still ? "disabled" : "";   // suspect: every block can be selected and nothing can be changed
   const pinHtml = (n, p) => `<button class="pin t-${p.type}" data-p="${n.id}.${p.id}" ${off}>${glyph(p.type)}<span>${esc(p.label)}${p.type === "exec" ? "" : `<small>${TYPES[p.type].name}</small>`}</span></button>`;
   const opHtml = n => {
+    if (still) { const t = settingOf(n, D.wires, D.ops); return t ? `<p class="does"><b>${esc(t)}</b></p>` : ""; }
     const sel = n.ops ? `<select data-op="${n.id}" aria-label="${esc(n.title)} choice"><option value="">Choose…</option>${Object.entries(n.ops).map(([k, t]) => `<option value="${esc(k)}" ${D.ops[n.id] === k ? "selected" : ""}>${n.plain ? "" : esc(sign(k)) + " "}${t}</option>`).join("")}</select>` : "";
     const num = n.num ? `<input type="number" data-num="${n.id}" aria-label="${esc(n.title)} number" value="${numOf(n, D.ops)}" min="${n.num.min ?? -1000}" max="${n.num.max ?? 1000}" step="${n.num.step || 1}">` : n.ops && n.lit != null ? `<span>${n.lit}</span>` : "";
     const text = n.text != null ? `<input type="text" data-text="${n.id}" aria-label="${esc(n.title)} text" maxlength="40" value="${esc(textOf(n, D.ops))}">` : "";
@@ -2030,11 +2559,11 @@ function boardHtml(mode) {
   };
   const edit = mode === "edit", order = L.nodes.slice().sort((a, b) => edit ? a.x - b.x || a.y - b.y : a.c - b.c || a.r - b.r);
   return `<div class="scroll" ${edit ? 'id="canvas"' : ""}><div class="board ${edit ? "edit" : ""}" id="board" role="group" aria-label="Block board" style="${edit ? "" : `grid-template-columns:repeat(${L.cols},minmax(152px,1fr));row-gap:${L.gap || 46}px;min-width:${L.cols * 152 + (L.cols - 1) * 64 + 68}px`}">
-    ${order.map(n => { const t = esc(n.title); return `<section class="node ${n.kind} c-${catOf(n)} ${(n.kind === "get" || n.kind === "value") ? "slim" : ""}" data-n="${n.id}" aria-label="${t}" style="${edit ? `left:${n.x || 0}px;top:${n.y || 0}px;z-index:${L.nodes.indexOf(n) + 1}` : `grid-area:${n.r}/${n.c}/span ${n.span || 1}/auto`}">
-      <h3 ${mode === "edit" ? `tabindex="0" role="button" data-mv="${n.id}" aria-label="Move ${t}. Use the arrow keys."` : ""}>${mode === "choose" && n.kind === "action" ? `<button class="cover" data-ch="${n.id}" aria-pressed="false">${t}</button>` : t}</h3>
+    ${L.region ? `<div class="region" style="grid-area:${L.region.r}/1/span ${L.region.span}/-1"><b>${esc(L.region.title)}</b></div>` : ""}${order.map(n => { const t = esc(n.title); return `<section class="node ${n.kind} c-${catOf(n)} ${(n.kind === "get" || n.kind === "value") ? "slim" : ""}" data-n="${n.id}" aria-label="${t}" style="${edit ? `left:${n.x || 0}px;top:${n.y || 0}px;z-index:${L.nodes.indexOf(n) + 1}` : `grid-area:${n.r}/${n.c}/span ${n.span || 1}/auto`}">
+      <h3 ${mode === "edit" ? `tabindex="0" role="button" data-mv="${n.id}" aria-label="Move ${t}. Use the arrow keys."` : ""}>${still || (mode === "choose" && n.kind === "action") ? `<button class="cover" data-ch="${n.id}" aria-pressed="false">${t}</button>` : t}</h3>
       ${n.does ? `<p class="does">${esc(n.does)}</p>` : ""}${opHtml(n)}
       <div class="pins">${n.ins.length ? `<div class="ins">${n.ins.map(p => pinHtml(n, p)).join("")}</div>` : ""}${n.outs.length ? `<div class="outs">${n.outs.map(p => pinHtml(n, p)).join("")}</div>` : ""}</div>
-      ${mode === "choose" ? "" : `<button class="q" data-help="${n.id}" aria-label="What is ${t}?" title="What is this?">?</button>`}
+      ${mode === "choose" || (still && S.at === "test") ? "" : `<button class="q" data-help="${n.id}" aria-label="What is ${t}?" title="What is this?">?</button>`}
       ${mode === "edit" && n.id !== "ev" ? `<button class="del" data-del="${n.id}" aria-label="Delete ${t}">\u00d7</button>` : ""}</section>`; }).join("")}
     <svg class="wires" id="wires" aria-hidden="true"></svg></div></div>`;
 }
@@ -2050,7 +2579,7 @@ function bindBoard() {
   if (watcher) watcher.disconnect();
   watcher = new ResizeObserver(drawWires); watcher.observe($("#board"));
 }
-const curStep = () => S.at === "game" ? gameErr : S.at === "level" && sim && pos >= 0 ? sim.steps[pos] : null;
+const curStep = () => S.at === "game" ? gameErr : (S.at === "level" || S.at === "bug") && sim && pos >= 0 ? sim.steps[pos] : null;
 
 const wiresOf = ref => D.wires.filter(w => w.split(">").includes(ref));
 const pinName = ref => { const {n, p} = pinIn(L, ref); return n.kind === "value" || n.kind === "get" ? n.title : `${p.label} on ${n.title}`; };
@@ -2206,39 +2735,45 @@ function refreshPins(cur, mark) {
 function refresh() {
   if (S.at === "game") return refreshGame();
   if (S.at === "test") { refreshPins(null); if (picked) sayPicked(""); else say("", "", "Select a pin, then select the pin to join it to. You can also drag between them."); return; }
+  if (S.at === "bug") return refreshBug();
   refreshLevel();
 }
 
 /* ---------- Level: build screen ---------- */
-function renderBuild() {
+function workHtml(board, parts, more) {
   const types = ["exec","bool","int","float","string","list","ref"].filter(t => L.nodes.some(n => n.ins.concat(n.outs).some(p => p.type === t)));
-  const parts = L.type === "parts";
-  const partsHtml = () => `<div class="parts">${L.nodes.map(n => `<section class="node" data-n="${n.id}" aria-label="${esc(n.title)}"><h3>${esc(n.title)}</h3><p>${esc(n.does)}</p><svg class="pre" viewBox="0 0 220 110" data-pre="${n.id}" aria-hidden="true"></svg><div>${Object.entries(L.comps).map(([c, t]) =>
-    `<button class="sw" role="switch" data-sw="${n.id}.${c}"><span>${c}<small>${esc(t)}</small></span></button>`).join("")}</div></section>`).join("")}</div>`;
-  $("#stage").innerHTML = `<div class="work"><div>
+  return `<div class="work"><div>
     <div class="strip" id="strip" role="status"></div>
     <div class="run"><button class="btn main" id="play">Play</button><button class="btn" id="step">Step</button><button class="btn" id="stop">Rewind</button></div>
-    ${parts ? partsHtml() : boardHtml("play")}
+    ${board}
     <div class="tools"><ul class="legend" aria-label="Pin types">${types.map(t => `<li><button class="t-${t}" data-lg="${t}" title="What is this type?">${glyph(t)}${TYPES[t].name}</button></li>`).join("")}</ul><button class="link" id="resetBoard">${parts ? "Reset components" : "Reset board"}</button></div>
     </div>
     <aside class="state" aria-label="Live game state"><h2>${parts ? "Check the objects" : "Live game state"}</h2>
       <ol class="tests" id="tests" aria-label="Tests"></ol>${parts ? "" : `<svg class="scene" id="scene" viewBox="0 0 300 128" aria-hidden="true"></svg>
       <table class="vars"><caption class="vh">Current values</caption><tbody id="vars"></tbody></table>`}
       <h3 id="logH">What happened</h3><ol class="log" id="log" tabindex="0" aria-labelledby="logH"></ol></aside>
-    <div class="more"><div id="exp"></div>
-    <section class="hints" aria-label="Hints"><div class="row"><span>Stuck?</span>${["Nudge","Concept","Specific fix"].map((t, i) => `<button class="btn" data-h="${i}">${t}</button>`).join("")}</div><ol id="hintList" aria-live="polite"></ol></section></div></div>
-    <section class="drawer" id="drawer"></section>`;
+    ${more ? `<div class="more">${more}</div>` : ""}</div>`;
+}
+function bindRun() {
+  $$("[data-lg]").forEach(b => b.onclick = () => openGuide(b.dataset.lg));
+  $("#play").onclick = () => timer ? pause() : play();
+  $("#step").onclick = () => { pause(); advance(); };
+  $("#stop").onclick = () => { stopRun(); refresh(); };
+}
+function renderBuild() {
+  const parts = L.type === "parts";
+  const partsHtml = () => `<div class="parts">${L.nodes.map(n => `<section class="node" data-n="${n.id}" aria-label="${esc(n.title)}"><h3>${esc(n.title)}</h3><p>${esc(n.does)}</p><svg class="pre" viewBox="0 0 220 110" data-pre="${n.id}" aria-hidden="true"></svg><div>${Object.entries(L.comps).map(([c, t]) =>
+    `<button class="sw" role="switch" data-sw="${n.id}.${c}"><span>${c}<small>${esc(t)}</small></span></button>`).join("")}</div></section>`).join("")}</div>`;
+  $("#stage").innerHTML = workHtml(parts ? partsHtml() : boardHtml("play"), parts, `<div id="exp"></div>
+    <section class="hints" aria-label="Hints"><div class="row"><span>Stuck?</span>${["Nudge","Concept","Specific fix"].map((t, i) => `<button class="btn" data-h="${i}">${t}</button>`).join("")}</div><ol id="hintList" aria-live="polite"></ol></section>`) + '<section class="drawer" id="drawer"></section>';
   if (parts) $$("[data-sw]").forEach(b => b.onclick = () => {
     const [o, c] = b.dataset.sw.split("."), h = D.parts[o];
     D.parts[o] = h.includes(c) ? h.filter(x => x !== c) : h.concat(c); edited();
   });
   else bindBoard();
-  $$("[data-lg]").forEach(b => b.onclick = () => openGuide(b.dataset.lg));
+  bindRun();
   $("#resetBoard").onclick = () => { D.wires = L.start.slice(); D.ops = {}; if (parts) D.parts = clone(L.startParts); $$("[data-op]").forEach(s => s.value = ""); picked = null; edited(); };
   $$("[data-h]").forEach(b => b.onclick = () => { D.hints = Math.max(D.hints, +b.dataset.h + 1); save(); drawHints(); });
-  $("#play").onclick = () => timer ? pause() : play();
-  $("#step").onclick = () => { pause(); advance(); };
-  $("#stop").onclick = () => { stopRun(); refresh(); };
   drawHints(); drawExp(); drawDrawer(false); refresh();
 }
 
@@ -2265,15 +2800,43 @@ function drawExp() {
   };
 }
 
+/* ---------- Engine translation: first match the lines, then read them side by side ---------- */
+let mt = null;   // bank: the order the lines are listed in. at: which line sits on which row. ok: rows already right
+const bare = c => { const l = c.split("\n").filter(x => !/^\s*[{}]\s*$/.test(x)), in0 = Math.min(...l.map(x => x.match(/^ */)[0].length)); return l.map(x => x.slice(in0)).join("\n"); };
+function drawMatch(d, heads) {
+  const n = L.rows.length; if (!mt || mt.lv !== S.level) mt = {lv:S.level, bank:mix(L.rows.map((_, i) => i)), at:{}, ok:{}, hold:null, note:""};
+  while (n > 1 && mt.bank.every((j, i) => j === i)) mt.bank = mix(mt.bank);   // never listed in the finished order
+  const free = mt.bank.filter(j => !Object.values(mt.at).includes(j)), again = q => { drawMatch(d, heads); const x = $(q, d) || $("#mCheck"); if (x) x.focus({preventScroll:true}); };
+  const put = (i, j) => { Object.keys(mt.at).forEach(k => { if (mt.at[k] === j) delete mt.at[k]; }); mt.at[i] = j; mt.hold = null; mt.note = ""; again(`[data-s="${i}"]`); };
+  $(".tr", d).innerHTML = `<h3>Match them up</h3><p class="note">Each row is part of the logic you just built, as it looks in Unreal. Find the Unity line that does the same job. Select the line, then select its row. You can also drag it.</p>
+    <div class="match"><div><h4>${heads[0]}</h4><ol class="slots">${L.rows.map(([bp], i) => `<li class="${mt.ok[i] ? "ok" : ""}">${bpHtml(bp)}<button class="drop ${mt.at[i] == null ? "" : "has"}" data-s="${i}" ${mt.ok[i] ? "disabled" : ""} aria-label="${esc(bp[0])}: ${mt.at[i] == null ? "nothing here yet" : esc(bare(L.rows[mt.at[i]][1])) + (mt.ok[i] ? ", correct" : "")}">${mt.at[i] == null ? "Put a line here" : `<code>${esc(bare(L.rows[mt.at[i]][1]))}</code>`}</button></li>`).join("")}</ol></div>
+      <div><h4>${heads[1]}</h4><div class="bank">${free.map(j => `<button class="chip" data-c="${j}" aria-pressed="${mt.hold === j}"><code>${esc(bare(L.rows[j][1]))}</code></button>`).join("") || '<p class="note">Every line is placed. Check your matches.</p>'}</div></div></div>
+    <div class="bar"><button class="btn main" id="mCheck">Check my matches</button><button class="link" id="mShow">Show me the answers</button><span class="mnote" role="status">${esc(mt.note)}</span></div>`;
+  $$("[data-c]", d).forEach(c => {
+    const j = +c.dataset.c; c.onclick = () => { if (justDragged) return; mt.hold = mt.hold === j ? null : j; again(`[data-c="${j}"]`); };
+    c.onpointerdown = e => { if (e.button) return; const x = e.clientX, y = e.clientY; drag = {x, y, on:false, move:m => { c.style.transform = `translate(${m.clientX - x}px,${m.clientY - y}px)`; c.classList.add("held"); },
+      drop:m => { const t = m && document.elementFromPoint(m.clientX, m.clientY), s = t && t.closest(".drop:not(:disabled)"); if (s) put(+s.dataset.s, j); else drawMatch(d, heads); }}; };
+  });
+  $$("[data-s]", d).forEach(s => s.onclick = () => { if (justDragged) return; const i = +s.dataset.s; if (mt.hold != null) return put(i, mt.hold); if (mt.at[i] == null) { mt.note = "Select a line first, then the row it belongs to."; return again(`[data-s="${i}"]`); } mt.hold = mt.at[i]; delete mt.at[i]; again(`[data-c="${mt.hold}"]`); });
+  const finish = how => { D.match = how; mt = null; save(); drawDrawer(true); $("#drawBtn").focus({preventScroll:true}); };
+  $("#mShow").onclick = () => finish("shown");
+  $("#mCheck").onclick = () => {
+    if (!Object.keys(mt.at).length) { mt.note = "Put at least one line on a row first."; return again("#mCheck"); }
+    Object.keys(mt.at).forEach(i => { if (mt.at[i] === +i) mt.ok[i] = true; else delete mt.at[i]; });
+    const good = Object.keys(mt.ok).length; if (good === n) { beep([[660,660,0,.09],[880,880,.09,.14]], "triangle"); return finish("done"); }
+    mt.hold = null; mt.note = `${good} of ${n} match so far. The others are back in the list. Look for a name that appears on both sides.`; again("#mCheck");
+  };
+}
+const bpHtml = ([t, pins]) => `<div class="bp"><b>${esc(t)}</b>${pins.map(([k, s]) => `<div class="t-${k}">${glyph(k)}<span style="color:var(--ink)">${esc(s)}</span></div>`).join("")}</div>`;
 function drawDrawer(open) {
   const d = $("#drawer"); d.classList.toggle("locked", !D.solved);
   const heads = L.heads || ["Unreal Engine 5 Blueprint", "Unity C#"];
-  d.innerHTML = `<button id="drawBtn" aria-expanded="${open}" ${D.solved ? "" : "disabled"}>Engine translation <span>${D.solved ? (open ? "Close" : "Open") : "Unlocks when your logic works"}</span></button>`
-    + (open ? `<div class="tr"><p class="par">${esc(L.par)}</p><div class="pair head"><div>${heads[0]}</div><div>${heads[1]}</div></div>${L.rows.map(([[t, pins], code]) =>
-      `<div class="pair"><div class="bp"><b>${esc(t)}</b>${pins.map(([k, s]) => `<div class="t-${k}">${glyph(k)}<span style="color:var(--ink)">${esc(s)}</span></div>`).join("")}</div><pre><code>${esc(code)}</code></pre></div>`).join("")}
-      <button class="btn main" id="toReflect">Continue to reflect</button></div>` : "");
+  d.innerHTML = `<button id="drawBtn" aria-expanded="${open}" ${D.solved ? "" : "disabled"}>Engine translation <span>${D.solved ? (open ? "Close" : "Open") : "Unlocks when your logic works"}</span></button>${open ? '<div class="tr"></div>' : ""}`;
   $("#drawBtn").onclick = () => { drawDrawer(!open); $("#drawBtn").focus(); };
-  if (open) $("#toReflect").onclick = () => go(S.level, "reflect");
+  if (!open) return; if (!D.match) return drawMatch(d, heads);
+  $(".tr", d).innerHTML = `${D.match === "done" ? `<p class="mnote"><b>All ${L.rows.length} match.</b></p>` : ""}<p class="par">${esc(L.par)}</p><div class="pair head"><div>${heads[0]}</div><div>${heads[1]}</div></div>${L.rows.map(x => pairHtml(x)).join("")}
+    <div class="bar"><button class="btn main" id="toReflect">Continue to reflect</button><button class="link" id="mAgain">Match them again</button></div>`;
+  $("#toReflect").onclick = () => go(S.level, "reflect"); $("#mAgain").onclick = () => { D.match = null; mt = null; drawDrawer(true); $("#drawBtn").focus({preventScroll:true}); };
 }
 
 function partPreview(o, have) {
@@ -2318,7 +2881,7 @@ function drawState(cur) {
     $("#vars").innerHTML = L.vars.map(([k, n, t]) => `<tr class="t-${t} ${cur && st[k] !== prev[k] ? "chg" : ""}"><th scope="row">${esc(n)} <small>${TYPES[t].name}</small></th><td>${st[k] === "" ? "none" : st[k] == null ? "not set" : esc(show(st[k]))}</td></tr>`).join("");
   }
   $("#tests").innerHTML = cases.map((c, i) => {
-    const s = !cur ? "" : i < cur.ci || (i === cur.ci && cur.pass) ? "ok" : i === cur.ci ? (cur.fail ? "stop" : "now") : "";
+    const s = !cur ? "" : i < cur.ci || (i === cur.ci && cur.pass) ? "ok" : i === cur.ci ? (cur.fail || cur.bug ? "stop" : "now") : "";
     return `<li class="${s}">${esc(c.label)}${s === "ok" ? '<span class="vh"> (passed)</span>' : s === "stop" ? '<span class="vh"> (stopped here)</span>' : ""}</li>`;
   }).join("");
   const log = $("#log"), done = sim ? sim.steps.slice(0, pos + 1) : [];
@@ -2330,16 +2893,20 @@ function drawState(cur) {
 }
 const atEnd = () => sim && pos >= sim.steps.length - 1;
 function advance() {
-  if (!sim || atEnd()) { picked = null; sim = L.type === "parts" ? simulateParts(L, D.parts) : simulate(L, D.wires, D.ops); pos = -1; }
+  if (!sim || atEnd()) { picked = null; sim = L.type === "parts" ? simulateParts(L, D.parts) : simulate(L, D.wires, D.ops); if (S.at === "bug" && !D.found) veil(sim); pos = -1; }
   pos++;
   if (atEnd()) {
     clearInterval(timer); timer = null;
-    if (sim.exp) { if (sim.ok && L.exp.hit(sim.steps[pos].st, sim.exp)) { D.exp = true; save(); } }
+    if (S.at === "bug") {
+      if (!D.found) { D.played = true; blamed = null; } else if (sim.ok && !D.solved) { D.solved = true; setTimeout(() => { if (S.at === "bug" && bugsFixed() === BUGS.length) celebrate("Every bug fixed", "sleuth"); }, 900); }
+      save();
+    }
+    else if (sim.exp) { if (sim.ok && L.exp.hit(sim.steps[pos].st, sim.exp)) { D.exp = true; save(); } }
     else if (sim.ok) {
       const first = !D.solved;
       D.solved = true; D.built = {wires:D.wires.slice(), ops:clone(D.ops), parts:D.parts && clone(D.parts)};
       save();
-      if (first) { renderTop(); drawDrawer(false); drawExp(); $('[data-stage="reflect"]').disabled = false; const at = S.level; setTimeout(() => { if (S.at === "level" && S.level === at) celebrate(`Level ${at + 1} solved`, at); }, 900); }
+      if (first) { renderTop(); drawDrawer(false); drawExp(); $('[data-stage="reflect"]').disabled = false; const at = S.level; setTimeout(() => { if (S.at === "level" && S.level === at) celebrate(`Level ${at + 1} solved`, HATS.find(h => h.lv === at).id); }, 900); }
     }
   }
   refresh();
@@ -2424,8 +2991,10 @@ function renderRule() {
     });
   } else {
     D = g.rules[k]; L = ruleLevel(k, D, g.cfg.vars);
-    $("#rule").innerHTML = `<div class="kit"><button class="btn main" id="addBtn" aria-expanded="${palOpen}" aria-controls="pal">Add a block</button><button class="btn" id="undo">Undo</button><button class="btn" id="tidy">Tidy up</button><button class="link" id="clearRule">Clear this rule</button><span class="end"><button class="btn" id="fullPlay">Play</button><button class="btn" id="fullBtn">${full ? "Exit full screen" : "Full screen"}</button></span></div>
-      <div class="frame">${boardHtml("edit")}<div class="palette" id="pal" ${palOpen ? "" : "hidden"}>${g.cfg.vars.length ? "" : '<div><h3>Your variables</h3><button class="btn" id="palVar">Make a variable</button></div>'}${paletteOf(g).map(([t, l]) => `<div><h3>${t}</h3>${l.map(b => { const d = defOf(b, g.cfg.vars), v = d.vid && g.cfg.vars.find(x => x.id === d.vid); return `<button data-add="${b}" class="c-${catOf(d)}">${v ? `<span class="t-${v.type}">${glyph(v.type)}</span>` : ""}${b.startsWith("get:") ? "Get " : ""}${esc(d.title)}<small>${esc(d.does || d.info)}</small></button>`; }).join("")}</div>`).join("")}</div></div>`;
+    $("#rule").innerHTML = `${k === "func" ? '<p class="note fnote">This rule has no event of its own. It runs whenever another rule uses Call My function, and Number is whatever that call hands over.</p>' : ""}<div class="kit"><button class="btn main" id="addBtn" aria-expanded="${palOpen}" aria-controls="pal">Add a block</button><button class="btn" id="undo">Undo</button><button class="btn" id="tidy">Tidy up</button><button class="link" id="clearRule">Clear this rule</button><span class="end"><button class="btn" id="fullPlay">Play</button><button class="btn" id="fullBtn">${full ? "Exit full screen" : "Full screen"}</button></span></div>
+      <div class="frame">${boardHtml("edit")}<div class="palette" id="pal" ${palOpen ? "" : "hidden"}>${g.cfg.vars.length ? "" : '<div><h3>Your variables</h3><button class="btn" id="palVar">Make a variable</button></div>'}${paletteOf(g).map(([t, l]) => `<div><h3>${t}</h3>${l.map(b => { const d = defOf(b, g.cfg.vars), v = d.vid && g.cfg.vars.find(x => x.id === d.vid); return `<button data-add="${b}" class="c-${catOf(d)}">${v ? `<span class="t-${v.type}">${glyph(v.type)}</span>` : ""}${b.startsWith("get:") ? "Get " : ""}${esc(d.title)}<small>${esc(d.does || d.info)}</small></button>`; }).join("")}</div>`).join("")}</div></div>
+      <details class="vcode" id="ruleCode" ${S.ruleCode ? "open" : ""}><summary>See this rule in Unreal and Unity</summary><div id="ruleRows"></div></details>`;
+    $("#ruleCode").ontoggle = () => { S.ruleCode = $("#ruleCode").open; save(); drawCode(); };
     if ($("#palVar")) $("#palVar").onclick = () => { setFull(false); openTab("set"); $("#varAdd").focus(); $("#varH").scrollIntoView({block:"center", behavior:"instant"}); };
     layOut(); bindBoard(); bindCanvas(k);
     $("#addBtn").onclick = () => { palOpen = !palOpen; $("#pal").hidden = !palOpen; $("#addBtn").setAttribute("aria-expanded", palOpen); };
@@ -2457,7 +3026,7 @@ function varsHtml(g) {
       <button class="btn" data-vd="${v.id}" aria-label="Delete ${esc(v.name)}">Delete</button>
       <p class="note vuse">${TYPES[v.type].name}: ${TYPES[v.type].is}. ${u.length ? "Used in: " + u.map(k => `<button class="link" data-vr="${k}">${RULES[k]}</button>`).join(" ") : "Not used in a rule yet."}</p></div>`; }).join("")}
     <div class="bar"><button class="btn main" id="varAdd" ${vs.length >= MAX_VARS ? "disabled" : ""}>Add a variable</button>${vs.length >= MAX_VARS ? `<span class="note">${MAX_VARS} is the limit.</span>` : `<span class="note">or try</span>${VAR_IDEAS.map(([n, t], i) => vs.some(v => v.name.toLowerCase() === n.toLowerCase()) ? "" : `<button class="btn idea t-${t}" data-vi="${i}">${glyph(t)}${n}</button>`).join("")}`}</div>
-    ${vs.length ? `<details class="vcode" ${S.varCode ? "open" : ""}><summary>See these variables in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5 variables</div><div>Unity C#</div></div><div class="pair"><div class="bp">${vs.map(v => `<div class="t-${v.type}">${glyph(v.type)}<span style="color:var(--ink)">${esc(ueLine(v))}</span></div>`).join("")}</div><pre><code>${vs.map(v => esc(csLine(v))).join("\n")}</code></pre></div></details>` : ""}</section>`;
+    ${vs.length ? `<details class="vcode" ${S.varCode ? "open" : ""}><summary>See these variables in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5 variables</div><div>Unity C#</div></div><div class="pair"><div class="bp">${vs.map(v => `<div class="t-${v.type}">${glyph(v.type)}<span style="color:var(--ink)">${esc(ueLine(v, refKind(g, v.id)))}</span></div>`).join("")}</div><pre><code>${vs.map(v => esc(csLine(v, refKind(g, v.id)))).join("\n")}</code></pre></div></details>` : ""}</section>`;
 }
 function bindVars(g) {
   const vs = g.cfg.vars, get = id => vs.find(v => v.id === id);
@@ -2485,14 +3054,14 @@ function bindVars(g) {
     Object.values(g.rules).forEach(r => { const gone = r.nodes.filter(n => n.b && n.b.split(":")[1] === v.id).map(n => n.id); r.nodes = r.nodes.filter(n => !gone.includes(n.id)); r.wires = r.wires.filter(w => !w.split(">").some(q => gone.includes(q.split(".")[0]))); });
     done("#varAdd", `${v.name} is deleted.`, u.length ? `Its blocks were removed from: ${u.map(k => RULES[k]).join(", ")}. Select Undo to bring everything back.` : "Select Undo to bring it back.");
   });
-  const c = $(".vcode"); if (c) c.ontoggle = () => { S.varCode = c.open; save(); };
+  const c = $(".myvars .vcode"); if (c) c.ontoggle = () => { S.varCode = c.open; save(); };
 }
 /* Rules where a wire to or from this variable now joins two types that do not fit. */
 const misfits = (g, id) => Object.keys(RULES).filter(k => {
   const l = ruleLevel(k, g.rules[k], g.cfg.vars), mine = r => (g.rules[k].nodes.find(n => n.id === r.split(".")[0]).b || "").split(":")[1] === id;
   return g.rules[k].wires.some(w => { const [f, t] = w.split(">"); return (mine(f) || mine(t)) && !fits(pinIn(l, f).p.type, pinIn(l, t).p.type); });
 });
-const paletteOf = g => g.cfg.vars.length ? [["Your variables", g.cfg.vars.flatMap(v => ["get:" + v.id, "set:" + v.id].concat(isNum(v.type) ? ["add:" + v.id] : []))], ...PALETTE] : PALETTE;
+const paletteOf = g => (g.cfg.vars.length ? [["Your variables", g.cfg.vars.flatMap(v => ["get:" + v.id, "set:" + v.id].concat(isNum(v.type) ? ["add:" + v.id] : []))]] : []).concat(PALETTE.filter(([t]) => t !== "Functions" || g.tab !== "func"));
 
 /* ---------- My Game: the canvas. Blocks sit at any x and y, in steps of 10 so they are easy to line up. ---------- */
 const STEP = 10, EDGE = 20, FAR = 4000, boxOf = n => $(`[data-n="${n.id}"]`), snapTo = v => Math.max(EDGE, Math.min(FAR, Math.round(v / STEP) * STEP));
@@ -2619,7 +3188,7 @@ function refreshGame() {
   else if (S.guest) { const a = guestInfo(), v = a && G().cfg.vars[0]; say("", S.guest.edited ? "You have changed this game." : a ? `${a.runs} runs this game.` : "Each tab is one rule.", S.guest.edited ? "Play it and see what happened. Reset this game returns it to how it was." : v ? `It is ${/^[IO]/.test(TYPES[v.type].name) ? "an" : "a"} ${TYPES[v.type].name}. Open the rules and look for the blocks that read it and change it.` : "Open the rules and follow the white wires from each event."); }
   else if (next < 0) say("win", `All ${GOALS.length} goals are met. Now make it yours.`, "Try one: " + IDEAS[G().next % IDEAS.length]);
   else say("", `Goal ${next + 1}: ${GOALS[next].title}`, GOALS[next].text);
-  S.guest ? drawTries() : drawGoals(next); drawHud();
+  S.guest ? drawTries() : drawGoals(next); drawHud(); drawCode();
 }
 let goalShown = null, goalHint = {};
 function drawGoals(next) {
@@ -2731,6 +3300,9 @@ function models(k) {
   make("hat-crate", s => { const w = [.74, .5, .27]; s.box(0, 28.6, 0, 18.4, 16, 18.4, w); [28.6, 41.8].forEach(y => s.box(0, y, 0, 20, 3, 20, dim(w, .28))); [-1, 1].forEach(e => [-1, 1].forEach(f => s.box(e * 8.6, 28.6, f * 8.6, 2.8, 16, 2.8, dim(w, .28)))); });
   make("hat-prop", s => { dome(s, [.2, .45, .95]); s.turned([[28, 10.6], [30, 10.4], [30, 0]], 10, c.coin); s.box(0, 37, 0, 1.6, 5, 1.6, dim(c.grid, .3)); });
   make("blade", s => { s.box(0, 41, 0, 26, 1.2, 4.4, [.93, .2, .25]); s.box(0, 40.4, 0, 3.4, 2.6, 3.4, c.coin); });
+  make("hat-chef", s => { const w = [.96, .96, .98]; s.turned([[28.2, 10.2], [36, 9.8], [36, 0]], 14, dim(w, .1)); s.turned([[35.6, 9.4], [40, 14], [46, 13.4], [50, 8], [51, 0]], 12, w); });
+  make("hat-race", s => { const r = [.88, .14, .16]; s.turned([[20, 11.4], [28, 12], [34, 9.8], [38, 5.4], [39.4, 0]], 14, r); s.box(0, 21.4, 10.4, 17, 6.4, 4.4, [.1, .13, .2]); s.box(0, 34, 0, 4.4, 5.8, 17, white); });
+  make("hat-sleuth", s => { const t = [.6, .44, .26], u = dim(t, .3); dome(s, t); s.box(0, 27.8, 12.4, 13, 1.8, 9, u); s.box(0, 27.8, -12.4, 13, 1.8, 9, u); [-1, 1].forEach(e => s.box(e * 9.6, 27, 0, 2.2, 9.6, 10, u)); s.box(0, 36.6, 0, 6.4, 2.2, 2.4, [.72, .16, .2]); });
   make("hat-wizard", s => { const p = [.33, .27, .8]; s.turned([[28.4, 0], [28.4, 15.5], [29.8, 15.5], [29.8, 0]], 14, p); s.turned([[29.8, 9.4], [42, 5], [55, 0]], 12, p); s.turned([[29.9, 9.7], [32.4, 8.8], [32.4, 0]], 12, c.coin); [[-3.4, 36, 6.2], [2.6, 40, 4.8], [0, 46, 3]].forEach(([x, y, z]) => s.box(x, y, z, 2.4, 2.4, 1.2, glow([1, .9, .5]))); });
   make("hat-crown", s => { const o = [1, .78, .2]; s.turned([[28.2, 10.3], [33, 10.8], [33, 0]], 14, o); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832 + Math.PI / 2; s.spike([Math.cos(a) * 9, 32, Math.sin(a) * 9], [Math.cos(a) * .22, 1, Math.sin(a) * .22], 10, 3.4, o); s.box(Math.cos(a) * 10.6, 29.4, Math.sin(a) * 10.6, 2, 2.4, 2, glow(i % 2 ? [.3, .85, .95] : [1, .35, .5])); } });
   make("leg", s => { s.box(0, -5, 0, 5, 6, 5, dim(suit, .35)); s.box(0, -9, 1.6, 6.4, 4, 9, dim(suit, .55)); });
@@ -2883,11 +3455,11 @@ function fireRules(events) {
     world.touched = t;
     const before = look(world), res = runRule(G(), ev, world);
     if (res.err) {
-      stopGame(); if (S.guest && !S.guest.inside) showInside(true); G().tab = ev; renderRule();
+      stopGame(); if (S.guest && !S.guest.inside) showInside(true); G().tab = res.err.rule || ev; renderRule();
       gameErr = {node:res.err.at.split(".")[0], fail:res.err, wires:res.err.wires || []};
       refresh(); drawGame(); return;
     }
-    flash(ev, res.r.visited); react(before, world);
+    flash(ev, res.r.visited); if (world.inside.length) flash("func", world.inside); react(before, world);
     if (world.over) { overAt = performance.now(); keepBest(); drawGame(); drawHud(); stopGame(true); refresh(); last = performance.now(); requestAnimationFrame(settle); }
   }
 }
@@ -2896,7 +3468,7 @@ let overAt = -1e4;
 function keepBest() {
   const g = G(), b = g.best || {}, n = {score:Math.max(b.score ?? -Infinity, world.score), time:world.over === "win" ? Math.min(b.time ?? Infinity, world.time) : b.time ?? null};
   world.record = !!g.best && (world.score > b.score || (world.over === "win" && b.time != null && world.time < b.time)); g.best = n;
-  if (S.guest && S.guest.id && !S.guest.edited) { S.arcade[S.guest.id] = clone(n); setTimeout(() => { if (S.at === "game" && !playing) celebrate("All five arcade games won", LEVELS.length + 1); }, 1100); }
+  if (S.guest && S.guest.id && !S.guest.edited) { S.arcade[S.guest.id] = clone(n); setTimeout(() => { if (S.at === "game" && !playing) celebrate("All five arcade games won", "crown"); }, 1100); }
   save();
 }
 /* Pausing opens the game's values, so learners can change the state by hand and watch what their rules do with it. */
@@ -3041,10 +3613,10 @@ function renderTest() {
     const miss = ready(); if (miss) { $("#need").textContent = miss; return; }
     const ok = right(); T().marks[i] = ok; lock(); $("#need").textContent = "";
     const box = $("#verdict"); box.hidden = false; box.className = "strip " + (ok ? "win" : "guide");
-    box.innerHTML = `<div><b>${ok ? "Correct." : "Not this time."}</b><span>${esc(typeof q.why === "function" ? q.why(v) : q.why)}${ok ? "" : ` Level ${q.lv + 1} covers this.`}</span></div>`;
+    box.innerHTML = `<div><b>${ok ? "Correct." : "Not this time."}</b><span>${esc(typeof q.why === "function" ? q.why(v) : q.why)}${ok ? "" : q.at ? " The Bug lab is good practice for this." : ` Level ${q.lv + 1} covers this.`}</span></div>`;
     const b = $("#check"); b.textContent = i === QUIZ.length - 1 ? "See my results" : "Next question"; b.focus();
     T().i = i + 1;
-    if (T().i === QUIZ.length) T().done = {marks:T().marks.slice(), best:Math.max(T().marks.filter(Boolean).length, T().done ? T().done.best : 0)};
+    if (T().i === QUIZ.length) { const n = T().marks.filter(Boolean).length, was = T().done; T().done = {marks:T().marks.slice(), of:QUIZ.length, best:was && was.of === QUIZ.length ? Math.max(n, was.best) : n}; }
     save(); b.onclick = () => go("test");
   };
 }
@@ -3126,32 +3698,43 @@ Completed: Display = Alive</code></pre><div class="big" style="margin-top:18px">
     $$("[data-q]").forEach(b => b.onclick = () => { const c = b.dataset.q; on.has(c) ? on.delete(c) : on.add(c); b.setAttribute("aria-checked", on.has(c)); });
     return {ready:() => on.size ? "" : "Switch on at least one component.", right:() => on.size === v[1].length && v[1].every(c => on.has(c)), lock:freeze};
   },
-  code(el) {
-    const gap = i => `<select data-gap="${i}" aria-label="Gap ${i + 1}"><option value="">Choose…</option>${CODE_GAPS[i][1].map(o => `<option>${esc(o)}</option>`).join("")}</select>`;
-    el.innerHTML = `<pre style="line-height:2.5"><code>void OnTriggerEnter(Collider other)\n{\n    Health health = ${gap(0)};\n    if (health ${gap(1)} null)\n        ${gap(2)};\n}</code></pre>`;
+  number(el, v) {
+    el.innerHTML = `<pre style="margin-top:14px"><code>${esc(v[0])}</code></pre><div class="big" style="margin-top:18px"><label for="tN">${esc(v[1])}</label><input type="number" id="tN"></div>`;
+    return {ready:() => $("#tN").value !== "" ? "" : "Type a number first.", right:() => +$("#tN").value === v[2], lock:freeze};
+  },
+  blame(el, v) {
+    const f = FAULTS[v]; L = faultGraph(f); D = {wires:L.start.slice(), ops:{}}; let pickd = null;
+    el.innerHTML = `<p class="said" style="font-size:1.2rem;margin-bottom:14px">${esc(f.say)}</p>${boardHtml("suspect")}`;
+    bindBoard(); refreshPins(null);
+    $$("[data-ch]").forEach(b => b.onclick = () => { pickd = b.dataset.ch; $$("[data-ch]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
+    return {ready:() => pickd ? "" : "Select a block first.", right:() => pickd === f.right, lock:freeze};
+  },
+  code(el, v) {
+    const [text, gaps] = v || ["void OnTriggerEnter(Collider other)\n{\n    Health health = @0;\n    if (health @1 null)\n        @2;\n}", CODE_GAPS];
+    const gap = i => `<select data-gap="${i}" aria-label="Gap ${i + 1}"><option value="">Choose…</option>${gaps[i][1].map(o => `<option>${esc(o)}</option>`).join("")}</select>`;
+    el.innerHTML = `<pre style="line-height:2.5"><code>${esc(text).replace(/@(\d)/g, (_, i) => gap(+i))}</code></pre>`;
     const got = () => $$("[data-gap]").map(s => s.value);
-    return {ready:() => got().every(Boolean) ? "" : "Fill all three gaps first.", right:() => got().every((g, i) => g === CODE_GAPS[i][0]), lock:freeze};
+    return {ready:() => got().every(Boolean) ? "" : "Fill all three gaps first.", right:() => got().every((g, i) => g === gaps[i][0]), lock:freeze};
   }
 };
 function renderResults() {
-  const m = T().done.marks, n = m.filter(Boolean).length;
-  main.innerHTML = `<div class="quiz"><h1>You got ${n} of ${QUIZ.length}</h1><p class="note" style="font-size:1.1rem;margin-top:8px">${n === QUIZ.length ? "Every topic is secure. Your game is a good place to use them all." : "The topics below marked \"to revisit\" show where to practise next. A retake uses some different questions."}</p>
-    <ul class="res">${QUIZ.map((q, i) => `<li><b>${q.topic}</b><span>${m[i] ? "Secure" : "To revisit"}</span>${m[i] ? "" : `<button class="btn" data-rv="${q.lv}">Open level ${q.lv + 1}</button>`}</li>`).join("")}</ul>
+  const m = T().done.marks, n = m.filter(Boolean).length, of = m.filter(x => x != null).length, more = QUIZ.length - of;   // more: questions added since this learner took the test
+  main.innerHTML = `<div class="quiz"><h1>You got ${n} of ${of}</h1><p class="note" style="font-size:1.1rem;margin-top:8px">${more ? `The test now has ${more} new questions. Take it again to try them.` : n === of ? "Every topic is secure. Your game is a good place to use them all." : "The topics below marked \"to revisit\" show where to practise next. A retake uses some different questions."}</p>
+    <ul class="res">${QUIZ.map((q, i) => `<li><b>${q.topic}</b><span>${m[i] == null ? "New question" : m[i] ? "Secure" : "To revisit"}</span>${m[i] ? "" : `<button class="btn" data-rv="${q.at || q.lv}">${q.at ? "Open the Bug lab" : `Open level ${q.lv + 1}`}</button>`}</li>`).join("")}</ul>
     <div class="bar"><button class="btn main" id="rSum">See my summary</button><button class="btn" id="again">Take it again</button><button class="btn" id="rGame">Improve my game</button></div></div>`;
-  $$("[data-rv]").forEach(b => b.onclick = () => { const i = +b.dataset.rv; S.open = Math.max(S.open, i); go(i); });
+  $$("[data-rv]").forEach(b => b.onclick = () => { if (b.dataset.rv === "bug") return openBug(null); const i = +b.dataset.rv; S.open = Math.max(S.open, i); go(i); });
   $("#rSum").onclick = openSummary;
   $("#again").onclick = () => { T().tries++; T().i = 0; T().marks = []; go("test"); };
   $("#rGame").onclick = () => { S.openGame = true; go("game"); };
-  setTimeout(() => { if (S.at === "test") celebrate("Test finished", LEVELS.length); }, 700);
+  setTimeout(() => { if (S.at === "test") celebrate("Test finished", "wizard"); }, 700);
 }
 
 /* ---------- Summary ---------- */
+/* The choices made on one block, in words, such as: at least 0 */
+const settingOf = (x, wires, ops) => [x.ops && ops[x.id] ? (x.plain ? ops[x.id] : x.ops[ops[x.id]]) : "", (x.num && !wires.some(w => w.endsWith(">" + x.id + "." + x.num.pin))) || (x.ops && x.lit != null) ? numOf(x, ops) : "", x.text != null && !wires.some(w => w.endsWith(`>${x.id}.${x.pin}`)) ? `"${textOf(x, ops)}"` : ""].filter(b => b !== "").join(" ");
 function describe(lv, wires, ops) {
   const out = [];
-  lv.nodes.forEach(x => {
-    const bits = [x.ops && ops[x.id] ? (x.plain ? ops[x.id] : x.ops[ops[x.id]]) : "", (x.num && !wires.some(w => w.endsWith(">" + x.id + "." + x.num.pin))) || (x.ops && x.lit != null) ? numOf(x, ops) : "", x.text != null && !wires.some(w => w.endsWith(`>${x.id}.${x.pin}`)) ? `"${textOf(x, ops)}"` : ""].filter(b => b !== "");
-    if (bits.length) out.push(`  - ${x.title} is set to ${bits.join(" ")}`);
-  });
+  lv.nodes.forEach(x => { const set = settingOf(x, wires, ops); if (set) out.push(`  - ${x.title} is set to ${set}`); });
   wires.forEach(w => { const [f, t] = w.split(">").map(r => pinIn(lv, r)); out.push(`  - ${f.n.title} [${f.p.label}] goes to ${t.n.title} [${t.p.label}]`); });
   return out;
 }
@@ -3159,7 +3742,8 @@ function summaryText() {
   const out = ["State & Pins: session summary", ...(S.name.trim() ? ["Name: " + S.name.trim()] : []), "Date: " + new Date().toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"}), `Levels solved: ${solvedCount()} of ${LEVELS.length}`];
   const g = S.game;
   if (g.played) out.push(`Game goals met: ${goalsMet(g).filter(Boolean).length} of ${GOALS.length}`);
-  if (T().done) out.push(`Test: ${T().done.marks.filter(Boolean).length} of ${QUIZ.length}${T().tries ? ` (best ${T().done.best}, attempt ${T().tries + (T().i ? 1 : 0)})` : ""}`);
+  if (bugsFixed()) out.push(`Bugs fixed: ${bugsFixed()} of ${BUGS.length}`);
+  if (T().done) out.push(`Test: ${T().done.marks.filter(Boolean).length} of ${T().done.marks.filter(x => x != null).length}${T().tries ? ` (best ${T().done.best}, attempt ${T().tries + (T().i ? 1 : 0)})` : ""}`);
   LEVELS.forEach((lv, i) => {
     const d = S.l[i]; if (!d.solved && d.guess == null) return;
     out.push("", `LEVEL ${i + 1}: ${lv.title} (${lv.concept})`, `Goal: ${lv.brief}`);
@@ -3179,14 +3763,15 @@ function summaryText() {
     Object.keys(RULES).forEach(k => { const r = g.rules[k]; if (r.wires.length) out.push(`Rule, ${RULES[k]}:`, ...describe(ruleLevel(k, r, c.vars), r.wires, r.ops)); });
     out.push("What did I improve, and why?", `  ${g.note.trim() || "(not answered yet)"}`);
   }
-  if (T().done) out.push("", "TEST", ...QUIZ.map((q, i) => `  - ${q.topic}: ${T().done.marks[i] ? "secure" : "to revisit"}`));
+  if (bugsFixed()) out.push("", "BUGS I FOUND AND FIXED", ...BUGS.flatMap((b, i) => S.bugs[i] && S.bugs[i].solved ? [`  - ${b.title} (${b.kind.toLowerCase()}): ${b.why}`] : []));
+  if (T().done) out.push("", "TEST", ...QUIZ.map((q, i) => `  - ${q.topic}: ${T().done.marks[i] == null ? "not tried yet" : T().done.marks[i] ? "secure" : "to revisit"}`));
   return out.join("\n");
 }
 function openSummary() {
   if (timer) pause();
   if (playing) { stopGame(); refresh(); }
   const n = solvedCount(), d = $("#sum");
-  d.innerHTML = `<h2 id="sumH">${n === LEVELS.length ? "All eight levels solved" : `${n} of ${LEVELS.length} levels solved so far`}</h2>
+  d.innerHTML = `<h2 id="sumH">${n === LEVELS.length ? "Every level solved" : `${n} of ${LEVELS.length} levels solved so far`}</h2>
     <p>Copy this into your coursework, blog or submission box. You can edit it here first.</p>
     <label for="nm">Your name (optional)</label><input class="txt" id="nm" autocomplete="off" value="${esc(S.name)}">
     <label for="sumT" class="vh">Summary text</label><textarea id="sumT" spellcheck="true"></textarea>
@@ -3206,13 +3791,15 @@ function drawLecturer(confirming) {
   const el = $("#lect");
   el.innerHTML = confirming
     ? '<span>Erase all progress, the game and written answers on this device?</span><button class="btn main" id="yes">Erase everything</button><button class="btn" id="no">Keep it</button>'
-    : `<span>Jump to level</span>${LEVELS.map((l, i) => `<button class="btn" data-j="${i}" title="${esc(l.title)}" aria-label="Jump to level ${i + 1}: ${esc(l.title)}">${i + 1}</button>`).join("")}<button class="btn" id="jGame">My Game</button><button class="btn" id="jTest">Test</button><button class="btn" id="wipe">Reset progress</button><span>Jumping unlocks that part, and lets you skip a level's prediction.</span>`;
+    : `<span>Jump to level</span>${LEVELS.map((l, i) => `<button class="btn" data-j="${i}" title="${esc(l.title)}" aria-label="Jump to level ${i + 1}: ${esc(l.title)}">${i + 1}</button>`).join("")}<button class="btn" id="jBug">Bug lab</button><button class="btn" id="jGame">My Game</button><button class="btn" id="jTest">Test</button><button class="btn" id="wipe">Reset progress</button><span>Jumping unlocks that part, and lets you skip a level's prediction.</span>${canLink ? `<span class="lnk"><label for="lnk">Send your class a link to</label> <select class="txt" id="lnk">${LEVELS.map((l, i) => `<option value="level-${i + 1}">Level ${i + 1}: ${esc(l.title)}</option>`).join("")}<option value="arcade">Arcade</option><option value="bug-lab">Bug lab</option><option value="game">My Game</option><option value="test">Test</option></select> <button class="btn" id="lnkGo">Copy link</button> <span role="status" id="lnkSaid"></span></span>` : ""}`;
+    if ($("#lnkGo")) $("#lnkGo").onclick = async () => { const to = linkTo($("#lnk").value); $("#lnkSaid").textContent = await copyText(to) ? "Copied. The link opens that part, even if it is still locked." : `Copy this link: ${to}`; };
   if (confirming) {
     $("#no").onclick = () => { drawLecturer(false); $("#wipe").focus(); };
-    $("#yes").onclick = () => { S = Object.assign(blank(), {theme:S.theme, mute:S.mute, seen:[]}); goalShown = null; goalHint = {}; drawLecturer(false); go("home"); };
+    $("#yes").onclick = () => { S = Object.assign(blank(), {theme:S.theme, mute:S.mute, seen:[]}); goalShown = null; goalHint = {}; mt = null; drawLecturer(false); go("home"); };
     $("#no").focus();
   } else {
     $$("[data-j]").forEach(b => b.onclick = () => { const i = +b.dataset.j; S.open = Math.max(S.open, i); S.l[i].skip = true; go(i); });
+    $("#jBug").onclick = () => { S.openBugs = true; openBug(null); };
     $("#jGame").onclick = () => { S.openGame = true; go("game"); };
     $("#jTest").onclick = () => { S.openTest = true; go("test"); };
     $("#wipe").onclick = () => drawLecturer(true);
@@ -3220,7 +3807,7 @@ function drawLecturer(confirming) {
 }
 $("#lectBtn").onclick = e => { const o = $("#lect").hidden; $("#lect").hidden = !o; e.target.setAttribute("aria-expanded", o); if (o) drawLecturer(false); };
 
-render();
+if (!follow()) render();
 </script>
 </body>
 </html>
