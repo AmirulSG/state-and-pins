@@ -1,0 +1,984 @@
+"use strict";
+// Test questions, lessons, bugs, engine projects and lesson plans (QUIZ, LESSONS, BUGS, WORKS, DUELS, JAM, SESSIONS).
+/* ---------- Test questions. Two versions of most, so a retake is not a repeat. ---------- */
+const QUIZ = [
+  {kind:"sort", topic:"Data types", lv:0, q:"Put each value into its data type.", v:[
+    [["12","int"],["3.75","float"],["\"Level 2\"","string"],["false","bool"],["\"7\"","string"]],
+    [["0.5","float"],["\"true\"","string"],["true","bool"],["250","int"],["\"Boss\"","string"]]],
+    why:"Quotes always mean String, even around a number or the word true. A decimal point means Float."},
+  {kind:"sort", topic:"What each block does", lv:4, q:"Which block would you use for each job?", bins:["Branch","Compare","Maths","For each item"], v:[
+    [["Choose between two routes","Branch"],["Ask whether HP is below 20","Compare"],["Work out Score \u00d7 2","Maths"],["Check every item in a bag","For each item"],["Turn two numbers into true or false","Compare"]],
+    [["Send the signal through True or False","Branch"],["Ask whether Ammo is equal to 0","Compare"],["Work out Gold \u2212 30","Maths"],["Do the same thing to every enemy","For each item"],["Turn two numbers into a new number","Maths"]]],
+    why:"Compare gives true or false. Maths gives a number. Branch uses a true or false to pick a route. For each item repeats its body once per item."},
+  {kind:"choose", topic:"Branching", lv:1, q:"The boss is defeated. Which block runs last?", v:[["gold",">=",50],["silver",">",50]],
+    why:v => `Score is 50. The check 50 ${sign(v[1])} 50 is ${v[0] === "gold"}, so the signal leaves through ${v[0] === "gold" ? "True and gives gold" : "False and gives silver"}.`},
+  {kind:"compare", topic:"Comparisons", lv:2, v:[["The alarm rings when Stealth is 40 or lower.","Stealth",40,["<=:40","<:41"],[39,40,41]],["The bonus opens when Score is more than 200.","Score",200,[">:200",">=:201"],[199,200,201]]],
+    why:v => v[2] === 40 ? "\"40 or lower\" includes 40 itself, so it needs \"at most 40\"." : "\"More than 200\" does not include 200 itself, so it needs \"greater than 200\"."},
+  {kind:"order", topic:"Order of operations", lv:3, v:[["The player drinks a potion. HP must never show above 100. Put the steps in order.",["Event: player drinks potion","HP = HP + 50","Clamp HP from 0 to 100","Update health bar"]],["The player buys a sword for 30 gold. Put the steps in order.",["Event: player presses Buy","Check: is Gold at least 30?","Gold = Gold \u2212 30","Update gold counter"]]],
+    why:v => v[1][1][0] === "H" ? "Change HP, tidy it up, then show it. The bar would show a wrong value if it updated any earlier." : "Check before you change anything, then change the state, then show it."},
+  {kind:"trace", topic:"Loops", lv:4, q:"Follow the loop. What number does the display show at the end?", v:[[[30,0,12,0,5],3],[[0,8,40,0,0,21,3],4]],
+    why:v => `The loop checks all ${v[0].length} enemies, but only adds 1 for those with HP greater than 0. That is ${v[1]}. The display updates once, after the loop.`},
+  {kind:"wire", topic:"Events and targets", lv:7, q:"Wire this up so that walking over a coin adds 1 to the score and removes that coin.", v:[0],
+    why:() => "Only the overlap event fires at the moment of contact. Every frame would score constantly, and Game starts would score before anyone moved. Remove object also needs a target: the coin that was touched."},
+  {kind:"parts", topic:"Components", lv:6, v:[["A floating coin. You can see it, and it notices when the player touches it. It stays still and cannot be damaged.",["Mesh","Collider"]],["An invisible patrol guard. You cannot see it. It walks around, notices the player, and can be defeated.",["Collider","Movement","Health"]]],
+    q:"Switch on only the components this object needs.", why:v => `It needs ${v[1].join(", ")}. Each ability in the description matches one component.`},
+  {kind:"code", topic:"Using a component from code", lv:7, q:"A bomb should do 10 damage to anything that has Health. Complete the Unity code.", v:[0],
+    why:() => "Get the component from the other object, check it is not null, then call the function on the component you got back."},
+  {kind:"number", topic:"Functions", lv:8, q:"Read the code from top to bottom. What does the last line leave behind?", v:[
+    ["void TakeDamage(int amount)\n{\n    hp = hp - amount;\n}\n\nhp = 100;\nTakeDamage(10);\nTakeDamage(40);", "HP", 50, "The function runs twice. The first call takes 10 and the second takes 40, so 100 becomes 90 and then 50."],
+    ["void AddCoins(int amount)\n{\n    coins = coins + amount * 2;\n}\n\ncoins = 5;\nAddCoins(3);\nAddCoins(1);", "Coins", 13, "The function doubles whatever it is handed. The calls add 6 and then 2, so 5 becomes 11 and then 13."]],
+    why:v => v[3]},
+  {kind:"code", topic:"Delta time", lv:9, q:"This script should move an object at 5 metres a second on any computer. Complete it.", v:[
+    ["public float moveSpeed = 5f;\n\nvoid @0\n{\n    float distance = moveSpeed @1 @2;\n    transform.Translate(0, 0, distance);\n}", [["Update()", ["Start()", "Update()", "OnTriggerEnter(Collider other)"]], ["*", ["+", "/", "*"]], ["Time.deltaTime", ["60", "Time.deltaTime", "Time.time"]]]]],
+    why:() => "Update runs on every frame. Multiplying the speed by Time.deltaTime gives the distance for one frame, however long that frame was."},
+  {kind:"blame", topic:"Debugging", lv:1, at:"bug", q:"Read what the player says, then select the block that is to blame.", v:["shop", "gate"], why:v => FAULTS[v].why}
+];
+/* The test for chapter 2. It uses the same kinds of question. */
+const QUIZ2 = [
+  {kind:"number", topic:"Lists and index", lv:10, q:"Read the code from top to bottom. What does the last line leave behind?", v:[
+    ["// weapons holds: Sword, Bow, Bomb, Staff\nindex = 2;\nindex = (index + 1) % weapons.Count;\nindex = (index + 1) % weapons.Count;", "Index", 0, "There are 4 items. 2 becomes 3, and then 4 % 4 is 0, so the wheel is back at the Sword."],
+    ["// points holds: Gate, Tower, Bridge\nindex = 1;\nindex = (index + 1) % points.Count;\nindex = (index + 1) % points.Count;\nindex = (index + 1) % points.Count;", "Index", 1, "There are 3 items, so three steps go all the way round: 1, 2, 0, 1."]], why:v => v[3]},
+  {kind:"order", topic:"Cooldowns", lv:11, v:[["The player dashes. They must not be able to dash again for 2 seconds. Put the steps in order.",["Event: player presses dash","Check: is Can dash true?","Dash, and set Can dash to false","Wait 2 seconds","Set Can dash to true"]],["An enemy hits the player, who then cannot be hurt for 1 second. Put the steps in order.",["Event: enemy touches player","Check: is Safe false?","Lose HP, and set Safe to true","Wait 1 second","Set Safe to false"]]],
+    why:() => "Check the Boolean first, act, close the gate, wait, and then open it again. If the wait comes before the gate closes, a second press slips through."},
+  {kind:"sort", topic:"State machines", lv:12, q:"A guard has three states. Put each line where it belongs.", bins:["Patrol","Chase","Attack"], v:[
+    [["Walk to the next point on the route","Patrol"],["Player seen: change to Chase","Patrol"],["Run towards the player","Chase"],["Player lost: go back to the route","Chase"],["Swing the sword","Attack"]],
+    [["Player close enough: change to Attack","Chase"],["Stand at the gate and look around","Patrol"],["Wait for the swing to finish","Attack"],["Player out of reach: change to Chase","Attack"],["Follow the player round the corner","Chase"]]],
+    why:"Each state holds two things: what to do while it lasts, and what makes it change."},
+  {kind:"code", topic:"Searching a list", lv:13, q:"This should find the enemy with the least HP. Complete the Unity code.", v:[
+    ["int lowest = @0;\nEnemy weakest = null;\n\nforeach (Enemy enemy in enemies)\n{\n    if (enemy.hp @1 lowest)\n    {\n        lowest = @2;\n        weakest = enemy;\n    }\n}", [["9999", ["0", "9999", "null"]], ["<", [">", "<", "=="]], ["enemy.hp", ["enemy.hp", "weakest", "0"]]]]],
+    why:() => "Start with a number that anything can beat. When an enemy has less, remember both how much HP it has and which enemy it is."},
+  {kind:"code", topic:"Vectors", lv:14, q:"This should give a velocity that flies to the target at a steady speed. Complete it.", v:[
+    ["Vector3 way = @0;\nVector3 velocity = way@1 * @2;", [["target.position - transform.position", ["transform.position - target.position", "target.position - transform.position", "target.position"]], [".normalized", [".magnitude", ".normalized", ".position"]], ["speed", ["Time.time", "way", "speed"]]]]],
+    why:() => "Where you want to be, minus where you are. Normalise it so that its length is 1, and then speed is the only thing that sets how fast."},
+  {kind:"sort", topic:"Choosing the right tool", lv:15, q:"Which tool fits each job?", bins:["Interface","Event dispatcher","Save file"], v:[
+    [["Press E on doors, chests and people","Interface"],["The player dies, and five things react","Event dispatcher"],["Remember which levels are unlocked","Save file"],["A spell that hits crates, enemies and walls","Interface"],["The boss is beaten: open the gate and start the music","Event dispatcher"]],
+    [["Keep the volume setting until next time","Save file"],["An explosion hurts anything that can be hurt","Interface"],["Score changed: update the HUD and check for a medal","Event dispatcher"],["Pick up keys, coins and potions with one rule","Interface"],["Bring back the best time tomorrow","Save file"]]],
+    why:"An interface sends one message to one object, which answers in its own way. A dispatcher tells everybody who signed up. A save file outlasts the game."},
+  {kind:"code", topic:"Event dispatchers", lv:16, q:"The HUD should update whenever the player is hurt. Complete the code.", v:[
+    ["// On the player\npublic event Action OnHurt;\n\nvoid TakeDamage(int amount)\n{\n    hp -= amount;\n    @0;\n}\n\n// On the HUD\nvoid OnEnable()\n{\n    player.OnHurt @1 @2;\n}", [["OnHurt?.Invoke()", ["OnHurt?.Invoke()", "hud.Refresh()", "OnEnable()"]], ["+=", ["=", "+=", "=="]], ["Refresh", ["Refresh", "TakeDamage", "player"]]]]],
+    why:() => "The player announces it with Invoke and never mentions the HUD. The HUD signs itself up with +=."},
+  {kind:"order", topic:"Saving data", lv:17, v:[["The game starts, and it should show the best score so far. Put the steps in order.",["Event: game starts","Check: is there a save file?","Load the save file","Best = the number in the file","Show Best on the screen"]],["The game ends. Keep the score if it is a new best. Put the steps in order.",["Event: game over","Check: is Score greater than Best?","Best = Score","Write Best to the save file"]]],
+    why:() => "Check before you load, because the first time there is no file. Check before you save, or a bad score replaces a good one."}
+];
+/* Two small broken rules for the debugging question. */
+const FAULTS = {
+  shop:{say:"A potion costs 30 gold. I have exactly 30, but the shop will not sell it to me.", right:"cmp", why:"The player has 30, and 30 is not greater than 30. Compare should ask whether Gold is at least 30.",
+    names:["Player buys potion", "Gold", "Holds 30", "Number > 30", "Give potion", "Say \"Not enough gold\""], yes:"t"},
+  gate:{say:"The gate should open from level 10. I am level 12 and it sends me away. My friend is level 3 and walked straight in.", right:"br", why:"Compare gives the right answer both times. The Branch has its two routes the wrong way round.",
+    names:["Player touches gate", "Player level", "Holds 12", "Number \u2265 10", "Open gate", "Say \"Come back later\""], yes:"f"}
+};
+const faultGraph = ({names:n, yes}) => ({cols:4, gap:34, nodes:[event("ev", n[0], 1, 1), {id:"val", title:n[1], does:n[2], kind:"calc", c:1, r:2, ins:[], outs:[P("v","int","Value")]},
+    {id:"cmp", title:"Compare", does:n[3], kind:"cmp", c:2, r:2, ins:[P("a","int","Number")], outs:[P("v","bool","Answer")]}, branch("br", "Branch", 3, 1), action("yes", n[4], "", 4, 1), action("no", n[5], "", 4, 2)],
+  start:["ev.out>br.in", "val.v>cmp.a", "cmp.v>br.c", `br.${yes}>yes.in`, `br.${yes === "t" ? "f" : "t"}>no.in`]});
+const QUIZ_WIRE = {title:"", cols:3, gap:34, nodes:[event("tick", "Every frame", 1, 1), Object.assign(event("over", "Player overlaps coin", 1, 2), {outs:[OUT, P("coin", "ref", "Touched coin")]}), event("start", "Game starts", 1, 3),
+    action("gone", "Remove object", "Takes the target out of the game", 3, 1, (s, read) => { read("t"); s.here = false; return "The coin is gone."; }, {ins:[IN, P("t", "ref", "Target object")], outs:[OUT]}), action("add", "Add to score", "Score = Score + 1", 2, 1, s => { s.score++; return `Score is ${s.score}.`; }, {outs:[OUT]})],
+  cases:[["over", 1, false], ["tick", 0, true], ["start", 0, true]].map(([e, n, coin]) => ({label:e, init:{score:0, here:true, coin:{kind:"actor", label:"Coin"}}, events:[e], goal:s => s.score === n && s.here === coin ? null : {at:e, why:"-"}}))};
+const quizGraph = v => ({cols:4, gap:34, nodes:[event("ev", "Boss defeated", 1, 1), {id:"score", title:"Score", does:"Holds 50", kind:"calc", c:1, r:2, ins:[], outs:[P("v","int","Value")]},
+    {id:"cmp", title:"Compare", does:`Number ${sign(v[1])} ${v[2]}`, kind:"cmp", c:2, r:2, ins:[P("a","int","Number")], outs:[P("v","bool","Answer")]}, branch("br", "Branch", 3, 1),
+    action("gold", "Give gold medal", "", 4, 1), action("silver", "Give silver medal", "", 4, 2)],
+  start:["ev.out>br.in", "score.v>cmp.a", "cmp.v>br.c", "br.t>gold.in", "br.f>silver.in"]});
+const CODE_GAPS = [["other.GetComponent<Health>()", ["other.AddComponent<Health>()", "other.GetComponent<Health>()", "GetComponent<Health>()"]], ["!=", ["==", "!="]], ["health.TakeDamage(10)", ["other.TakeDamage(10)", "health.TakeDamage(10)", "TakeDamage(health)"]]];
+
+/* ---------- Lessons: every data type and block, taught before it is needed ----------
+   is: what it is. use: what it is for. demo: something to try (s = state, ctl = controls,
+   view = picture). ask: a quick check. ue / cs: engine names, shown once lv is solved. */
+const mini = (cat, title, body, on) => `<div class="mini c-${cat} ${on ? "active" : ""}"><b>${esc(title)}</b>${body ? `<span>${body}</span>` : ""}</div>`;
+const link = (type, on, label) => `<div class="lk t-${type} ${on === false ? "off" : ""}"><small>${label == null ? "" : esc(label)}</small><i></i></div>`;
+const row = (...x) => `<div class="flow">${x.join("")}</div>`;
+const tell = s => `<p class="tell">${s}</p>`;
+const pic = (body, h) => `<svg class="scene" viewBox="0 0 300 ${h || 128}" aria-hidden="true">${body}</svg>`;
+const DOOR = (x, open, name) => (open ? `<path d="M${x} 40h44v76h-44z" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><path d="M${x} 40l-16 9v76l16-9z" fill="var(--wood)" stroke="var(--ink)" stroke-width="3"/>` : `<path d="M${x} 40h44v76h-44z" fill="var(--wood)" stroke="var(--ink)" stroke-width="3"/><circle cx="${x + 36}" cy="80" r="3.500" fill="var(--gold)"/>`) + txt(x + 22, 30, name);
+const calc = (a, o, b) => ({">":a > b, "<":a < b, "==":a === b, "!=":a !== b, ">=":a >= b, "<=":a <= b, "+":a + b, "-":a - b, "*":a * b, "/":b ? Math.trunc(a / b) : null, "%":b ? a % b : null})[o];
+
+const LESSONS = {
+variable:{lv:0, group:"Data types", name:"Variable", is:"A variable is a named box that remembers one value.",
+  use:["Anything the game must remember: HP, score, the player's name", "The name stays the same while the value changes", "Every variable has a type, which decides what may go in the box"],
+  demo:{s:{hp:100}, ctl:[["do","Take a hit",s => s.hp = Math.max(0, s.hp - 25)],["do","Drink a potion",s => s.hp = Math.min(100, s.hp + 10)]],
+    view:s => `<div class="box t-int"><small>Name</small><b>HP</b><small>Type</small><b style="color:var(--c)">Integer</b><small>Value</small><b class="v">${s.hp}</b></div>` + pic(floor + guy(137, 70, s.hp === 0) + bar(75, 24, 150, s.hp))},
+  ask:["The player loses 25 HP. What changes?", ["The name of the variable", "The value inside it", "The type of the variable"], 1, "The box is still called HP and still holds an Integer. Only the value inside is different."],
+  ue:"a variable in the My Blueprint panel", cs:"a field, such as public int hp = 100;"},
+int:{lv:0, group:"Data types", type:"int", name:"Integer", is:"An Integer is a whole number. It can be negative, but it never has a decimal point.",
+  use:["Things you count: ammo, coins, lives, level number", "Scores and HP in many games"],
+  demo:{s:{v:6}, ctl:[["num","v","Ammo",-5,12,.5]],
+    view:s => Number.isInteger(s.v) ? pic(Array.from({length:Math.max(0, s.v)}, (_, i) => `<path d="M${14 + i * 23} 76V44q0-12 9-16 9 4 9 16v32z" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/>`).join("") + (s.v < 1 ? txt(150, 56, "No bullets to draw") : ""), 96) + tell(`<b>${show(s.v)}</b> is a whole number, so it fits in an Integer.`) : tell(`<b>${show(s.v)}</b> has a decimal part. You cannot have half a bullet, and an Integer cannot hold it. That needs a Float.`)},
+  ask:["Which of these should be an Integer?", ["How many coins the player has", "How fast the player runs, in metres a second", "The player's name"], 0, "You count coins one at a time, so the answer is always a whole number."],
+  ue:"Integer", cs:"int"},
+float:{lv:0, group:"Data types", type:"float", name:"Float", is:"A Float is a number that can have a decimal point.",
+  use:["Things you measure: speed, distance, jump height", "Timers and cooldowns, such as 0.5 seconds", "Volume, or how full a bar is"],
+  demo:{s:{v:4.5}, ctl:[["range","v","Move speed",0,10,.5]],
+    view:s => pic(floor + `<g ${s.v ? `class="run-by" style="animation-duration:${(9 / s.v).toFixed(2)}s"` : ""}>${guy(20, 70)}</g>`) + tell(`Move speed is <b>${s.v.toFixed(1)}</b> metres a second. A Float lets you tune it finely, between 4 and 5 for example.`)},
+  ask:["Why is a Float better than an Integer for move speed?", ["It uses less memory", "You can set in-between speeds such as 4.5", "It makes the player faster"], 1, "With an Integer you could only choose 4 or 5. A Float allows everything in between."],
+  ue:"Float", cs:"float, written with an f: 4.5f"},
+bool:{lv:0, group:"Data types", type:"bool", name:"Boolean", is:"A Boolean is a yes or no answer. It can only be true or false.",
+  use:["Yes or no questions: is the door open? Does the player have the key?", "Switching something on or off", "Deciding which way the game goes next, which you will do in level 2"],
+  demo:{s:{v:false}, ctl:[["flip","v","Door is open"]], view:s => pic(floor + DOOR(128, s.v, "")) + tell(`Door is open = <b>${s.v}</b>. There is no third choice.`)},
+  ask:["Which question does a Boolean answer?", ["How many enemies are left?", "Is the player on the ground?", "What is this weapon called?"], 1, "\"Is the player on the ground?\" is either true or false. The others need a number and some text."],
+  ue:"Boolean", cs:"bool"},
+string:{lv:0, group:"Data types", type:"string", name:"String", is:"A String is text. It is written inside quotes, like \"Nova\".",
+  use:["Names, dialogue and messages on screen", "Anything players read, not anything you do maths with"],
+  demo:{s:{v:"Nova"}, ctl:[["text","v","Name label"]], view:s => pic(floor + guy(137, 70) + txt(150, 52, s.v)) + tell(/^\s*-?\d+(\.\d+)?\s*$/.test(s.v) ? `<b>"${esc(s.v)}"</b> looks like a number, but in quotes it is only text. The game cannot do maths with it.` : `The game stores <b>"${esc(s.v)}"</b>, which is ${s.v.length} ${s.v.length === 1 ? "character" : "characters"} of text.`)},
+  ask:["What type is \"100\", with the quotes?", ["Integer", "String", "Float"], 1, "Quotes always mean text. Without quotes, 100 would be an Integer."],
+  ue:"String (use Text for words players see)", cs:"string"},
+exec:{lv:0, group:"Data types", type:"exec", name:"Blocks, pins and event flow", is:"A block does one job. Event flow is the signal that travels along the arrow-shaped pins and tells each block when to run.",
+  use:["Inputs are on the left of a block and outputs are on the right", "Arrow pins say when something happens. Coloured pins carry a value", "The first block in a chain is an event, such as Game starts. It sends the signal"],
+  demo:{s:{i:0}, ctl:[["do","Send the signal on",s => s.i = (s.i + 1) % 4]],
+    view:s => row(mini("event", "Jump pressed", "The start", s.i === 1), link("exec", s.i > 1), mini("act", "Play sound", "", s.i === 2), link("exec", s.i > 2), mini("act", "Jump", "", s.i === 3)) + pic(floor + guy(137, s.i === 3 ? 34 : 70) + (s.i === 2 ? txt(200, 80, "Hup!") : "")) + tell(["Nothing has happened yet. The blocks wait for a signal.", "The event fires. This is what starts everything.", "The signal reaches Play sound, so it runs.", "Then the signal moves on to Jump."][s.i])},
+  ask:["A block has no wire on its arrow pin. When does it run?", ["Straight away", "Never, because no signal reaches it", "At the end"], 1, "A block that needs event flow only runs when a signal arrives. No wire means no signal."],
+  ue:"the white execution pins and wires", cs:"the order of the lines, from top to bottom"},
+
+get:{lv:1, group:"Get and set", name:"Get", is:"A Get block reads a variable and passes its value along the wire. Reading never changes it.",
+  use:["Showing a value: get Score, then put it on screen", "Checking a value: get Has key, then decide", "It has no arrow pins, because it simply answers whenever another block asks"],
+  demo:{s:{hp:80, seen:null}, ctl:[["do","Lose 10 HP",s => { s.hp = Math.max(0, s.hp - 10); }],["do","Update the display",s => s.seen = s.hp]],
+    view:s => row(mini("data", "Get HP", ""), link("int", true, s.hp), mini("act", "Update display", "")) + `<div class="boxes"><div class="box t-int"><small>HP right now</small><b class="v">${s.hp}</b></div><div class="box"><small>Display shows</small><b class="v">${s.seen ?? "?"}</b></div></div>` + tell(s.seen == null ? "Update the display to read HP for the first time." : s.seen === s.hp ? "The display matches, because it has just read HP." : "HP has changed, but the display has not read it again yet.")},
+  ask:["You use Get Score five times. What happens to the score?", ["It goes up by 5", "Nothing", "It resets to 0"], 1, "Get only looks. To change a value you need a Set or Change block."],
+  ue:"a Get node, made by dragging the variable into the graph", cs:"simply using the name: hp"},
+branch:{lv:1, group:"Decide", name:"Branch", is:"A Branch is a fork in the road. It looks at a Boolean and sends the signal one way for true and the other way for false.",
+  use:["If the player has the key, open the door. If not, say it is locked", "If HP is 0, end the game. If not, carry on", "Any time a rule contains the word \"if\""],
+  demo:{s:{v:true, go:false}, ctl:[["flip","v","Has key",s => s.go = false],["do","Send a signal",s => s.go = true]],
+    view:s => `<div class="fork">${row(mini("event", "Touch door", "", s.go), link("exec", s.go), mini("flow", "Branch", `Condition: <b>${s.v}</b>`, s.go))}<div>${row(link("exec", s.go && s.v, "True"), mini("act", "Open door", "", s.go && s.v))}${row(link("exec", s.go && !s.v, "False"), mini("act", "Say \"Locked\"", "", s.go && !s.v))}</div></div>` + tell(s.go ? `Condition is ${s.v}, so the signal left through ${s.v ? "True" : "False"}. The other route did not run.` : "Set Has key, then send a signal. Which way will it go?")},
+  ask:["Condition is false. What runs?", ["Whatever is wired to True", "Whatever is wired to False", "Both, one after the other"], 1, "A Branch picks exactly one route each time a signal arrives."],
+  ue:"Branch", cs:"if (hasKey) { … } else { … }"},
+
+cmp:{lv:2, group:"Decide", name:"Compare", is:"Compare asks a question about two values. The answer is always a Boolean: true or false.",
+  use:["Is HP less than 20? Then flash the screen red", "Is Score at least 100? Then unlock the bonus", "Its answer goes into a Branch, which needs a true or false"],
+  demo:{s:{a:5, o:">", b:3}, ctl:[["num","a","Ammo",0,20],["pick","o","is",OPS],["num","b","this number",0,20]],
+    view:s => { const v = calc(s.a, s.o, s.b); return row(mini("data", "Compare", `${show(s.a)} ${sign(s.o)} ${show(s.b)}`), link("bool", true, v), mini("flow", "Branch", v ? "goes True" : "goes False")) + tell(`"Is ${s.a} ${OPS[s.o]} ${s.b}?" The answer is <b>${v}</b>.${s.a === s.b ? " The two numbers are equal here, which is where most mistakes happen. Try \"greater than\" and \"at least\"." : ""}`); }},
+  ask:["What does Compare send out?", ["The bigger number", "true or false", "Both numbers"], 1, "Compare only answers the question. It does not choose a route or change a number."],
+  ue:"Greater (>), Less (<), Equal (==) and similar nodes", cs:"> < >= <= == !="},
+math:{lv:2, group:"Decide", name:"Maths", is:"Maths takes two numbers and works out a new one.",
+  use:["Ammo \u2212 1 after a shot", "Damage \u00d7 2 for a critical hit", "It only works out the answer. To keep the answer, send it to a block that sets a variable"],
+  demo:{s:{a:7, o:"-", b:2}, ctl:[["num","a","First number",-50,50],["pick","o","do this",MATHS],["num","b","Second number",-50,50]],
+    view:s => { const v = calc(s.a, s.o, s.b); return row(mini("data", "Maths", `${show(s.a)} ${sign(s.o)} ${show(s.b)}`), link("int", v != null, v == null ? "?" : show(v)), mini("act", "Set a variable", v == null ? "" : `to ${show(v)}`)) + tell(v == null ? "Nothing can be divided by 0, so there is no answer. A real game would report an error." : `${show(s.a)} ${sign(s.o)} ${show(s.b)} = <b>${show(v)}</b>.${s.o === "/" && s.a % s.b ? " These are Integers, so the part after the decimal point is thrown away." : ""}`); }},
+  ask:["Ammo is 6. Maths works out Ammo \u2212 1, but nothing sets Ammo. What is Ammo now?", ["5", "6", "\u22121"], 1, "Maths gives the answer 5, but the variable still holds 6 until something sets it."],
+  ue:"Add, Subtract, Multiply and Divide nodes", cs:"+ \u2212 * /"},
+remainder:{lv:2, group:"Decide", name:"Remainder", is:"The remainder is what is left over after dividing. 65 \u00f7 60 is 1 with 5 left over, so the remainder is 5.",
+  use:["Clocks: the remainder after dividing by 60 always runs from 0 to 59, then starts again", "Every 10 seconds: ask whether the remainder after dividing by 10 is equal to 0", "Taking turns: the remainder after dividing by 2 swaps between 0 and 1"],
+  demo:{s:{v:58}, ctl:[["range","v","Seconds so far",0,200,1],["do","Let one second pass",s => s.v = Math.min(200, s.v + 1)]],
+    view:s => { const m = Math.trunc(s.v / 60), k = s.v % 60, a = k / 60 * 6.2832 - 1.5708; return `<div class="boxes"><div class="box t-int"><small>${s.v} \u00f7 60</small><b class="v">${m}</b></div><div class="box t-int"><small>Remainder</small><b class="v">${k}</b></div></div>` + pic(`<circle cx="150" cy="58" r="46" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>` + Array.from({length:12}, (_, i) => { const q = i / 12 * 6.2832; return `<path d="M${(150 + Math.cos(q) * 38).toFixed(1)} ${(58 + Math.sin(q) * 38).toFixed(1)}L${(150 + Math.cos(q) * 43).toFixed(1)} ${(58 + Math.sin(q) * 43).toFixed(1)}" stroke="var(--ink)" stroke-width="3"/>`; }).join("") + `<path d="M150 58L${(150 + Math.cos(a) * 34).toFixed(1)} ${(58 + Math.sin(a) * 34).toFixed(1)}" stroke="var(--fire)" stroke-width="4" stroke-linecap="round"/>` + txt(212, 64, `${m}:${String(k).padStart(2, "0")}`, "start"), 116) + tell(s.v < 60 ? `${s.v} is less than 60, so nothing has been divided out yet. The remainder is <b>${k}</b>.` : `${m} full ${m === 1 ? "minute" : "minutes"}, and <b>${k}</b> ${k === 1 ? "second" : "seconds"} left over.`); }},
+  ask:["The game has run for 130 seconds. What is the remainder after dividing by 60?", ["2", "10", "70"], 1, "130 is two lots of 60, which is 120, with 10 left over."],
+  no:{0:"2 is how many whole minutes there are. The remainder is what is left after them.", 2:"70 still has another 60 inside it. Take that out as well."},
+  ue:"the % node, called Modulo", cs:"seconds % 60"},
+round:{lv:3, group:"Decide", name:"Round", is:"Round turns a Float into a whole number, so it fits in an Integer.",
+  use:["Showing 3 on screen when the timer holds 2.7", "Down drops the decimal part. Up goes to the next whole number", "Integer pins refuse a Float, and this is how you make it fit"],
+  demo:{s:{v:2.7}, ctl:[["range","v","Number going in",0,10,.1]], view:s => row(link("float", true, s.v.toFixed(1)), mini("data", "Round", ""), link("int", true, "")) + `<div class="boxes">${[["To the nearest", Math.round(s.v)], ["Down", Math.floor(s.v + 1e-9)], ["Up", Math.ceil(s.v - 1e-9)]].map(([a, b]) => `<div class="box t-int"><small>${a}</small><b class="v">${b}</b></div>`).join("")}</div>` + tell(Number.isInteger(s.v) ? "This is already a whole number, so all three agree." : `${s.v.toFixed(1)} sits between ${Math.floor(s.v)} and ${Math.ceil(s.v)}.`)},
+  ask:["A countdown holds 0.4 seconds. Which one shows 1 until the time has really run out?", ["Round down", "Round up", "Round to the nearest"], 1, "0.4 rounds up to 1, and it only becomes 0 when nothing is left."],
+  no:{0:"Down gives 0 while there is still time to play.", 2:"0.4 is closer to 0, so it would show 0 too early."},
+  ue:"Round, Floor and Ceil", cs:"Mathf.RoundToInt, FloorToInt and CeilToInt"},
+
+set:{lv:2, group:"Get and set", name:"Set and Change", is:"A Set block puts a new value into a variable. A Change block adds to the value that is already there.",
+  use:["Set HP to 100 when the player restarts", "Change Seconds by 1 to count up. Set Seconds to 1 would write 1 every time, so it would never climb", "It has arrow pins, because it matters when the change happens"],
+  demo:{s:{hp:100, n:-30, m:""}, ctl:[["num","n","Number",-100,100],["do","Set HP to it",s => { s.m = `Set replaced ${show(s.hp)} with ${show(s.n)}.`; s.hp = s.n; }],["do","Change HP by it",s => { const a = s.hp; s.hp += s.n; s.m = `Change worked out ${show(a)} ${s.n < 0 ? "\u2212" : "+"} ${Math.abs(s.n)} = ${show(s.hp)}.`; }]],
+    view:s => `<div class="box t-int"><small>HP</small><b class="v">${show(s.hp)}</b></div>` + pic(bar(75, 16, 150, s.hp), 46) + tell(s.m || "HP is 100. Try both buttons with the same number.")},
+  ask:["HP is 40. Which block takes it to 60?", ["Set HP to 20", "Change HP by 20", "Change HP by 60"], 1, "40 + 20 = 60. Set HP to 20 would leave it on 20."],
+  ue:"a Set node", cs:"hp = 100;  or  hp += 20;"},
+clamp:{lv:3, group:"Get and set", name:"Clamp", is:"Clamp keeps a number between a lowest and a highest value.",
+  use:["HP that must never show below 0 or above 100", "Keeping the player inside the edges of the screen", "Run it after a change, to tidy up the result"],
+  demo:{s:{v:130}, ctl:[["range","v","Number going in",-50,150,5]], view:s => { const v = Math.max(0, Math.min(100, s.v)); return row(link("int", true, show(s.v)), mini("act", "Clamp", "0 to 100"), link("int", true, v)) + pic(`<path d="M30 40h240" stroke="var(--line)" stroke-width="8" stroke-linecap="round"/><path d="M90 40h120" stroke="var(--int)" stroke-width="8"/>` + txt(90, 72, "0") + txt(210, 72, "100") + `<circle cx="${90 + s.v * 1.2}" cy="40" r="8" fill="none" stroke="var(--ink)" stroke-width="2.500" stroke-dasharray="3 3"/><circle cx="${90 + v * 1.2}" cy="40" r="8" fill="var(--gold)" stroke="var(--ink)" stroke-width="2.500"/>`, 84) + tell(v === s.v ? `${s.v} is already between 0 and 100, so nothing changes.` : `${show(s.v)} is outside the limits, so it becomes <b>${v}</b>.`); }},
+  ask:["Clamp is set to 0 and 100. What does 64 become?", ["0", "64", "100"], 1, "64 is already inside the limits, so Clamp leaves it alone."],
+  ue:"Clamp (Integer)", cs:"Mathf.Clamp(hp, 0, 100)"},
+
+list:{lv:4, group:"Repeat", type:"list", name:"List", is:"A list is one variable that holds many values in order.",
+  use:["The items in a bag", "Every enemy in the room", "It can grow and shrink while the game runs, so you never need to know its size in advance"],
+  demo:{s:{l:["Torch","Gem"], k:0}, ctl:[["do","Pick up an item",s => { if (s.l.length < 6) s.l.push(["Rope","Gem","Potion","Map"][s.k++ % 4]); }],["do","Drop the last one",s => s.l.pop()]],
+    view:s => `<div class="cells">${s.l.map((x, i) => `<div><small>${i}</small><b>${x}</b></div>`).join("") || "<p>The bag is empty.</p>"}</div>` + tell(`One variable called Bag, holding <b>${s.l.length}</b> ${s.l.length === 1 ? "item" : "items"}. Computers number them from 0.`)},
+  ask:["Why use a list and not Item1, Item2 and Item3?", ["Lists look tidier", "The bag can hold any number of items", "Lists run faster"], 1, "Separate variables fix the number of slots. A list can be any length."],
+  ue:"Array", cs:"List<string> or string[]"},
+loop:{lv:4, group:"Repeat", name:"For each item", is:"For each item goes through a list one item at a time, and runs the same blocks for each one.",
+  use:["Check every item in a bag", "Damage every enemy near an explosion", "Loop body fires once for each item. Completed fires once, at the very end"],
+  demo:{s:{i:-1}, ctl:[["do","Next step",s => s.i = s.i === 3 ? -1 : s.i + 1]],
+    view:s => { const l = ["Torch","Gem","Rope"], on = s.i >= 0 && s.i < 3; return `<div class="cells">${l.map((x, i) => `<div class="${i === s.i ? "now" : ""}"><small>${i}</small><b>${x}</b></div>`).join("")}</div><div class="fork">${mini("flow", "For each item", on ? `Item: <b>${l[s.i]}</b>` : "", s.i >= 0)}<div>${row(link("exec", on, "Loop body"), mini("act", "Look at item", "", on))}${row(link("exec", s.i === 3, "Completed"), mini("act", "Show result", "", s.i === 3))}</div></div>` + tell(on ? `Loop body has run <b>${s.i + 1}</b> ${s.i ? "times" : "time"}. Item now holds "${l[s.i]}".` : s.i === 3 ? "There are no items left, so Completed fires once." : "The loop has not started. Step through it."); }},
+  ask:["A list has 5 items. How many times does Completed fire?", ["Once", "5 times", "Never"], 0, "Loop body fires 5 times. Completed fires once, after the last item."],
+  ue:"For Each Loop", cs:"foreach (string item in bag) { … }"},
+repeat:{lv:4, group:"Repeat", name:"Repeat", is:"Repeat runs the same blocks a set number of times. It does not need a list.",
+  use:["Spawn 5 enemies at the start of a wave", "Fire a burst of 3 shots", "Use Repeat when you know how many. Use For each when you have a list"],
+  demo:{s:{n:3, ran:0}, ctl:[["num","n","Times",1,10],["do","Run it",s => s.ran = s.n],["do","Clear",s => s.ran = 0]], view:s => row(mini("flow", "Repeat", `${s.n} times`, s.ran > 0), link("exec", s.ran > 0, "Loop body"), mini("act", "Spawn a coin", "", s.ran > 0)) + pic(floor + Array.from({length:s.ran}, (_, i) => `<circle cx="${28 + i * 27}" cy="100" r="10" fill="var(--gold)" stroke="var(--ink)" stroke-width="2.500"/>`).join("")) + tell(s.ran ? `One Spawn block ran <b>${s.ran}</b> ${s.ran === 1 ? "time" : "times"}.` : "There is only one Spawn block. Run it and count the coins.")},
+  ask:["You want 20 enemies. What is the neatest way?", ["20 Spawn blocks in a row", "One Spawn block inside a Repeat set to 20", "A Branch set to 20"], 1, "One loop does the job of 20 blocks, and you can change the number in one place."],
+  ue:"For Loop", cs:"for (int i = 0; i < 5; i++) { … }"},
+
+event:{lv:1, group:"Events", name:"Event", is:"An event is the game telling you that something has just happened. Every chain of blocks starts with one.",
+  use:["Game starts: fires once, good for setting things up", "Player touches door: fires at the moment they touch", "Fire pressed: fires each time the player presses the button"],
+  demo:{s:{at:0, e:""}, ctl:[["do","Start the game",s => { s.at = 0; s.e = "Game starts"; }],["do","Walk to the door",s => { s.e = s.at ? "" : "Player touches door"; s.at = 1; }],["do","Stand still",s => { s.e = ""; }]],
+    view:s => pic(floor + '<rect x="214" y="52" width="38" height="63" rx="3" fill="var(--wood)" stroke="var(--ink)" stroke-width="3"/><circle cx="222" cy="86" r="3" fill="var(--gold)"/>' + guy(s.at ? 184 : 40, 70)) + row(mini("event", "Game starts", s.e === "Game starts" ? "Fired" : "Waiting", s.e === "Game starts"), mini("event", "Player touches door", s.e === "Player touches door" ? "Fired" : "Waiting", s.e === "Player touches door")) + tell(s.e ? `<b>${s.e}</b> fired, so any blocks wired after it would run now.` : "Nothing new has happened, so no event fires and no blocks run.")},
+  ask:["Blocks are wired after Player touches door. When do they run?", ["As soon as the game starts", "Each time the player touches the door", "All the time"], 1, "The event sends its signal at the moment of contact, and the blocks wired after it wait for that signal."],
+  ue:"red event nodes, such as Event BeginPlay and Event ActorBeginOverlap", cs:"functions Unity calls for you, such as Start and OnTriggerEnter"},
+tick:{lv:5, group:"Events", name:"Once or every frame", is:"Some events fire once, when something happens. Every frame fires again and again, about 60 times a second, for as long as the game runs.",
+  use:["Player overlaps something: good for damage, pick-ups and sounds", "Every frame: good for smooth movement and keeping a display up to date", "Before you choose, ask how many times the job should happen"],
+  demo:{s:{f:0, o:0, near:false}, ctl:[["do","Let one second pass",s => { s.f += 60; s.near = false; }],["do","Walk over the medkit",s => { s.f += 60; s.o++; s.near = true; }]],
+    view:s => pic(floor + guy(s.near ? 178 : 40, 70) + '<rect x="212" y="88" width="34" height="27" rx="4" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><path d="M229 94v15m-7.500-7.500h15" stroke="var(--fire)" stroke-width="5"/>') + `<div class="boxes"><div class="box c-event"><small>Every frame has fired</small><b class="v">${s.f}</b></div><div class="box"><small>Player overlaps medkit has fired</small><b class="v">${s.o}</b></div></div>` + tell("Watch the counters. Which event would you trust with a medkit?")},
+  ask:["A door should creak when the player touches it. Which event?", ["Game starts", "Player overlaps door", "Every frame"], 1, "It should happen once, at the moment of contact. Every frame would creak 60 times a second."],
+  ue:"Event ActorBeginOverlap and Event Tick", cs:"OnTriggerEnter and Update"},
+
+object:{lv:6, group:"Objects and components", name:"Game object", is:"A game object is one thing in the game world: a player, a crate, a coin, even something invisible.",
+  use:["On its own it is an empty container with a position", "It can only do what its components let it do", "Two coins are two separate objects, even if they look the same"],
+  demo:{s:{Mesh:false, Collider:false, Movement:false}, ctl:[["flip","Mesh","Mesh"],["flip","Collider","Collider"],["flip","Movement","Movement"]],
+    view:s => `<svg class="scene" viewBox="0 0 220 110" aria-hidden="true">${partPreview("crate", ["Mesh","Collider","Movement"].filter(c => s[c]))}</svg>` + tell(s.Mesh || s.Collider || s.Movement ? "Each switch adds one ability to the same object." : "This crate exists, but it has nothing in it yet. Add some components.")},
+  ask:["What does a game object with no components do?", ["Whatever its name says", "Nothing. It is only a position in the world", "It crashes the game"], 1, "Calling it \"Crate\" does not make it solid or visible. Its components do that."],
+  ue:"Actor", cs:"GameObject"},
+comp:{lv:6, group:"Objects and components", name:"Component", is:"A component is a part you add to an object. Each one does a single job and keeps its own values.",
+  use:["Mesh: what it looks like. Collider: what it can touch", "Movement: how it moves, and its Speed. Health: how much HP it has", "The same Health component works on a player, a boss or a crate"],
+  demo:{s:{who:"Player"}, ctl:[["pick","who","Look inside",{Player:"Player", Boss:"Boss", Crate:"Breakable crate", Coin:"Coin"}]],
+    view:s => { const c = {Player:[["Mesh"],["Collider"],["Movement","Speed 4.5"],["Health","HP 100"]], Boss:[["Mesh"],["Collider"],["Movement","Speed 2.0"],["Health","HP 900"]], Crate:[["Mesh"],["Collider"],["Health","HP 20"]], Coin:[["Mesh"],["Collider"]]}[s.who]; return `<div class="inside"><b>${s.who === "Crate" ? "Breakable crate" : s.who}</b>${c.map(([n, v]) => mini("data", n, v || "")).join("")}</div>` + tell(c.some(x => x[0] === "Health") ? "HP is not on the object itself. It is kept inside its Health component." : "A coin has no Health component, so it has no HP at all."); }},
+  ask:["Where is the player's HP kept?", ["In the Mesh component", "In the Health component", "In the level"], 1, "Each component looks after its own values. HP belongs to Health."],
+  ue:"Component, listed in the Components panel", cs:"Component, listed in the Inspector"},
+
+ref:{lv:7, group:"Objects and components", type:"ref", name:"Object reference", is:"A reference is a link that points at one particular object. It is how one object tells another what to do.",
+  use:["Three doors look the same. A reference says which one you mean", "A touch event gives you a reference to whatever was touched", "It is a link, not a copy. Change the object through it and the real object changes"],
+  demo:{s:{r:"B", open:{}}, ctl:[["pick","r","Target door points to",{A:"Door A", B:"Door B", C:"Door C", "":"nothing"}],["do","Run Open door",s => { if (s.r) s.open[s.r] = !s.open[s.r]; s.ran = true; }]],
+    view:s => row(mini("data", s.r ? "Door " + s.r : "nothing"), link("ref", !!s.r, "Target"), mini("act", "Open door", "")) + pic(floor + ["A","B","C"].map((d, i) => DOOR(38 + i * 90, s.open[d], d)).join("")) + tell(s.r ? `The reference points at door ${s.r}, so only that one opens or shuts.` : "The reference points at nothing, so the block has nothing to open. In a real game this is an error.")},
+  ask:["A trap needs to hurt whoever stepped on it. What does it need?", ["A copy of the player", "A reference to the object that touched it", "The player's name as a String"], 1, "The reference points at the real object, whichever one it was."],
+  ue:"Object Reference, such as Other Actor", cs:"a variable of an object's type, such as Collider other"},
+getc:{lv:7, group:"Objects and components", name:"Get component", is:"Get component looks inside one object and gives you a reference to the part you ask for.",
+  use:["Give it an object, choose a component, and use what comes back", "You need it because HP is in Health and Speed is in Movement", "If the object has no such component, you get nothing back"],
+  demo:{s:{o:"Player", c:"Health"}, ctl:[["pick","o","From object",{Player:"Player", Ghost:"Ghost", Crate:"Crate"}],["pick","c","Component",{Health:"Health", Movement:"Movement", Collider:"Collider"}]],
+    view:s => { const has = {Player:["Collider","Movement","Health"], Ghost:["Movement"], Crate:["Collider"]}[s.o], ok = has.includes(s.c); return row(mini("data", s.o, has.join(", ")), link("ref", true), mini("data", "Get component", s.c), link("ref", ok, ok ? s.c : "nothing")) + tell(ok ? `The ${s.o} has a ${s.c} component, so you get a reference to it.` : `The ${s.o} has no ${s.c} component, so you get <b>nothing</b>.`); }},
+  ask:["You want to change an enemy's speed. What do you do first?", ["Get the Movement component from the enemy", "Get the Health component from the player", "Set the enemy to true"], 0, "Speed is kept in Movement, so get that component from the enemy you mean."],
+  ue:"Get Component by Class", cs:"other.GetComponent<Health>()"},
+valid:{lv:7, group:"Objects and components", name:"Is it there?", is:"This block checks whether a reference points at something or at nothing. It answers true or false.",
+  use:["Use it after Get component, before you use the result", "Send its answer into a Branch, and only carry on through True", "Using a reference that holds nothing is one of the most common errors in real games"],
+  demo:{s:{r:"y"}, ctl:[["pick","r","The reference holds",{y:"the Player's Health component", n:"nothing"}]],
+    view:s => row(link("ref", s.r === "y", s.r === "y" ? "Health" : "nothing"), mini("data", "Is it there?", ""), link("bool", true, s.r === "y"), mini("flow", "Branch", s.r === "y" ? "goes True" : "goes False")) + tell(s.r === "y" ? "It is safe to use." : "Take the False route, and the game carries on without an error.")},
+  ask:["A crate has no Health. You get its Health component and use it without checking. What happens?", ["The crate loses HP", "An error, because there is nothing to use", "The crate gets a Health component"], 1, "There is nothing at the end of the reference. Check first."],
+  ue:"Is Valid", cs:"if (health != null)"},
+target:{lv:7, group:"Objects and components", name:"Target", is:"A Target pin asks \"which one?\". Wire in a reference, and the block works on that object or component.",
+  use:["Remove object needs a whole object: which coin?", "Change HP needs a Health component: whose HP?", "Set speed needs a Movement component. Score has no Target, because it belongs to the game itself"],
+  demo:{s:{t:"", gone:{}, m:""}, ctl:[["pick","t","Target object",{"":"not wired", A:"Coin A", B:"Coin B", C:"Coin C"}],["do","Run Remove object",s => { s.m = !s.t ? "Stopped. Remove object has no target, so it does not know which coin to remove." : s.gone[s.t] ? `Coin ${s.t} was already gone.` : `Coin ${s.t} is gone. The others are untouched.`; if (s.t) s.gone[s.t] = true; }],["do","Put them back",s => { s.gone = {}; s.m = ""; }]],
+    view:s => row(mini("data", s.t ? "Coin " + s.t : "?"), link("ref", !!s.t, "Target"), mini("act", "Remove object", "")) + pic(floor + ["A","B","C"].map((c, i) => s.gone[c] ? "" : `<circle cx="${70 + i * 80}" cy="92" r="16" fill="var(--gold)" stroke="var(--ink)" stroke-width="3"/>` + txt(70 + i * 80, 60, c)).join("")) + tell(s.m || "Run it with no target first. Then choose a coin.")},
+  ask:["Which block needs a Target?", ["Add to score", "Set speed", "Show message"], 1, "Many objects can have a speed, so the block must know which Movement component to change."],
+  ue:"the Target pin", cs:"the part before the dot, as in enemy.TakeDamage(10)"},
+action:{lv:1, group:"Get and set", name:"Action", is:"An action block does one thing to the game when the signal reaches it.",
+  use:["Open a door, show a message, play a sound, end the game", "It passes the signal on through Then, so you can chain several"],
+  ue:"a blue function node", cs:"a function call, such as OpenDoor();"},
+value:{lv:0, group:"Get and set", name:"Fixed value", is:"This block holds one value that never changes while the game runs.",
+  use:["Giving a variable its first value", "Its colour and shape show its type"], ue:"a value typed straight into a pin", cs:"a value in the code, such as 4.5f"},
+convert:{lv:0, group:"Data types", name:"Changing a type", is:"You can change a variable's type. The game then has to convert the value, and it may lose something.",
+  use:["Float to Integer drops the part after the decimal point", "Text only becomes a number if it looks like one. If not, you get 0", "Choose the type that fits the job first, and you will rarely need to convert"],
+  demo:{s:{v:"4.7", t:"int"}, ctl:[["text","v","Text value"],["pick","t","change it to",{int:"Integer", float:"Float", bool:"Boolean", string:"String"}]],
+    view:s => { const v = convert(s.v, s.t); return row(mini("data", "String", esc(`"${s.v}"`)), link("string", true), mini("act", "Convert", ""), link(s.t, true), mini("data", TYPES[s.t].name, `<b>${esc(show(v))}</b>`)) + tell(s.t === "string" ? "It is already a String, so nothing changes." : s.t === "bool" ? "Only the word true becomes true. Everything else becomes false." : isNaN(parseFloat(s.v)) || !/^\s*-?\d+(\.\d+)?\s*$/.test(s.v) ? "That is not a number, so it becomes 0." : s.t === "int" && v !== +s.v ? `The part after the point is lost, so ${esc(s.v)} becomes ${show(v)}. It is not rounded up.` : "The number survives the change."); }},
+  ask:["A Float holds 9.9. You change it to an Integer. What is left?", ["10", "9", "9.9"], 1, "The decimal part is cut off. It is not rounded."],
+  ue:"conversion nodes, such as Truncate and To String", cs:"(int)4.7f and score.ToString()"},
+logic:{lv:2, group:"Decide", name:"And, Or, Not", is:"These combine yes or no answers. And needs both to be true. Or needs at least one. Not swaps the answer.",
+  use:["Open the door if the player has the key and all coins are collected", "End the game if HP is 0 or time runs out", "Not: only jump if the player is not frozen"],
+  demo:{s:{a:true, b:false, o:"and"}, ctl:[["flip","a","Has key"],["pick","o","join with",{and:"And", or:"Or"}],["flip","b","All coins collected"]],
+    view:s => { const v = s.o === "and" ? s.a && s.b : s.a || s.b; return row(mini("data", "Has key", String(s.a)), link("bool", s.a), mini("data", s.o === "and" ? "And" : "Or", ""), link("bool", v, v), mini("flow", "Branch", v ? "goes True" : "goes False")) + pic(floor + DOOR(128, v, "")) + tell(`${s.a} ${s.o} ${s.b} is <b>${v}</b>. ${s.o === "and" ? "And is strict: one false makes it false." : "Or is generous: one true is enough."}`); }},
+  ask:["Has key is true. All coins is false. What does And give?", ["true", "false", "Nothing"], 1, "And needs both. One of them is false, so the answer is false."],
+  ue:"AND, OR and NOT Boolean nodes", cs:"&&  ||  !"},
+random:{lv:7, group:"Decide", name:"Random number", is:"This picks a whole number for you, like rolling a dice. It can be different every time.",
+  use:["A 1 in 6 chance: roll 1 to 6 and check whether it equals 1", "Surprise rewards, or enemies that do not always do the same thing", "Each wire that reads it rolls again. To use one roll twice, store it in a variable first"],
+  demo:{s:{n:6, l:[]}, ctl:[["num","n","Highest number",2,20],["do","Roll",s => { s.l.push(1 + Math.floor(Math.random() * s.n)); if (s.l.length > 8) s.l.shift(); }]],
+    view:s => `<div class="cells">${s.l.map((x, i) => `<div class="${i === s.l.length - 1 ? "now" : ""}"><b>${x}</b></div>`).join("") || "<p>Nothing rolled yet.</p>"}</div>` + tell(s.l.length ? `You rolled <b>${s.l[s.l.length - 1]}</b>. Any number from 1 to ${s.n} is equally likely.` : "Roll a few times and look for a pattern. There is none.")},
+  ask:["You want something to happen about half the time. What do you do?", ["Roll 1 to 2 and check for 1", "Roll 1 to 50", "Roll 1 to 10 and check for 1"], 0, "With two equally likely numbers, 1 comes up about half the time."],
+  ue:"Random Integer in Range", cs:"Random.Range(1, 7), which never gives the 7"},
+join:{lv:0, group:"Get and set", name:"Join text", is:"This puts a value on the end of some text and gives you one String.",
+  use:["Show \"Lives: 3\" on screen", "It accepts any type and turns it into text for you", "Show message needs a String, so numbers go through here first"],
+  demo:{s:{t:"Lives: ", n:3}, ctl:[["text","t","Text"],["num","n","Lives",0,9]], view:s => row(mini("data", "Lives", String(s.n)), link("int", true, s.n), mini("data", "Join text", esc(`"${s.t}"`)), link("string", true), mini("act", "Show message", "")) + pic(floor + guy(137, 70) + txt(150, 48, s.t + s.n))},
+  ask:["Why not wire Lives straight into Show message?", ["It would work the same", "Lives is an Integer and the message needs a String", "Messages cannot change"], 1, "The types do not match. Join text converts the number into text."],
+  ue:"Append and Format Text", cs:"\"Lives: \" + lives"},
+spawn:{lv:7, group:"Objects and components", name:"Spawn", is:"Spawn adds a new object to the game while it is running.",
+  use:["Waves of enemies, coins from a chest, bullets from a gun", "Its New pin gives you a reference to the object it made, so you can change that one straight away"],
+  ue:"Spawn Actor from Class", cs:"Instantiate(prefab)"},
+klass:{lv:6, group:"Objects and components", name:"Class and instance", is:"A class is the design for an object. An instance is one real object made from that design.",
+  use:["Design one Coin, then place 50 of them in the level", "Change the design, and every coin made from it changes too", "Each instance still keeps its own values. Hurting one enemy does not hurt the rest"],
+  demo:{s:{c:"fire", hp:[60,60,60]}, ctl:[["pick","c","Colour in the Enemy class",{fire:"Orange", hero:"Blue", float:"Green"}],["do","Hurt the middle one",s => s.hp[1] = Math.max(0, s.hp[1] - 20)],["do","Heal them all",s => s.hp = [60,60,60]]],
+    view:s => pic(floor + s.hp.map((h, i) => `<path d="M${34 + i * 92} 116q-4-44 24-44t24 44z" fill="var(--${s.c})" stroke="var(--ink)" stroke-width="3" ${h ? "" : 'opacity=".25"'}/><circle cx="${50 + i * 92}" cy="96" r="3.500" fill="var(--card)"/><circle cx="${67 + i * 92}" cy="96" r="3.500" fill="var(--card)"/>` + bar(28 + i * 92, 44, 60, h * 100 / 60) + txt(58 + i * 92, 34, "HP " + h)).join("")) + tell(`One class, three instances. The colour comes from the class, so all three match. HP belongs to each instance${s.hp[1] < 60 ? ", so only the middle one is hurt" : ""}.`)},
+  ask:["You make the Enemy design bigger. There are 20 enemies in the level already. What happens?", ["All 20 get bigger", "Only new enemies are bigger", "Only the first one gets bigger"], 0, "They are all made from the same design, so one change reaches every instance."],
+  no:{1:"The ones already in the level were made from the design too, so they follow it.", 2:"No instance is special. They all follow the same design."},
+  ue:"a Blueprint Class. Drag it into the level to make an instance", cs:"a prefab. Drag it into the scene, or copy it with Instantiate"},
+
+func:{lv:8, group:"Functions", name:"Function", is:"A function is a set of blocks with a name. You build it once, then run it from anywhere by calling it.",
+  use:["A rule you need in several places: take damage, open a door, end the game", "Fix a mistake once, and it is fixed everywhere", "A good name says what it does, so your logic reads like a sentence", "In My Game, a function can also start on an event or a key you choose, and one function can call another"],
+  demo:{s:{hp:100, d:10, by:""}, ctl:[["num","d","Damage, inside the function",1,50],["do","Slime touches player",s => { s.by = "Slime"; s.hp = Math.max(0, s.hp - s.d); }],["do","Spikes hit player",s => { s.by = "Spikes"; s.hp = Math.max(0, s.hp - s.d); }],["do","Heal",s => { s.by = ""; s.hp = 100; }]],
+    view:s => row(mini("event", "Slime", "", s.by === "Slime"), link("exec", s.by === "Slime"), mini("act", "Call Take damage", "", s.by === "Slime")) + row(mini("event", "Spikes", "", s.by === "Spikes"), link("exec", s.by === "Spikes"), mini("act", "Call Take damage", "", s.by === "Spikes")) + `<div class="inside" style="margin-top:14px"><b>Take damage</b>${mini("act", "Change HP", `by \u2212${s.d}`, !!s.by)}</div>` + pic(bar(75, 16, 150, s.hp), 46) + tell(s.by ? `${s.by} called the function, and it took ${s.d} HP. Change the number inside it, then try both again.` : "Two events call the same function. There is only one set of damage blocks.")},
+  ask:["Five enemies all call the same Take damage function. The damage rule has a mistake. How many places must you fix?", ["One", "Five", "Six"], 0, "All five call the same blocks, so one fix reaches every enemy."],
+  no:{1:"That would be true if each enemy had its own copy. They share one function.", 2:"The calls are fine. Only the blocks inside the function are wrong."},
+  ue:"a function, listed in the My Blueprint panel", cs:"a method, such as void TakeDamage() { … }"},
+param:{lv:8, group:"Functions", name:"Input (parameter)", is:"An input lets you hand a function a value each time you call it. Programmers call it a parameter.",
+  use:["One Take damage function, with a different Amount for each enemy", "The caller chooses the value. The function decides what to do with it", "The value only lasts while the function is running"],
+  demo:{s:{a:15, hp:100, m:""}, ctl:[["num","a","Amount to hand over",0,100],["do","Call Take damage",s => { const w = s.hp; s.hp = Math.max(0, w - s.a); s.m = `The function was called with Amount = ${s.a}, so HP went from ${w} to ${s.hp}.`; }],["do","Heal",s => { s.hp = 100; s.m = ""; }]],
+    view:s => row(mini("act", "Call Take damage", `Amount: <b>${s.a}</b>`, !!s.m), link("int", true, s.a), mini("event", "Take damage", "Amount comes in"), link("int", true, s.a), mini("act", "HP \u2212 Amount", "")) + pic(floor + guy(137, 70, !s.hp) + bar(75, 24, 150, s.hp)) + tell(s.m || "Choose an Amount, then call the function. Try it again with a different one.")},
+  ask:["A slime takes 10 HP and a dragon takes 60. What is the neatest way?", ["Two functions with almost the same blocks", "One function with an Amount input", "One function that always takes 35"], 1, "The blocks are the same and only the number differs, so make the number an input."],
+  no:{0:"That works today, but every change has to be made twice.", 2:"35 is wrong for both of them. The caller should choose."},
+  ue:"an input on the function, shown as a pin", cs:"the part in brackets: void TakeDamage(int amount)"},
+ret:{lv:8, group:"Functions", name:"Return value", is:"Some functions hand an answer back to whoever called them. That answer is the return value.",
+  use:["Work out damage hands back a number", "Is the player alive? hands back true or false", "You have used this already: Get component and Random number both hand something back"],
+  demo:{s:{a:30, r:12}, ctl:[["num","a","Attack",0,99],["num","r","Armour",0,99]],
+    view:s => { const v = Math.max(0, s.a - s.r); return row(mini("act", "Work out damage", `${s.a} \u2212 ${s.r}`, true), link("int", true, v), mini("act", "Take damage", `Amount: <b>${v}</b>`)) + tell(`Work out damage changes nothing in the game. It hands back <b>${v}</b>, and the next block decides what to do with it.${s.r >= s.a ? " Armour can block all of it, but it never heals." : ""}`); }},
+  ask:["Which of these needs a return value?", ["Play a sound", "Work out the price of a sword", "Shake the camera"], 1, "You want an answer back, so that you can show it or compare it with the player's gold."],
+  no:{0:"That one just does something. There is no answer to hand back.", 2:"That one just does something. There is no answer to hand back."},
+  ue:"an output on the function, sent through a Return Node", cs:"return attack - armour;  in a method that starts with int, not void"},
+
+delta:{lv:9, group:"Events", name:"Delta time", is:"Delta time is the length of the last frame, in seconds. Multiply by it, and movement is the same on every computer.",
+  use:["A faster computer draws more frames, so Every frame fires more often there", "Distance for this frame = Speed \u00d7 Delta time", "Use it for anything that changes a little on every frame: movement, timers, fading"],
+  demo:{s:{f:"30", d:false}, ctl:[["pick","f","Frames drawn each second",{10:"10, an old laptop", 30:"30, a games console", 60:"60, a good computer", 120:"120, a gaming PC"}],["flip","d","Multiply by Delta time"]],
+    view:s => { const f = +s.f, m = s.d ? 4 : f * .1, x = 20 + Math.min(m, 12) * 20; return pic(floor + `<path d="M${33} 122h${x - 20}" stroke="var(--signal)" stroke-width="7"/>` + guy(x, 70) + txt(10, 22, "After one second", "start") + txt(290, 22, `${m} metres`, "end")) + tell(s.d ? `Delta time is 1 \u00f7 ${f} = <b>${(1 / f).toFixed(3)}</b> seconds. Smaller frames, smaller steps, and always 4 metres in total.` : `The player moves 0.1 metres on each frame, so ${f} frames is <b>${m}</b> metres. Try another computer.`); }},
+  ask:["Speed is 6 metres a second, and this frame lasted half a second. How far should the player move?", ["6 metres", "3 metres", "12 metres"], 1, "6 \u00d7 0.5 = 3. Half a second is worth half the distance."],
+  no:{0:"6 metres is for a whole second. This frame was shorter than that.", 2:"That is 6 divided by 0.5. A shorter frame should move the player less, not more."},
+  ue:"Delta Seconds, a pin on Event Tick", cs:"Time.deltaTime"},
+
+state:{lv:9, group:"Going further", name:"State", is:"A state is what an object is doing right now, chosen from a short list. Each state has its own rules.",
+  use:["An enemy can Patrol, Chase or Attack, but only one at a time", "A door can be Open, Closed or Locked", "It replaces a tangle of Booleans, such as Is chasing and Is attacking, that could all be true at once"],
+  demo:{s:{d:10}, ctl:[["range","d","Distance to the player",1,12]],
+    view:s => { const n = s.d <= 2 ? "Attack" : s.d <= 6 ? "Chase" : "Patrol"; return row(mini("flow", "Patrol", "over 6 m", n === "Patrol"), link("exec", n !== "Patrol"), mini("flow", "Chase", "6 m or less", n === "Chase"), link("exec", n === "Attack"), mini("flow", "Attack", "2 m or less", n === "Attack")) + pic(floor + guy(24, 70) + `<path d="M${36 + s.d * 18} 116q-3-36 20-36t20 36z" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/>` + txt(56 + s.d * 18 > 262 ? 262 : 56 + s.d * 18, 66, n)) + tell(`State = <b>${n}</b>. Move the slider and watch the enemy change its mind.`); }},
+  ask:["Why use one State variable here, and not three Booleans?", ["It is quicker to type", "The enemy can only be in one state at a time", "Booleans do not work on enemies"], 1, "One variable holds one value, so the enemy can never be patrolling and attacking at once."],
+  no:{0:"It may be shorter, but the real reason is about mistakes it makes impossible.", 2:"Booleans work anywhere. The trouble is that all three could be true together."},
+  ue:"an Enumeration, with a Switch on Enum node", cs:"enum State { Patrol, Chase, Attack }  with a switch"},
+position:{lv:6, group:"Objects and components", name:"Position", is:"A position says where an object is, using two numbers: X and Y.",
+  use:["In My Game, X counts squares from the left and Y counts squares from the back", "Spawn a boss at the far side, or send the player back to the start", "Get distance measures how far apart two objects are, so an enemy can notice the player"],
+  demo:{s:{x:3, y:2}, ctl:[["range","x","X",0,12,.5],["range","y","Y",0,8,.5]],
+    view:s => pic(Array.from({length:96}, (_, i) => `<path d="M${54 + i % 12 * 16} ${8 + Math.floor(i / 12) * 14}h16v14h-16z" fill="${(i % 12 + Math.floor(i / 12)) % 2 ? "var(--card)" : "var(--board)"}"/>`).join("") + `<path d="M54 8h192v112H54z" fill="none" stroke="var(--ink)" stroke-width="2"/>` + `<path d="M54 ${8 + s.y * 14}h${s.x * 16}M${54 + s.x * 16} 8v${s.y * 14}" stroke="var(--fire)" stroke-width="2" stroke-dasharray="4 3"/><circle cx="${54 + s.x * 16}" cy="${8 + s.y * 14}" r="7" fill="var(--hero)" stroke="var(--ink)" stroke-width="2"/>` + txt(46, 18, "0", "end") + txt(46, 122, "8", "end") + txt(246, 138, "12", "end"), 144) + tell(`X is <b>${s.x}</b> squares from the left. Y is <b>${s.y}</b> squares from the back.`)},
+  ask:["The player is at X 2, Y 4. You want a boss on the other side of the room, straight across. Where?", ["X 2, Y 8", "X 10, Y 4", "X 10, Y 8"], 1, "Only X changes, because straight across means the same Y."],
+  no:{0:"That is on the player's side. Only Y has changed, so the boss would be in front.", 2:"That is across and also nearer the front. Straight across keeps the same Y."},
+  ue:"Get Actor Location and Set Actor Location, with X, Y and Z", cs:"transform.position, where the floor is X and Z, and Y is up"},
+damage:{lv:7, group:"Objects and components", name:"Values on each object", is:"Every object can carry values of its own. Two enemies can be built from the same blocks and still have a different size, speed and damage.",
+  use:["Spawn enemy at fills in the values as the enemy is made, so one block can make a small enemy or a boss", "Get damage asks the enemy that hit you how much it hurts", "One damage rule then works for every enemy you ever add"],
+  demo:{s:{size:2, dmg:25, hp:100}, ctl:[["range","size","Size",.5,4,.5],["range","dmg","Damage",5,60,5],["do","Let it hit the player",s => s.hp = Math.max(0, s.hp - s.dmg)],["do","Heal",s => s.hp = 100]],
+    view:s => { const r = 11 * s.size; return pic(floor + guy(40, 70, !s.hp) + bar(20, 14, 100, s.hp) + `<path d="M${215 - r} 116q-2-${2 * r} ${r}-${2 * r}t${r} ${2 * r}z" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/><circle cx="${215 - r * .35}" cy="${116 - r * .95}" r="${Math.max(2, r * .16)}" fill="var(--card)"/>`) + tell(s.hp < 100 ? `The rule asked this enemy for its Damage and got <b>${s.dmg}</b>. HP is now <b>${s.hp}</b>.` : `This enemy holds Size <b>${s.size}</b> and Damage <b>${s.dmg}</b>.`); }},
+  ask:["One enemy has Damage 10 and the boss has Damage 40. How many damage rules do you need?", ["One, which reads Damage from whoever hit you", "Two, one for each enemy", "None, enemies do it by themselves"], 0, "The rule is the same. Only the value changes, and each enemy carries its own."],
+  no:{1:"It would work, but a third enemy would need a third rule. Let the value change, not the rule.", 2:"Damage is only a number. Something still has to read it and lower the HP."},
+  ue:"a variable on BP_Enemy, with Expose on Spawn ticked", cs:"public int damage; on the Enemy script"},
+trigger:{lv:6, group:"Events", name:"Trigger box", is:"A trigger box is an area that notices when the player walks into it. It does not block them, and it can be invisible.",
+  use:["Traps, checkpoints, safe places and secret areas", "A door that opens, or a boss that wakes up, as the player comes close", "Entering fires once. To do something for as long as they stay, check Is it in the box? every second"],
+  demo:{s:{x:0, n:0, see:true}, ctl:[["range","x","Where the player is",0,10,1],["flip","see","Show the box"]],
+    view:s => { const on = s.x >= 4 && s.x <= 7; if (on && !s.was) s.n++; s.was = on; return pic(floor + (s.see ? `<path d="M118 34h92v82h-92z" fill="var(--int)" fill-opacity=".18" stroke="var(--int)" stroke-width="3" stroke-dasharray="7 5"/>` : "") + guy(10 + s.x * 26, 70)) + `<div class="boxes"><div class="box c-event"><small>Player enters has fired</small><b class="v">${s.n}</b></div><div class="box t-bool"><small>Is it in the box?</small><b class="v">${on}</b></div></div>` + tell(on ? "The player is inside. The event fired as they came in, and it will not fire again until they leave and come back." : "The player is outside the box. Walk them in."); }},
+  ask:["You want a trap that hurts the player for as long as they stand on it. What do you need?", ["Player enters a trigger box, on its own", "Every second, with Is it in the box?", "A bigger trigger box"], 1, "Entering fires once. Checking every second keeps going until they leave."],
+  no:{0:"That hurts them once, as they walk in. After that they can stand there safely.", 2:"The size changes where it works, not how often."},
+  ue:"a Box Collision component, with On Component Begin Overlap", cs:"a Collider with Is Trigger ticked, and OnTriggerEnter"},
+debug:{lv:1, group:"Going further", name:"Debugging", is:"Debugging is finding out why a game does not do what you expected, then fixing the cause.",
+  use:["Make it happen on purpose, so you know when it is fixed", "Step through, and look for the first moment a value is wrong", "Change one thing, then test everything again, including the parts that already worked"],
+  ask:["A player reports a bug. What do you do first?", ["Rebuild the rule from the beginning", "Make the same bug happen yourself", "Change a few things and see if it helps"], 1, "If you can make it happen, you can watch it happen. You will also know for certain when it has gone."],
+  no:{0:"You might build the same mistake again. Find out what went wrong first.", 2:"If it stops, you will not know why. If it does not, you may have added a second bug."},
+  ue:"breakpoints (F9), Print String, and the Message Log", cs:"Debug.Log, breakpoints, and the Console window"},
+index:{lv:10, group:"Repeat", name:"Index and length", is:"An index is an item's place in a list, counting from 0. The length is how many items there are.",
+  use:["Weapon wheels, menus and inventory slots", "The first item is at index 0, so the last one is at length \u2212 1", "Asking for an index that is not there is one of the most common errors in games"],
+  demo:{s:{i:0}, ctl:[["num","i","Index",-1,4]],
+    view:s => { const l = ["Sword","Bow","Bomb"], ok = s.i >= 0 && s.i < 3; return `<div class="cells">${l.map((x, i) => `<div class="${i === s.i ? "now" : ""}"><small>${i}</small><b>${x}</b></div>`).join("")}</div>` + tell(ok ? `Index <b>${s.i}</b> holds the <b>${l[s.i]}</b>. The length is <b>3</b>.` : `There is nothing at index <b>${show(s.i)}</b>. In a real game this is an error. The length is 3, so the last index is 2.`); }},
+  ask:["A list has 5 items. What is the index of the last one?", ["5", "4", "1"], 1, "Counting starts at 0, so 5 items use index 0, 1, 2, 3 and 4."],
+  no:{0:"That would be right if counting started at 1. Index 5 is one place past the end.", 2:"Index 1 is the second item."},
+  ue:"Get (a copy) and Length, on an Array", cs:"weapons[index] and weapons.Count"},
+wait:{lv:11, group:"Time", name:"Wait", is:"Wait holds the signal for some seconds, and then lets it carry on. The rest of the game keeps running.",
+  use:["A bomb that explodes 3 seconds after it lands", "A power-up that wears off", "Unreal ignores a second signal while a Delay is still counting, and so does the Wait block here"],
+  demo:{s:{t:0}, ctl:[["do","Drop the bomb",s => { if (!s.t) s.t = 3.5; }],["do","Let half a second pass",s => { if (s.t) s.t = Math.max(.5, s.t - .5); }],["do","Start again",s => s.t = 0]],
+    view:s => { const n = s.t - .5, on = s.t > .5, bang = s.t === .5; return row(mini("event", "Drop the bomb", "", s.t === 3.5), link("exec", s.t > 0), mini("flow", "Wait", on ? `<b>${show(n)}</b> s left` : "3 seconds", on), link("exec", bang), mini("act", "Explode", "", bang)) + pic(floor + guy(40, 70) + (bang ? '<path d="M200 40l10 22 24-12-8 24 26 8-26 10 8 24-24-12-10 12-10-12-24 12 8-24-26-10 26-8-8-24 24 12z" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/>' : s.t ? '<circle cx="200" cy="98" r="17" fill="var(--ink)"/><path d="M210 84q8-14 18-8" fill="none" stroke="var(--ink)" stroke-width="4"/><circle cx="229" cy="76" r="4" fill="var(--gold)"/>' : "")) + tell(bang ? "The wait is over, so the signal carries on to Explode." : on ? "The signal is waiting here. The player can still move." : "Drop the bomb to send the signal."); }},
+  ask:["A rule is waiting for 3 seconds. What does the rest of the game do?", ["It freezes for 3 seconds", "It carries on as normal", "It runs more slowly"], 1, "Only the signal in this one rule is held back. Everything else keeps going."],
+  no:{0:"That would be a very annoying game. Only this one signal stops.", 2:"Nothing slows down. One signal is parked, and that is all."},
+  ue:"the Delay node", cs:"yield return new WaitForSeconds(3f); inside a coroutine"},
+cooldown:{lv:11, group:"Time", name:"Cooldown", is:"A cooldown stops something from happening again until some time has passed.",
+  use:["Weapons, dashes and special moves", "A short time when an enemy cannot hurt the player twice", "It needs two parts: a Boolean that says \"ready\", and a wait that makes it true again"],
+  demo:{s:{c:0, n:0, miss:0}, ctl:[["do","Press fire",s => { if (s.c) s.miss++; else { s.n++; s.c = 4; } }],["do","Let a quarter of a second pass",s => s.c = Math.max(0, s.c - 1)]],
+    view:s => `<div class="boxes"><div class="box t-bool"><small>Ready</small><b class="v">${!s.c}</b></div><div class="box t-int"><small>Shots</small><b class="v">${s.n}</b></div><div class="box t-int"><small>Presses ignored</small><b class="v">${s.miss}</b></div></div>` + pic(`<rect x="30" y="20" width="240" height="24" rx="5" fill="var(--card)" stroke="var(--ink)" stroke-width="2.500"/><rect x="33" y="23" width="${234 * (1 - s.c / 4)}" height="18" fill="${s.c ? "var(--gold)" : "var(--float)"}"/>`, 60) + tell(s.c ? `Cooling down. <b>${s.c * .25}</b> seconds left.` : "Ready to fire.")},
+  ask:["You set Ready to false, but never set it back to true. What does the player see?", ["The gun fires once, and then never again", "The gun fires every time", "The gun never fires at all"], 0, "The first shot gets through, and then the gate stays closed for good."],
+  no:{1:"Ready is false after the first shot, so the Branch says no from then on.", 2:"Ready starts as true, so the first press works."},
+  ue:"a Boolean and a Delay. Set Timer by Event can also do it", cs:"a bool and a coroutine, or by comparing Time.time with the next time you may fire"},
+enum:{lv:12, group:"Data types", type:"enum", name:"Enum", is:"An enum is a type you make yourself. It is a short list of names, and the variable always holds exactly one of them.",
+  use:["What an enemy is doing: Patrol, Chase or Attack", "Difficulty: Easy, Normal or Hard", "Unlike a String, it cannot be misspelt, because you choose from the list"],
+  demo:{s:{v:"Patrol"}, ctl:[["pick","v","State",{Patrol:"Patrol", Chase:"Chase", Attack:"Attack"}]],
+    view:s => `<div class="cells">${["Patrol","Chase","Attack"].map(x => `<div class="${x === s.v ? "now" : ""}"><small>${x === s.v ? "State" : "&nbsp;"}</small><b>${x}</b></div>`).join("")}</div>` + tell(`State is <b>${s.v}</b>. It cannot be two of these at once, and it cannot be anything that is not on the list.`)},
+  ask:["Why use an enum for difficulty, and not a String?", ["Enums can hold longer words", "You cannot type a name that does not exist", "Strings cannot be compared"], 1, "With a String, \"hard\" and \"Hard\" are different, and the game will not warn you. An enum only allows the names on its list."],
+  no:{0:"The length of the words makes no difference.", 2:"Strings can be compared. The trouble starts when one of them is misspelt."},
+  ue:"an Enumeration asset, such as E_GuardState", cs:"enum GuardState { Patrol, Chase, Attack }"},
+switch:{lv:12, group:"Decide", name:"Switch", is:"A Switch looks at one value and sends the signal down the route with that name. It is a Branch with more than two ways out.",
+  use:["State machines: one route for each state", "What happens in each wave, or in each room", "It replaces a long row of Branches that all check the same variable"],
+  demo:{s:{v:"1"}, ctl:[["pick","v","Wave",{1:"1", 2:"2", 3:"3", 4:"4", 9:"9"}]],
+    view:s => `<div class="fork">${mini("flow", "Switch on Wave", `<b>${s.v}</b>`, true)}<div>${[["1","Two slimes"],["2","Five bats"],["3","The boss"],["","Show \"You win\""]].map(([k, t]) => { const on = k ? k === s.v : +s.v > 3; return row(link("exec", on, k || "Else"), mini("act", t, "", on)); }).join("")}</div></div>` + tell(+s.v > 3 ? `No route is called ${s.v}, so the signal leaves through "anything else".` : `The signal takes route <b>${s.v}</b>, and no other.`)},
+  ask:["An enemy has 5 states. What is the neatest way to choose what it does?", ["Five Branches in a row", "One Switch", "Five events"], 1, "One Switch reads the state once and takes the matching route."],
+  no:{0:"It works, but it is slow to read, and easy to get wrong when you add a sixth.", 2:"The event is the same each time. What changes is the state."},
+  ue:"Switch on Int, Switch on String, or Switch on your own Enum", cs:"switch (wave) { case 1: … break; default: … break; }"},
+search:{lv:13, group:"Going further", name:"Finding the best one", is:"To find the best item in a list, remember the best so far. Check each item in turn, and swap when one beats it.",
+  use:["The nearest enemy, the weakest teammate or the highest score", "Start with a best that anything can beat, such as a distance of 999", "The answer is only certain after the last item, so use it on Completed"],
+  demo:{s:{i:-1}, ctl:[["do","Check the next one",s => s.i = s.i >= 4 ? -1 : s.i + 1]],
+    view:s => { const l = [6, 4, 7, 2, 5]; let b = 999, w = -1; for (let i = 0; i <= Math.min(s.i, 4); i++) if (l[i] < b) { b = l[i]; w = i; } return `<div class="cells">${l.map((x, i) => `<div class="${i === s.i ? "now" : ""}"><small>${i === w ? "Best" : "&nbsp;"}</small><b>${x} m</b></div>`).join("")}</div>` + tell(s.i < 0 ? "Best so far is <b>999</b>, so the first one is certain to beat it." : `Best so far is <b>${b}</b>. ${w === s.i ? "This one is nearer, so it takes over." : "This one is further away, so nothing changes."}`); }},
+  ask:["Why does Best so far start at 999, and not at 0?", ["So that the first enemy is sure to beat it", "Because there may be 999 enemies", "It makes the loop faster"], 0, "No distance is less than 0, so nothing would ever win. Start with something that is easy to beat."],
+  no:{1:"It is a distance, not a number of enemies.", 2:"The loop runs once for each enemy, whatever Best starts at."},
+  ue:"a For Each Loop with a Branch. Find Nearest Actor does this one for you", cs:"foreach with an if, starting from Mathf.Infinity"},
+vec:{lv:14, group:"Data types", type:"vec", name:"Vector", is:"A Vector is several numbers that belong together, such as X, Y and Z. It can be a place, or a direction.",
+  use:["Where something is", "Which way to go: where you want to be, minus where you are", "Here they have X and Y, to keep the sums short. In the engines they also have Z"],
+  demo:{s:{x:9, y:2}, ctl:[["range","x","Target X",0,12],["range","y","Target Y",0,8]],
+    view:s => { const X = x => 26 + x * 21, Y = y => 10 + y * 13; return pic(Array.from({length:13}, (_, i) => `<path d="M${X(i)} 10v104" stroke="var(--line)"/>`).join("") + Array.from({length:9}, (_, i) => `<path d="M26 ${Y(i)}h252" stroke="var(--line)"/>`).join("") + `<path d="M${X(4)} ${Y(5)}L${X(s.x)} ${Y(s.y)}" stroke="var(--vec)" stroke-width="5" stroke-linecap="round"/><circle cx="${X(4)}" cy="${Y(5)}" r="8" fill="var(--hero)" stroke="var(--ink)" stroke-width="2.500"/><circle cx="${X(s.x)}" cy="${Y(s.y)}" r="8" fill="var(--fire)" stroke="var(--ink)" stroke-width="2.500"/>`) + tell(`The target is at X <b>${s.x}</b>, Y <b>${s.y}</b>. The player is at X 4, Y 5. The way there is X <b>${show(s.x - 4)}</b>, Y <b>${show(s.y - 5)}</b>.`); }},
+  ask:["The player is at X 3 and the coin is at X 10. What is the way from the player to the coin?", ["\u22127", "7", "13"], 1, "Where you want to be, minus where you are. 10 \u2212 3 is 7, which means 7 to the right."],
+  no:{0:"That is 3 \u2212 10, which points from the coin back to the player.", 2:"Adding two places does not give you the way between them."},
+  ue:"Vector, with X, Y and Z", cs:"Vector3, or Vector2 for flat games"},
+normal:{lv:14, group:"Going further", name:"Normalise", is:"Normalise keeps the direction of a Vector and changes its length to 1.",
+  use:["After it, multiply by a speed to get exactly that speed", "It stops things that are further away from moving faster", "It also stops players from running faster on the diagonal, which is a famous bug"],
+  demo:{s:{x:8, y:6, on:false}, ctl:[["range","x","X",0,8],["range","y","Y",0,8],["flip","on","Normalise"]],
+    view:s => { const l = Math.hypot(s.x, s.y), k = s.on && l ? 1 / l : 1, x = s.x * k, y = s.y * k, u = 13; return pic(`<path d="M80 116V8M80 116h200" stroke="var(--muted)" stroke-width="2"/><path d="M${80 + u * 2} 116a${u * 2} ${u * 2} 0 0 0 -${u * 2} -${u * 2}" fill="none" stroke="var(--muted)" stroke-dasharray="4 4"/><path d="M80 116l${x * u * (s.on ? 2 : 1)} ${-y * u * (s.on ? 2 : 1)}" stroke="var(--vec)" stroke-width="6" stroke-linecap="round"/>`) + tell(l ? `X <b>${tidyNum(x)}</b>, Y <b>${tidyNum(y)}</b>. The length is <b>${tidyNum(s.on ? 1 : l)}</b>.` : "The length is 0, so there is no direction to keep."); }},
+  ask:["Up gives (0, 1) and right gives (1, 0). Holding both gives (1, 1), with a length of about 1.4. What happens without Normalise?", ["The player runs faster on the diagonal", "The player cannot move on the diagonal", "Nothing changes"], 0, "A length of 1.4 means 1.4 times the speed. Normalise brings it back to 1."],
+  no:{1:"They can move. The trouble is how far they get.", 2:"A longer Vector means more distance each second."},
+  ue:"Normalize, or Get Unit Direction for both steps at once", cs:"direction.normalized"},
+iface:{lv:15, group:"Going further", name:"Interface", is:"An interface is a list of messages that an object promises to answer. Each class answers in its own way.",
+  use:["Take hit: crates break, zombies lose HP and barrels explode", "Interact: doors open, people talk and chests give loot", "The sender never needs to know what it is talking to"],
+  demo:{s:{v:"Door"}, ctl:[["pick","v","The player presses E on a",{Door:"door", Chest:"chest", Shopkeeper:"shopkeeper", Tree:"tree"}]],
+    view:s => { const a = {Door:"Swing open", Chest:"Give a potion", Shopkeeper:"Say hello"}[s.v]; return row(mini("event", "Player presses E", "", true), link("ref", true, s.v), mini("act", "Send Interact", "", true), link("exec", !!a), mini("act", a || "No reply", "", !!a)) + tell(a ? `The ${s.v.toLowerCase()} has its own reply to Interact. The player's rule is the same for all of them.` : "A tree never promised to answer Interact, so nothing happens."); }},
+  ask:["You add a lever that the player can use. What do you have to change?", ["The player's rule, to check for levers", "Only the lever, by giving it a reply to Interact", "Every other object that can be used"], 1, "The player already sends Interact to whatever is in front of them. The lever only has to answer."],
+  no:{0:"That is the work that an interface saves you.", 2:"Doors and chests know nothing about levers, and that is the point."},
+  ue:"a Blueprint Interface, such as BPI_Interact", cs:"interface IInteractable { void Interact(); }"},
+dispatch:{lv:16, group:"Going further", name:"Event dispatcher", is:"An event dispatcher lets one object announce that something happened. Any object that signed up hears about it.",
+  use:["The player dies, and the health bar, the music and the score screen all react", "Signing up is called binding, and it is usually done when the game starts", "The object that makes the announcement does not know who is listening"],
+  demo:{s:{hud:true, music:false, n:0}, ctl:[["flip","hud","The health bar is listening",s => s.n = 0],["flip","music","The music is listening",s => s.n = 0],["do","Call On died",s => s.n++]],
+    view:s => `<div class="fork">${mini("act", "Call On died", s.n ? `Called ${s.n} ${s.n === 1 ? "time" : "times"}` : "", s.n > 0)}<div>${[["hud","Health bar","Empties"],["music","Music","Fades out"]].map(([k, t, d]) => row(link("exec", s[k] && s.n > 0, s[k] ? "Bound" : "Not bound"), mini("event", t, d, s[k] && s.n > 0))).join("")}</div></div>` + tell(!s.n ? "Choose who is listening, then call it." : s.hud || s.music ? "Everything that signed up has reacted. The call itself was the same." : "It was called, but nobody was listening. That is not an error.")},
+  ask:["The music should stop when the player dies. Where do you add that?", ["In the player's rules, straight after the KO", "In the music, by binding it to On died", "In the health bar"], 1, "The music looks after itself. The player only announces what happened."],
+  no:{0:"It works, but soon the player's rules know about the music, the score, the camera and more.", 2:"The health bar and the music have nothing to do with each other."},
+  ue:"an Event Dispatcher, with Call and Bind Event", cs:"public event Action OnDied; with += to sign up and ?.Invoke() to call"},
+savefile:{lv:17, group:"Going further", name:"Save data", is:"Save data is written to a file, so it is still there after the game has been closed.",
+  use:["Best scores, unlocked levels and settings", "Save when something worth keeping has changed", "Before you load, check that a save exists. The first time somebody plays, there is none"],
+  demo:{s:{m:0, f:null}, ctl:[["do","Collect a coin",s => s.m++],["do","Save",s => s.f = s.m],["do","Close and reopen the game",s => s.m = 0],["do","Load",s => { if (s.f != null) s.m = s.f; }]],
+    view:s => `<div class="boxes"><div class="box t-int"><small>Coins, in memory</small><b class="v">${s.m}</b></div><div class="box t-int"><small>Coins, in the save file</small><b class="v">${s.f == null ? "No file" : s.f}</b></div></div>` + tell(s.f == null ? "Nothing has been saved yet. Close the game now, and the coins are gone." : s.m === s.f ? "Memory and the file agree." : "They are different. Which one survives if the game closes?")},
+  ask:["When does a normal variable lose its value?", ["When the player changes room", "When the game closes", "It never does"], 1, "Variables live in memory, and memory is cleared when the game closes. A file stays."],
+  no:{0:"Some do and some do not, depending on which object holds them. But there is one moment when they all go.", 2:"Close the game in the demo, and watch what happens to the coins."},
+  ue:"a SaveGame object, with Save Game to Slot and Load Game from Slot", cs:"PlayerPrefs for small values, or a JSON file for bigger ones"},
+shot:{lv:14, group:"Making your game", name:"Shots", is:"A shot is a small object that is spawned, flies in one direction, and disappears when it hits something. Programmers call it a projectile.",
+  use:["In My Game, Fire a shot sends one out from any object, so enemies can shoot too", "The event A shot hits an enemy tells you which enemy, and which shot", "Each shot carries its own Damage, so a strong shot and a weak one can use the same rule"],
+  demo:{s:{sp:5, t:0, hp:30}, ctl:[["range","sp","Speed",2,10],["do","Next moment",s => { s.t += s.sp; if (s.t >= 24) { s.t = 0; s.hp = s.hp ? s.hp - 10 : 30; } }]],
+    view:s => pic(floor + guy(20, 70) + (s.t ? `<circle cx="${50 + s.t * 7}" cy="92" r="6" fill="var(--gold)" stroke="var(--ink)" stroke-width="2.500"/>` : "") + (s.hp ? '<path d="M214 116q-2-40 20-40t20 40z" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/>' : txt(234, 100, "Defeated")) + bar(200, 40, 68, s.hp / .3)) + tell(`The enemy has <b>${s.hp}</b> HP. The shot does 10 Damage when it arrives.`)},
+  ask:["You fire a shot. What makes the enemy lose HP?", ["Fire a shot does it straight away", "A rule that starts with A shot hits an enemy", "The enemy does it by itself"], 1, "Firing only sends the shot out. It may miss. The hit is an event of its own, and your rule decides what it does."],
+  no:{0:"The shot has not arrived yet, and it might miss.", 2:"HP is only a number. Something has to change it."},
+  ue:"Spawn Actor from Class, with a Projectile Movement component", cs:"Instantiate(shotPrefab, …), then set linearVelocity on its Rigidbody"},
+push:{lv:14, group:"Making your game", name:"Push", is:"A push shoves an object a short way in one direction. The object then moves as normal again.",
+  use:["Dash: push the player the way they face", "Knockback: push an enemy away from the player when it is hit", "Walls still stop it"],
+  demo:{s:{x:0, n:2}, ctl:[["range","n","Squares",1,5],["do","Push the enemy away",s => s.x = Math.min(6, s.x + s.n)],["do","Put it back",s => s.x = 0]],
+    view:s => pic(floor + guy(36, 70) + `<path d="M${72 + s.x * 24} 116q-2-36 18-36t18 36z" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/><path d="M272 40h20v76h-20z" fill="var(--muted)" stroke="var(--ink)" stroke-width="3"/>`) + tell(s.x >= 6 ? "The wall stops it." : `It has moved <b>${s.x}</b> squares from where it was.`)},
+  ask:["You want the player to dash. What do you push, and which way?", ["The enemy, away from the player", "The player, the way they face", "The camera, forwards"], 1, "A dash is only a quick push on the player."],
+  no:{0:"That is knockback. It is useful too, but it is not a dash.", 2:"The view would move, and the player would stay behind."},
+  ue:"Launch Character, or Add Impulse", cs:"AddForce(direction * strength, ForceMode.Impulse)"},
+room:{lv:7, group:"Making your game", name:"Rooms", is:"A room is one level, with its own walls and objects. Going to another room loads it from the start.",
+  use:["In My Game, draw up to four rooms in Level", "Go to room can run from any event, such as Player touches the exit", "Score, HP and your variables come with you. In the engines you have to arrange that yourself"],
+  demo:{s:{r:1, k:3}, ctl:[["do","Take a coin",s => s.k = Math.max(0, s.k - 1)],["do","Go to the other room",s => { s.r = 3 - s.r; s.k = 3; }]],
+    view:s => pic(floor + `<path d="M20 20h30v96H20zM250 20h30v96h-30z" fill="${s.r === 1 ? "var(--hero)" : "var(--wood)"}" stroke="var(--ink)" stroke-width="3"/>` + guy(66, 70) + Array.from({length:s.k}, (_, i) => `<circle cx="${130 + i * 40}" cy="98" r="11" fill="var(--gold)" stroke="var(--ink)" stroke-width="3"/>`).join("") + txt(150, 34, "Room " + s.r)) + tell("Take a coin, leave, and come back. A room is always loaded fresh.")},
+  ask:["The player clears room 1, goes to room 2, and then comes back. What do they find in room 1?", ["An empty room", "Everything back where you drew it", "The objects from room 2"], 1, "The room is built again from your drawing. To remember what was taken, you would keep it in a variable."],
+  no:{0:"Nothing has written down what they took. The room is loaded from your drawing.", 2:"Each room keeps its own objects."},
+  ue:"Open Level, with the Game Instance for anything that must survive", cs:"SceneManager.LoadScene(\"Room2\"), with DontDestroyOnLoad for anything that must survive"},
+feel:{lv:7, group:"Making your game", name:"Game feel", is:"Game feel is all the small feedback that makes an action satisfying: a sound, a shake or a flash of colour.",
+  use:["Shake the camera when the player is hit", "Play a sound that rises when something good happens", "Turn an enemy red for a moment, and then use Wait to turn it back"],
+  demo:{s:{sound:false, shake:false, flash:false, n:0}, ctl:[["flip","sound","Sound"],["flip","shake","Shake"],["flip","flash","Flash"],["do","Hit the enemy",s => s.n++]],
+    view:s => pic(`<g ${s.n && s.shake ? `transform="rotate(${s.n % 2 ? 3 : -3} 150 64)"` : ""}>` + floor + guy(90, 70) + `<path d="M170 116q-2-40 20-40t20 40z" fill="${s.n && s.flash ? "var(--card)" : "var(--fire)"}" stroke="var(--ink)" stroke-width="3"/></g>` + (s.n && s.sound ? txt(190, 56, "Thud!") : "")) + tell(`Hits: <b>${s.n}</b>. The rule is the same each time. ${s.sound + s.shake + s.flash ? "Only the feedback has changed." : "Without feedback, did anything happen?"}`)},
+  ask:["Testers say that hitting an enemy feels weak. The damage is right. What do you try first?", ["Double the damage", "Add a sound, a small shake and a flash", "Add more enemies"], 1, "The number is fine. The player needs to see and hear that the hit landed."],
+  no:{0:"That changes the balance of the game, and a hit would still feel the same.", 2:"There would be more hits, and each one would feel just as weak."},
+  ue:"Play Sound 2D, Client Start Camera Shake and a Material parameter", cs:"AudioSource.PlayOneShot, Cinemachine Impulse and material.color"}
+};
+/* Why each wrong answer in a quick check is wrong, by its place in the list above. Newer lessons keep theirs in "no". */
+Object.entries({
+  variable:{0:"The name is the label on the box. It still says HP.", 2:"Losing HP does not change what kind of value it is. It is still an Integer."},
+  int:{1:"Speed is something you measure, and you may want 4.5. That needs a decimal point.", 2:"A name is text, so it needs a String."},
+  float:{0:"Memory is not the reason. Think about which speeds you could choose.", 2:"The type does not move anything. It decides which values you can pick."},
+  bool:{0:"\"How many\" needs a number. A Boolean can only say yes or no.", 2:"\"What is it called\" needs some text."},
+  string:{0:"It would be an Integer without the quotes. Look at it again.", 2:"A Float has a decimal point and no quotes."},
+  exec:{0:"Blocks do not start by themselves. Something has to tell them.", 2:"Nothing collects the leftover blocks at the end. Without a signal, it is skipped."},
+  get:{0:"Only a Set or Change block can move the score. Get just looks at it.", 2:"Reading a value does not use it up."},
+  branch:{0:"That route is for when Condition is true. Here it is false.", 2:"A Branch never sends the signal both ways."},
+  cmp:{0:"That would be a different job. Compare only answers a question.", 2:"Both numbers go in. What comes out is the answer to a question about them."},
+  math:{0:"5 is what Maths worked out, but nobody stored it.", 2:"\u22121 is the change, not the result."},
+  set:{0:"Set replaces the value, so HP would drop to 20.", 2:"40 + 60 would make 100."},
+  clamp:{0:"Only numbers below 0 become 0.", 2:"Only numbers above 100 become 100."},
+  list:{0:"It is tidier, but think about what happens when the player picks up a fourth item.", 2:"Speed is not the reason. Think about how many items fit."},
+  loop:{1:"That is how many times Loop body fires.", 2:"Completed always fires, even when the list is empty."},
+  repeat:{0:"It would work, but changing 20 to 30 would mean adding ten more blocks.", 2:"A Branch takes a true or false. It cannot count."},
+  event:{0:"Starting the game fires a different event, Game starts.", 2:"The blocks wait. Touching the door is what sets them off."},
+  tick:{0:"Game starts fires before anyone has reached the door.", 2:"That would creak about 60 times a second."},
+  object:{0:"A name is only a label. Calling it a crate does not make it solid.", 2:"The game is quite happy. The object is just empty."},
+  comp:{0:"Mesh only decides what the player looks like.", 2:"The level holds the objects, but each object looks after its own HP."},
+  ref:{0:"Hurting a copy would leave the real player unharmed.", 2:"Two objects can share a name. A reference points at exactly one."},
+  getc:{1:"That is the wrong component, on the wrong object.", 2:"An enemy is an object, not a yes or no answer."},
+  valid:{0:"The crate has no HP to lose.", 2:"Asking for a component never adds one."},
+  target:{0:"There is only one score, and it belongs to the game.", 2:"A message appears on the screen, not on an object."},
+  convert:{0:"It is cut off, not rounded up.", 2:"An Integer has nowhere to keep the .9."},
+  logic:{0:"Or would give true here. And needs both.", 2:"And always gives an answer, either true or false."},
+  random:{1:"Then a 1 would come up only once in 50 rolls.", 2:"That is a 1 in 10 chance."},
+  join:{0:"The types do not match, so the game would stop there.", 2:"Messages can show any text you send them."}
+}).forEach(([k, no]) => LESSONS[k].no = no);
+const LEARN = [["variable","int","float","bool","string","exec"], ["event","get","branch"], ["cmp","math","set"], ["clamp"], ["list","loop","repeat"], ["tick"], ["object","klass","comp"], ["ref","getc","valid"], ["func","param","ret"], ["delta"],
+  ["index","remainder"], ["wait","cooldown"], ["state","enum","switch"], ["search"], ["vec","normal"], ["iface"], ["dispatch"], ["savefile"]];
+const GROUPS = ["Data types","Events","Get and set","Decide","Repeat","Time","Functions","Objects and components","Making your game","Going further"];
+/* Header colour of a block, by the kind of job it does. */
+const CAT = {event:"event", branch:"flow", loop:"flow", repeat:"flow", switch:"flow", wait:"flow", once:"flow", message:"act", cast:"act", action:"act", setup:"act", call:"act", entry:"event"};
+const catOf = n => CAT[n.kind] || "data";
+const helpOf = n => n.help || {event:"event", value:"value", get:n.outs[0] && n.outs[0].type === "ref" ? "ref" : "get", getp:"get", branch:"branch", cmp:"cmp", math:"math", loop:"loop", repeat:"repeat", switch:"switch", wait:"wait", once:"cooldown", message:"iface", cast:"dispatch", setup:"set", getc:"getc", valid:"valid", all:"list", calc:"get", call:"func", entry:"func"}[n.kind] || (/^(Set|Change|Lower|Add|Take|Heal|Count|Fire|Reload|Update)/.test(n.title) ? "set" : "action");
+
+/* ---------- Bug lab: broken versions of the levels ----------
+   lv: the level whose blocks, tests and scene are used. start and ops: the broken wiring. at: the blocks that count as finding it.
+   near: what to say about a block that is not the cause. why: shown when it is found. learn, ue and cs: shown when it is fixed. */
+const BUGS = [
+  {lv:1, title:"The door that lets thieves in", report:"I did not have the key, and the door opened anyway. My friend had the key and was told it was locked.", kind:"Swapped routes",
+    start:["touch.out>br.in", "key.v>br.c", "br.t>msg.in", "br.f>open.in"], ops:{}, at:["br"],
+    near:{key:"Has key gives the right answer in both tests. Follow what happens to it next.", open:"Open door works perfectly. The question is who sent the signal there.", msg:"Show message works perfectly. The question is who sent the signal there."},
+    why:"The Branch gets the right answer, but its two routes are the wrong way round.", learn:"Read a Branch out loud: \"if the player has the key, then\". Follow the True pin and check that the sentence makes sense.",
+    ue:"select the Branch, press F9 to add a breakpoint, and watch which pin lights up", cs:"add Debug.Log inside the if and the else, and see which one prints"},
+  {lv:2, title:"The gun with a phantom bullet", report:"My gun was empty and I could still fire it once. After that, the counter said \u22121.", kind:"Off-by-one error",
+    start:["fire.out>br.in", "ammo.v>cmp.a", "ammo.v>sum.a", "sum.v>set.n", "cmp.v>br.c", "br.t>set.in", "br.f>rel.in"], ops:{cmp:">=", sum:"-"}, at:["cmp"],
+    near:{sum:"Taking 1 away is right for a real shot. The trouble is that this shot should never have happened.", br:"The Branch did as it was told. It was given true, so it went True. Who gave it that answer?", set:"The shot does what it should. Ask why the game allowed one at all.", ammo:"Ammo really was 0. That is the correct number to check."},
+    why:"0 is at least 0, so the check says yes to an empty gun. It is wrong by exactly one.", learn:"Test the edge. If a rule changes at 0, always try 1, 0 and \u22121. Most mistakes with \"at least\" and \"greater than\" only show up there.",
+    ue:"hover over the pins while the game is paused at a breakpoint to read their values", cs:"Debug.Log(ammo) just before the if shows the value being checked"},
+  {lv:3, title:"The health that went below zero", report:"I stepped on a trap with 20 HP left and the screen said \u221210. How can I have less than nothing?", kind:"Right blocks, wrong order",
+    start:["trap.out>clamp.in", "clamp.out>dmg.in", "dmg.out>br.in", "low.v>br.c", "br.t>ko.in"], ops:{}, at:["clamp", "dmg"],
+    near:{br:"The KO check runs last and reads the newest HP, so it is in the right place.", low:"The question is right. \u221210 is at most 0, so the answer is true.", ko:"The KO screen does appear. Look at the number, not the screen."},
+    why:"Clamp HP tidies up before there is any mess. The damage lands afterwards, so nothing pulls HP back to 0.", learn:"Order matters: change the value, tidy it up, then show it or check it.",
+    ue:"step through with F10 and watch HP after each node", cs:"put Debug.Log(hp) after each line and look for the first wrong number"},
+  {lv:4, title:"The vault that cannot count", report:"There were two gems in my bag, but the vault display said 1. I think it changed while it was still counting.", kind:"Work done inside the loop",
+    start:["vault.out>loop.in", "bag.v>loop.l", "loop.el>cmp.a", "cmp.v>br.c", "loop.body>br.in", "br.t>add.in", "br.f>show.in"], ops:{}, at:["show", "loop"],
+    near:{br:"The Branch sorts gems from everything else correctly. Look at what is waiting at the end of its False route.", cmp:"Every item is compared with \"Gem\" and every answer is right.", add:"The count itself is right. It does reach 2. Look at when the display is updated.", bag:"The bag holds the right items."},
+    why:"Show total runs in the middle of the loop, whenever an item is not a gem. The last gem is counted after the display has been updated.", learn:"Ask of every block near a loop: once for each item, or once at the end? Results belong on Completed.",
+    ue:"add Print String inside the loop body and count how many lines appear", cs:"check whether the line is inside or outside the closing brace of the foreach"},
+  {lv:5, title:"The health bar that tells lies", report:"I took a medkit. I am sure it worked, because I survived the next hit, but the bar did not move.", kind:"Showing an old value",
+    start:["over.out>br.in", "hp.v>cmp.a", "cmp.v>br.c", "br.t>hud.in", "hud.out>heal.in", "heal.out>gone.in"], ops:{cmp:"<"}, at:["hud", "heal"],
+    near:{cmp:"80 is less than 100, so the player does need healing. The check is right.", br:"The Branch sends the signal the right way. Look at the order of what comes after it.", gone:"The medkit goes when it should.", hp:"HP is read correctly. It is about to change, though.", over:"The event fires at the moment of contact, as it should.", tick:"Nothing is wired to this block, so it plays no part in what happens."},
+    why:"The bar copies HP before Heal has changed it, so it shows the old number.", learn:"The screen does not follow a variable by itself. Update it after every change. If a display is one step behind, look at the order.",
+    ue:"compare the variable in the Details panel with what the widget shows", cs:"watch the field in the Inspector while the game runs, and compare it with the screen"},
+  {lv:7, title:"The crate that crashes the game", report:"The fire trap works on me. But when I pushed a crate into it, the whole game stopped.", kind:"Null reference",
+    start:["touch.out>dmg.in", "touch.other>getH.a", "getH.v>dmg.t"], ops:{}, at:["dmg", "valid", "br"],
+    near:{getH:"It looked for a Health component on the crate and found none. Giving back nothing is the honest answer. What happens to that nothing next?", getM:"This block is not wired to anything, so it never runs.", touch:"The event is right to fire. Crates can touch traps too."},
+    why:"A crate has no Health component, so Take damage is called on nothing. The game never checks first, although the blocks to do it are on the board.", learn:"When you ask for something that might not exist, check it before you use it. This is the most common crash in both engines, so learn to recognise its name.",
+    ue:"the Message Log says \"Accessed None\" and names the node. Add Is Valid before it", cs:"the Console says NullReferenceException and gives the line number. Add if (health != null)"},
+  {lv:8, title:"The lava that only tickles", report:"Lava is supposed to be deadly, but it hurts exactly as much as a slime does.", kind:"Wrong value handed over",
+    start:["slime.out>c1.in", "lava.out>c2.in", "ten.v>c1.amt", "ten.v>c2.amt", "fn.out>hurt.in", "fn.amt>hurt.n", "hurt.out>br.in", "low.v>br.c", "br.t>ko.in"], ops:{}, at:["c2", "forty"],
+    near:{hurt:"Lower HP takes away exactly the Amount it is given. Where did that Amount come from?", fn:"The function is fine. It works for slimes, and it is the same function.", c1:"The slime should take 10, and it does.", ten:"10 is right for the slime. Who else is using it?", br:"The KO check is right. HP simply never gets low enough."},
+    why:"The lava calls the right function but hands it the slime's Amount.", learn:"If a function works for one caller and not for another, look at what each caller hands over. Do not change the function.",
+    ue:"put a breakpoint on the function's entry node and read Amount for each call", cs:"Debug.Log(amount) as the first line of the method shows what each caller sent"},
+  {lv:10, title:"The weapon that crashes the game", report:"I scrolled past my last weapon and the whole game stopped. With four weapons, it skips the last one.", kind:"Index out of range",
+    start:["turn.out>set.in", "set.out>eq.in", "idx.v>add.a", "bag.v>len.l", "add.v>wrap.a", "len.v>wrap.b", "idx.v>item.i", "bag.v>item.l", "item.v>eq.w", "add.v>set.n"], ops:{wrap:"%"}, at:["set"],
+    near:{item:"Get item was asked for an index that does not exist, so it stopped. It was given that number. Where did the number come from?", add:"Index + 1 is the right first step. The trouble is what happens to the answer next.", wrap:"This sum is right. It turns 3 back into 0. Now follow its answer. Does anybody use it?", len:"Length is correct in every test.", bag:"The list is fine. Every weapon is there."},
+    why:"The sum that wraps round is on the board, but Set Index still takes the number from before it.", learn:"When a value is wrong, follow the wire back from where it is used. A correct sum does nothing if nobody uses its answer.",
+    ue:"read the error in the Message Log. It says which index was asked for, and how long the array is", cs:"look for ArgumentOutOfRangeException in the Console. Double-click it to go to the line"},
+  {lv:11, title:"The gun with no patience", report:"There is meant to be a cooldown, but if I press twice quickly, I still get two shots.", kind:"Wrong order",
+    start:["press.out>br.in", "ready.v>br.c", "br.t>fire.in", "fire.out>wait.in", "wait.out>off.in", "off.out>on.in", "cool.v>wait.n"], ops:{}, at:["wait", "off"],
+    near:{fire:"One signal reaches Fire, and one bullet leaves. Why was the second signal allowed through?", br:"The Branch was told that Ready is true, both times. So why was it still true?", ready:"It reads Ready correctly. Ready really was true.", on:"Setting Ready to true again is right. Look at what came before it.", press:"The event fires on every press, as it should."},
+    why:"The gun waits first, and only then sets Ready to false. For that whole second, the gate is open.", learn:"With anything that waits, ask what the game looks like during the wait. Close the gate before you start to count.",
+    ue:"put a Print String before and after the Delay, to see what order things happen in", cs:"add Debug.Log(ready) before and after the yield return line"},
+  {lv:14, title:"The missile that runs away", report:"I launch the missile and it flies away from the target. The speed is right, at least.", kind:"Swapped values",
+    start:["go.out>fly.in", "me.v>sub.a", "foe.v>sub.b", "sub.v>norm.a", "norm.v>mul.a", "speed.v>mul.b", "mul.v>fly.v"], ops:{}, at:["sub"],
+    near:{norm:"Normalise keeps whatever direction it is given. This one was already pointing the wrong way.", mul:"It multiplies by Speed, and the speed is right.", foe:"That is the target's true position.", me:"That is the missile's true position.", fly:"Set velocity did as it was told.", speed:"5 is the right number, and the player says that the speed is fine."},
+    why:"The sum is where you are, minus where you want to be. That points backwards.", learn:"Where you want to be, minus where you are. If something moves exactly the wrong way, look for two values that have been swapped.",
+    ue:"use Draw Debug Arrow to see the direction in the level", cs:"Debug.DrawRay(transform.position, direction) shows it in the Scene view"}
+];
+const BUGS1 = 7;   // the first seven earn the detective hat, so bugs added later never take it away
+const NEAR = {event:"The event fires at the right moment. Follow the signal from there.", value:"This value is correct. Where does it go?", get:"It reads the right value. Where does it go?", cmp:"It asks the right question. Look at where the answer goes, and at what happens before and after.", math:"The sum is right. Look at when it runs, and where the answer goes.", branch:"It picks the route it is told to pick. Look at who tells it, and at what is waiting on each route.", getp:"It gives back the right answer. Where does that answer go?", action:"This block does its own job correctly. Think about when it runs, and who sent the signal."};
+const bugLevel = b => Object.assign({}, LEVELS[b.lv], {start:b.start, guide:null, exp:null, hints:[]});
+
+/* ---------- Engine workshop: optional projects for Unreal Engine 5 and Unity ----------
+   Support fades from one project to the next: every step is shown, then some choices are left out, then only hints.
+   In code and Blueprint plans, {{right answer|wrong|wrong::hint}} is a gap for the learner to fill. */
+const SUPPORT = {full:"Every step shown", gaps:"Some gaps to fill", brief:"A brief and hints"};
+const WORKS = [
+  {id:"setup", title:"Set up your project", lv:null, mode:"full", time:"15 to 20 minutes",
+    make:"A project with a floor and a player that you can move. Every other project here starts from this one.",
+    plan:"Which engine are you using, and what do you want to find out about it?",
+    ue:{steps:[
+      ["Open the Epic Games Launcher, start Unreal Engine 5 and choose Games, then Third Person.", "This template already has a player who can walk, look and jump."],
+      ["Choose Blueprint, give the project a name without spaces, and select Create.", "Spaces and symbols in a project name can cause trouble later."],
+      ["Press Play at the top of the window. Move with WASD. Press Esc to stop.", "Check that it works before you change anything. If something breaks later, you know that you caused it."],
+      ["In the Content Drawer, open Content, ThirdPerson, Blueprints. Find BP_ThirdPersonCharacter.", "This is the player. You will add variables to it."],
+      ["In Content, make a folder called MyWork.", "Keep your own Blueprints away from the ones in the template."]]},
+    cs:{steps:[
+      ["In Unity Hub, make a new project from the Universal 3D template.", "It gives you a camera and a light, and nothing else."],
+      ["In the Hierarchy, right-click and choose 3D Object, then Plane. Set its Position to 0, 0, 0.", "This is the floor."],
+      ["Add a 3D Object, then Capsule. Call it Player. Set its Position to 0, 1, 0, and set its Tag to Player.", "The tag lets other scripts ask, is this the player?"],
+      ["On the Player, remove the Capsule Collider. Then use Add Component to add a Character Controller.", "The Character Controller is a collider that can also walk. With two colliders, every touch would count twice."],
+      ["Select the Main Camera. Set its Position to 0, 9, -9 and its Rotation to 45, 0, 0.", "Now you can see the whole floor."],
+      ["In the Project window, right-click and choose Create, then MonoBehaviour Script. It may be inside a Scripting menu. Call it PlayerMove.", "The file name and the class name must match exactly, including the capitals."],
+      ["Open the script, replace everything in it with the code below, and save.", "Unity compiles your code when you go back to it."],
+      ["Drag PlayerMove on to the Player. Press Play and move with WASD.", "A script does nothing until it is a component on an object."]],
+      files:[["PlayerMove", `using UnityEngine;
+using UnityEngine.InputSystem;
+
+public class PlayerMove : MonoBehaviour
+{
+    public float speed = 5f;
+    CharacterController body;
+
+    void Start()
+    {
+        body = GetComponent<CharacterController>();
+    }
+
+    void Update()
+    {
+        Keyboard keys = Keyboard.current;
+        Vector3 move = Vector3.zero;
+        if (keys.wKey.isPressed) move.z += 1;
+        if (keys.sKey.isPressed) move.z -= 1;
+        if (keys.dKey.isPressed) move.x += 1;
+        if (keys.aKey.isPressed) move.x -= 1;
+
+        if (move != Vector3.zero) transform.forward = move;
+
+        // SimpleMove takes metres per second, so it deals with delta time for you
+        body.SimpleMove(move.normalized * speed);
+    }
+}`]]},
+    test:["The player moves in all four directions.", "The player does not fall through the floor.", "There are no red messages in the log or Console."],
+    fix:{ue:[["The template is not in the list", "Look under Games. If it is not there, ask for the Unreal templates and feature packs to be installed."]],
+      cs:[["The script cannot be added to the Player", "The class name and the file name do not match, or the Console shows a red error. Fix that first."], ["Unity says that InputSystem does not exist", "Open Window, Package Manager, Unity Registry. Install Input System, and say yes to the restart."], ["The player falls through the floor", "Check that the floor still has its Mesh Collider, and that the Player starts at Y 1."]]},
+    more:"Change the player's speed while the game is running. What happens to that change when you stop?",
+    think:"What did the engine give you for free, and what did you have to set up yourself?"},
+
+  {id:"coin", title:"A coin you can collect", lv:5, mode:"full", time:"25 minutes",
+    make:"A coin that adds 1 to the score and disappears when the player touches it.",
+    plan:"Which object should remember the score: the coin or the player? Say why.",
+    ue:{steps:[
+      ["Open BP_ThirdPersonCharacter. Add a variable called Score and set its type to Integer. Compile and save.", "The score belongs to the player, because each coin is about to be destroyed."],
+      ["In MyWork, right-click and choose Blueprint Class, then Actor. Call it BP_Coin and open it.", "An Actor is any object that can be placed in the level."],
+      ["Add a Sphere Collision component. Under it, add a Cylinder and scale it to look like a coin.", "The Mesh is what you see. The Collider is what notices the player."],
+      ["Select the Cylinder. In Details, set Collision Presets to NoCollision.", "Otherwise the player would bump into the coin, and not walk through it."],
+      ["Select the Sphere. At the bottom of Details, press the plus next to On Component Begin Overlap.", "This makes the event that starts your rule."],
+      ["Build the graph below. Compile, save, and drag three coins into the level.", "Drag from a pin and let go to search for the next node. That way you only see nodes that fit."]],
+      graph:[["", [["event","On Component Begin Overlap (Sphere)","Gives you Other Actor"],["flow","Cast To BP_ThirdPersonCharacter","Object: Other Actor"],["act","Set Score","Target: As BP Third Person Character. Value: its Score + 1"],["act","Print String","In String: Score"],["act","Destroy Actor","Target: self"]]]]},
+    cs:{steps:[
+      ["Make a script called PlayerScore, paste in the code, and add it to the Player.", "The score belongs to the player, because each coin is about to be destroyed."],
+      ["Add a 3D Object, then Sphere. Call it Coin. Set its Position to 3, 0.5, 0 and its Scale to 0.6, 0.6, 0.6.", "Any shape will do. You can swap the Mesh for a better one later."],
+      ["On the Coin's Sphere Collider, tick Is Trigger.", "A trigger notices a touch but does not block it. The player walks through."],
+      ["Make a script called Coin, paste in the code, and add it to the Coin.", "Each coin runs its own copy of this rule."],
+      ["Drag the Coin from the Hierarchy into the Project window to make a prefab. Drag two more into the scene.", "A prefab is one master copy. Change it once and every coin changes."]],
+      files:[["PlayerScore", `using UnityEngine;
+
+public class PlayerScore : MonoBehaviour
+{
+    public int score = 0;
+}`], ["Coin", `using UnityEngine;
+
+public class Coin : MonoBehaviour
+{
+    void OnTriggerEnter(Collider other)
+    {
+        PlayerScore player = other.GetComponent<PlayerScore>();
+        if (player == null) return;   // something else touched the coin
+
+        player.score += 1;
+        Debug.Log("Score: " + player.score);
+        Destroy(gameObject);
+    }
+}`]]},
+    test:["Each coin adds exactly 1.", "The coin disappears, and cannot be collected twice.", "Three coins give a score of 3."],
+    fix:{ue:[["Nothing happens when you touch the coin", "The event may be on the wrong component. It should say Sphere. Check that Generate Overlap Events is ticked on the Sphere."], ["You bump into the coin", "The Cylinder still has collision. Set its preset to NoCollision."]],
+      cs:[["Nothing happens when you touch the coin", "Check Is Trigger, and check that PlayerScore is on the Player."], ["You bump into the coin", "Is Trigger is not ticked."], ["The score goes up by 2", "The Player still has its Capsule Collider as well as the Character Controller."]]},
+    more:"Make a rare coin that is worth 5. Do it without copying the whole rule.",
+    think:"Compare this with level 6. What did the engine do for you, and what did you have to say yourself?"},
+
+  {id:"door", title:"A door that needs a key", lv:1, mode:"gaps", time:"30 minutes",
+    make:"A key to pick up, and a door that opens only for a player who has it.",
+    plan:"Write the rule in plain words first. Start with: When the player reaches the door, if…",
+    ue:{steps:[
+      ["In BP_ThirdPersonCharacter, add a variable called Has Key. Choose its type.", "Two answers are possible, so which type fits?"],
+      ["Make BP_Key the same way as the coin: an Actor with a Sphere Collision and a shape with no collision.", "You have built this before, so try it without looking back."],
+      ["Fill the gaps in the key's graph, then build it.", ""],
+      ["Make BP_Door: an Actor with a Cube scaled like a door. Add a Box Collision that sticks out in front and behind.", "The Cube blocks the player. The Box notices them just before they reach it."],
+      ["Fill the gaps in the door's graph, then build it from the Box's On Component Begin Overlap event.", ""],
+      ["Place the door in a gap between two walls, and put the key somewhere else.", "If the player can walk round the door, the rule does not matter."]],
+      graph:[["The key", [["event","On Component Begin Overlap (Sphere)",""],["flow","Cast To BP_ThirdPersonCharacter","Object: Other Actor"],["act","Set Has Key","Value: {{true|false::What should the game remember once the key is picked up?}}"],["act","Destroy Actor","Target: self"]]],
+        ["The door", [["event","On Component Begin Overlap (Box)",""],["flow","Cast To BP_ThirdPersonCharacter","Object: Other Actor"],["flow","{{Branch|For Each Loop|Delay::Which node picks one of two routes?}}","Condition: {{Has Key|Other Actor|Score::Which value answers yes or no?}}"]]],
+        ["From True", [["act","{{Destroy Actor|Print String::What should happen to a player who has the key?}}","The door goes, and the way is clear"]]],
+        ["From False", [["act","Print String","It is locked. Find the key."]]]]},
+    cs:{steps:[
+      ["Fill the gaps in all three scripts below. Then make the files.", "Work out each one from what the rule has to do."],
+      ["Add PlayerKeys to the Player.", "The player remembers the key, so the key object can disappear."],
+      ["Make a small Cube called Key. Tick Is Trigger on its collider, and add the KeyPickup script.", "This is the coin rule again, with a different change."],
+      ["Make a Cube called Door, scaled to 2, 3, 0.3. Leave its collider solid.", "The door has to block the player."],
+      ["Create an Empty object called DoorZone at the same place. Add a Box Collider of size 2, 3, 3, tick Is Trigger, and add the DoorZone script.", "The zone notices the player just before they reach the door."],
+      ["Drag the Door object into the script's Door slot.", "This is an object reference. Without it, the script does not know which door to open."],
+      ["Put walls on both sides of the door.", "If the player can walk round it, the rule does not matter."]],
+      files:[["PlayerKeys", `using UnityEngine;
+
+public class PlayerKeys : MonoBehaviour
+{
+    public {{bool|int|string::Two answers are possible: they have it, or they do not.}} hasKey = {{false|true::Does the player start with the key?}};
+}`], ["KeyPickup", `using UnityEngine;
+
+public class KeyPickup : MonoBehaviour
+{
+    void OnTriggerEnter(Collider other)
+    {
+        PlayerKeys player = other.GetComponent<PlayerKeys>();
+        if (player == null) return;
+
+        player.hasKey = true;
+        Destroy(gameObject);
+    }
+}`], ["DoorZone", `using UnityEngine;
+
+public class DoorZone : MonoBehaviour
+{
+    public GameObject door;
+
+    void OnTriggerEnter(Collider other)
+    {
+        PlayerKeys player = other.GetComponent<PlayerKeys>();
+        if (player == null) return;
+
+        if ({{player.hasKey|!player.hasKey|door::This should be true for a player who may go through.}})
+        {
+            door.SetActive({{false|true::An object that is not active cannot be seen or touched.}});
+        }
+        else
+        {
+            Debug.Log("It is locked. Find the key.");
+        }
+    }
+}`]]},
+    test:["Without the key, the door stays shut and you see the message.", "With the key, the door opens.", "Go to the door first, then the key, then the door again. It still works."],
+    fix:{ue:[["The door opens for everybody", "Check the wires that leave the Branch. True and False may be swapped."], ["Has Key is not in the list", "Drag from the blue As BP Third Person Character pin. Has Key belongs to the player, not to the door."]],
+      cs:[["UnassignedReferenceException", "The Door slot is empty. Drag the Door object into it."], ["The door never opens", "Print player.hasKey at the start of the rule. Is it what you expected?"]]},
+    more:"Add a second door that needs a different key. At what point does a Boolean for each key become a bad idea?",
+    think:"What would the player notice if True and False were swapped? How would you find that bug?"},
+
+  {id:"trap", title:"A fire trap for anything with health", lv:7, mode:"gaps", time:"40 minutes",
+    make:"One Health component that fits any object, and a trap that hurts whatever has it.",
+    plan:"Name three things in a game that could share one Health component. What would each do at 0 HP?",
+    ue:{steps:[
+      ["In MyWork, make a Blueprint Class and choose Actor Component. Call it AC_Health.", "A component is a part that you can add to any Actor."],
+      ["Give it an Integer called HP that starts at 100, and a function called Hurt with an Integer input called Amount.", "The function is the only way to change HP, so every rule about damage lives in one place."],
+      ["Fill the gaps in Hurt, then build it.", ""],
+      ["Open BP_ThirdPersonCharacter and add your AC_Health component. Put a second Actor with AC_Health in the level.", "Same component, two very different objects."],
+      ["Make BP_FireTrap: an Actor with a Box Collision. Fill the gaps in its graph and build it.", "The trap never asks who it touched. It only asks whether they have Health."]],
+      graph:[["Function: Hurt", [["event","Hurt","Input: Amount"],["act","Set HP","Value: {{Max|Min::HP must never go below 0, so keep the larger of the two.}} of 0 and (HP {{−|+::Damage takes health away.}} Amount)"],["flow","Branch","Condition: HP {{==|>|!=::When is the player knocked out?}} 0"],["act","Destroy Actor (from True)","Target: Get Owner"]]],
+        ["The trap", [["event","On Component Begin Overlap (Box)",""],["data","{{Get Component by Class|Get Player Character|Get All Actors of Class::You have Other Actor. Which node asks it for one of its parts?}}","Target: Other Actor. Class: AC_Health"],["flow","{{Is Valid|Do Once|Delay::A crate has no Health. Which node checks before you use the answer?}}","Input: the component you got back"],["act","Hurt (from Is Valid)","Amount: 30"]]]]},
+    cs:{steps:[
+      ["Fill the gaps in both scripts, then make the files.", "Read the hints. Each gap is an idea from levels 4, 8 and 9."],
+      ["Add Health to the Player. Add it to a Cube called Crate as well.", "Same component, two very different objects."],
+      ["Make a low Cube called FireTrap. Set its Scale to 2, 0.6, 2 and its Y Position to 0.3. Tick Is Trigger and add the FireTrap script.", "The trap never asks who it touched. It only asks whether they have Health."],
+      ["To test the Crate, give it a Rigidbody and drop it on to the trap from above.", "At least one of the two objects needs a Rigidbody or a Character Controller, or no trigger event is sent."]],
+      files:[["Health", `using UnityEngine;
+
+public class Health : MonoBehaviour
+{
+    public int hp = 100;
+
+    public void Hurt(int amount)
+    {
+        hp = Mathf.{{Max|Min::HP must never go below 0, so keep the larger of the two.}}(0, hp - {{amount|hp|100::Whoever calls this function hands over a number. What is it called?}});
+        Debug.Log(name + " has " + hp + " HP");
+
+        if (hp {{==|>|!=::When is it knocked out?}} 0)
+        {
+            Destroy(gameObject);
+        }
+    }
+}`], ["FireTrap", `using UnityEngine;
+
+public class FireTrap : MonoBehaviour
+{
+    public int damage = 30;
+
+    void OnTriggerEnter(Collider other)
+    {
+        Health health = other.{{GetComponent<Health>()|AddComponent<Health>()|name::Ask for a part that may be there. Do not add a new one.}};
+        if (health {{!=|==::Some things have no Health. Only go on if you were given something.}} null)
+        {
+            health.Hurt({{damage|hp|health::How much should this trap take?}});
+        }
+    }
+}`]]},
+    test:["The player loses 30 HP each time they step on the trap.", "HP goes 100, 70, 40, 10, 0. It never goes below 0.", "An object with no Health touches the trap, and nothing breaks."],
+    fix:{ue:[["Accessed None in the log", "The trap used a component that was not there. The wire should leave from Is Valid."], ["The player is hurt more than once per step", "Two parts of the player may be touching the box. Check the Other Comp value with Print String."]],
+      cs:[["The trap does nothing to the player", "It may be too low. A Character Controller floats just above the floor, so a trigger thinner than about 0.4 can miss it."], ["NullReferenceException", "The trap used Health without checking for null."], ["The player vanishes", "The Player was destroyed at 0 HP. That is your rule working."]]},
+    more:"Make the trap hurt the player every second while they stand on it.",
+    think:"The trap has no idea what a player is. Why is that a good thing?"},
+
+  {id:"shoot", title:"Fire with a cooldown", lv:11, mode:"gaps", time:"45 minutes",
+    make:"Press F to fire a shot. The player has to wait a second before the next one.",
+    plan:"Put these in order: wait one second, fire, set Ready to false, set Ready to true, check Ready.",
+    ue:{steps:[
+      ["Make BP_Bullet: an Actor with a small Sphere and a Projectile Movement component. Set Initial Speed and Max Speed to 1500, and Projectile Gravity Scale to 0.", "The movement component moves the bullet, so you do not have to."],
+      ["Open BP_Bullet's Class Defaults and set Initial Life Span to 3.", "Bullets that miss would otherwise fly for ever and slow the game down."],
+      ["In BP_ThirdPersonCharacter, add a Boolean called Ready that starts as true.", ""],
+      ["In the Event Graph, right-click and search for Keyboard F. Fill the gaps below, then build it.", "Check the order twice. This is where most cooldowns go wrong."],
+      ["On Spawn Actor, set Collision Handling to Always Spawn.", "Unreal can refuse to make an object that touches another one."]],
+      graph:[["", [["event","F (Pressed)",""],["flow","Branch","Condition: {{Ready|Has Key|Is Valid::Which value says that the wait is over?}}"],["act","{{Set Ready to false|Set Ready to true|Delay::Close the gate before anything else can happen.}}","From True"],["act","Spawn Actor from Class","Class: BP_Bullet. Location: Get Actor Location + (Get Actor Forward Vector × {{100|0::The bullet should start in front of the player, not inside them.}}). Rotation: Get Actor Rotation"],["flow","{{Delay|Branch|Do Once::Which node lets time go by?}}","Duration: 1.0"],["act","{{Set Ready to true|Set Ready to false|Destroy Actor::The second is up. What should change?}}",""]]]]},
+    cs:{steps:[
+      ["Make a small Sphere called Bullet, scaled to 0.3. Add a Rigidbody and untick Use Gravity.", "The Rigidbody lets physics move it."],
+      ["Drag the Bullet into the Project window to make a prefab. Delete the one in the scene.", "The script makes a new copy for each shot."],
+      ["Fill the gaps below, make the script, and add it to the Player.", "Check the order twice. This is where most cooldowns go wrong."],
+      ["Drag the Bullet prefab into the Bullet Prefab slot.", "This is a reference, so the script knows what to copy."]],
+      files:[["Shoot", `using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+public class Shoot : MonoBehaviour
+{
+    public GameObject bulletPrefab;
+    public float cooldown = 1f;
+    bool ready = {{true|false::Should the first shot work straight away?}};
+
+    void Update()
+    {
+        if (Keyboard.current.fKey.wasPressedThisFrame && {{ready|!ready|cooldown::Which value says that the wait is over?}})
+        {
+            StartCoroutine(Fire());
+        }
+    }
+
+    IEnumerator Fire()
+    {
+        ready = {{false|true::Close the gate before anything else can happen.}};
+
+        Vector3 start = transform.position + transform.forward;
+        GameObject bullet = Instantiate(bulletPrefab, start, transform.rotation);
+        bullet.GetComponent<Rigidbody>().linearVelocity = transform.forward * 12f;
+        Destroy(bullet, 3f);   // tidy up shots that miss
+
+        yield return new {{WaitForSeconds(cooldown)|Debug.Log(cooldown)|WaitForSeconds(0)::Let the right amount of time go by.}};
+        ready = {{true|false::The wait is over. What should change?}};
+    }
+}`]]},
+    test:["Press F ten times quickly. One shot comes out each second.", "The first shot works straight away.", "Wait three seconds. Missed shots have disappeared from the level."],
+    fix:{ue:[["Nothing is spawned", "Set Collision Handling to Always Spawn, and check that the start point is in front of the player."], ["It fires only once", "Ready is never set back to true. Follow the wire that leaves the Delay from Completed."]],
+      cs:[["linearVelocity is underlined in red", "Your Unity is older than version 6. Use velocity."], ["It fires only once", "Ready is never set back to true. Check the last line."], ["UnassignedReferenceException", "The Bullet Prefab slot is empty."]]},
+    more:"Join this to your Health component, so that a shot takes 25 HP from whatever it hits.",
+    think:"What goes wrong if Ready is set to false after the wait? Try it, and describe what you see."},
+
+  {id:"guard", title:"A guard who patrols and chases", lv:12, mode:"brief", time:"60 to 90 minutes",
+    make:"A guard who walks between two points, chases a player who comes close, and gives up when they get away.",
+    plan:"List the guard's states. For each one, write what the guard does and what makes it change.",
+    ue:{steps:[
+      ["Write your plan above before you open the engine.", "Ten minutes of planning saves an hour of wires."],
+      ["Build Patrol on its own, and test it.", "One state that works is better than two that do not."],
+      ["Add Chase, and the rule that switches to it.", ""],
+      ["Add the rule that switches back.", "Try standing right on the edge of the guard's sight. What happens?"]],
+      hints:[["Which parts will I need?", "An Enumeration with one entry for each state. A variable of that type. A Switch that runs a different route for each one. Something that measures the distance to the player."],
+        ["Which nodes are those?", "Make E_GuardState under Blueprints, Enumeration. Base BP_Guard on Character, not Actor, so that it can walk. Use Get Distance To, Switch on E_GuardState and AI MoveTo. Add a Nav Mesh Bounds Volume over the floor, and press P to see where the guard can walk. The floor turns green."],
+        ["Show me one way to do it", "On BeginPlay, use Set Timer by Event with Time 0.25 and Looping ticked. On each tick of that timer: get the distance to Get Player Character. If it is less than 600, set State to Chase, otherwise set it to Patrol. Then Switch on State. From Chase, call AI MoveTo with the player as Target Actor. From Patrol, call AI MoveTo with the current point as Destination, and move to the next point when the guard is closer than 100."]]},
+    cs:{steps:[
+      ["Write your plan above before you open the engine.", "Ten minutes of planning saves an hour of code."],
+      ["Build Patrol on its own, and test it.", "One state that works is better than two that do not."],
+      ["Add Chase, and the rule that switches to it.", ""],
+      ["Add the rule that switches back.", "Try standing right on the edge of the guard's sight. What happens?"]],
+      hints:[["Which parts will I need?", "An enum with one entry for each state. A variable of that type. A switch that runs different code for each one. Something that measures the distance to the player."],
+        ["Which code is that?", "Vector3.Distance gives the distance between two positions. Vector3.MoveTowards takes one step towards a target. Remember Time.deltaTime. A list of Transform points can hold the route."],
+        ["Show me one way to do it", "This is one answer, not the only one. Compare it with your plan before you use it. Fill the Player and Points slots in the Inspector.", `using UnityEngine;
+
+public class Guard : MonoBehaviour
+{
+    enum State { Patrol, Chase }
+
+    public Transform player;
+    public Transform[] points;
+    public float speed = 2f;
+    public float sight = 5f;
+
+    State state = State.Patrol;
+    int index = 0;
+
+    void Update()
+    {
+        float distance = Vector3.Distance(transform.position, player.position);
+        state = distance < sight ? State.Chase : State.Patrol;
+
+        switch (state)
+        {
+            case State.Patrol:
+                if (MoveTo(points[index].position)) index = (index + 1) % points.Length;
+                break;
+            case State.Chase:
+                MoveTo(player.position);
+                break;
+        }
+    }
+
+    // Takes one step. Gives back true when the guard has arrived.
+    bool MoveTo(Vector3 target)
+    {
+        target.y = transform.position.y;
+        transform.position = Vector3.MoveTowards(transform.position, target, speed * Time.deltaTime);
+        return transform.position == target;
+    }
+}`]]},
+    test:["With the player far away, the guard goes back and forth for a whole minute.", "Walk up to the guard. It chases you.", "Run away. It goes back to its route."],
+    fix:{ue:[["The guard does not move", "Press P. If the floor is not green, the Nav Mesh Bounds Volume does not cover it."], ["The guard slides without walking", "The movement works. It only needs an animation, so use the template's character mesh and animation Blueprint."]],
+      cs:[["NullReferenceException", "The Player or one of the Points slots is empty."], ["The guard walks through walls", "MoveTowards does not look for walls. A NavMeshAgent does. That is a good next step."]]},
+    more:"Add a third state: Search. The guard goes to the last place it saw the player and waits there for three seconds.",
+    think:"On the edge of its sight, the guard may flick between two states. How would you stop that?"},
+
+  {id:"own", title:"Your own rule", lv:null, mode:"brief", time:"As long as you like",
+    make:"One rule from your own My Game, rebuilt in a real engine.",
+    plan:"Describe your rule in four parts. What triggers it? What does it check? What does it change? What does the player see?",
+    ue:{steps:[
+      ["Open My Game and choose the rule you are most proud of. Under the board, open See this rule in Unreal and Unity.", "You already know that the logic works. Now you only have to translate it."],
+      ["List every object in the rule. Which exist in your project, and which do you still have to make?", ""],
+      ["Build the smallest version that does something. Test it. Then add one part at a time.", "If it breaks, the cause is the last thing you added."],
+      ["Ask somebody to play it while you watch. Say nothing.", "What they do is more useful than what they tell you."]],
+      hints:[["I do not know where to start", "Start with the event. Get Print String to show a message at the right moment. Then put the rest between the two."], ["I cannot find the node", "Drag from the pin you have and let go. The search only shows nodes that fit. If nothing fits, you may have the wrong type of value."]]},
+    cs:{steps:[
+      ["Open My Game and choose the rule you are most proud of. Under the board, open See this rule in Unreal and Unity.", "You already know that the logic works. Now you only have to translate it."],
+      ["List every object in the rule. Which exist in your project, and which do you still have to make?", ""],
+      ["Build the smallest version that does something. Test it. Then add one part at a time.", "If it breaks, the cause is the last thing you added."],
+      ["Ask somebody to play it while you watch. Say nothing.", "What they do is more useful than what they tell you."]],
+      hints:[["I do not know where to start", "Start with the event. Get Debug.Log to show a message at the right moment. Then put the rest between the two."], ["Unity says that a method does not exist", "The code from My Game uses helper methods for some blocks, such as Say. Write those yourself, or swap them for Debug.Log."]]},
+    test:["It works the first time you play.", "It still works the third time, without restarting.", "Somebody else understood it without being told."],
+    fix:{ue:[["Nothing happens", "Put Print String straight after the event. If you see no message, the trouble is the event. If you do, the trouble comes later."]], cs:[["Nothing happens", "Put Debug.Log on the first line of the rule. If you see no message, the trouble is the event. If you do, the trouble comes later."]]},
+    more:"Change one number and ask two people which version feels better.",
+    think:"What was harder in the engine than it was here? What was easier?"}
+];
+
+/* ---------- Two ways to build it: both work, so which one suits the job? ----------
+   There is no score. The better choice changes with the situation, which is the point. */
+const DUELS = [
+  {lv:5, title:"Has the player reached the coin?", q:"How should a coin find out that the player has arrived?",
+    a:["Wait for a touch", "The coin has a collider. An overlap event fires at the moment the player touches it."], b:["Measure every frame", "On every frame, the coin works out how far away the player is."],
+    cases:[["The level has 500 coins, and the game must run on a phone.", "a", "500 coins measuring on every frame is 30,000 sums a second at 60 frames a second. Most of them find nothing. An event costs almost nothing until a touch happens."],
+      ["Each coin should glow more brightly as the player gets closer.", "b", "A touch only says yes or no. Glowing by distance needs the distance, and it changes all the time."],
+      ["A treasure chest should open when the player walks up to it.", "a", "Give the chest a large trigger. You need to know about one moment, and that is what events are for."]],
+    ask:"Do I need to know about a moment, or about something that keeps changing?"},
+  {lv:7, title:"Where does health live?", q:"Players, zombies and crates can all be damaged. Where do you put the code?",
+    a:["One Health component", "Write it once. Add it to anything that can be hurt."], b:["Code in each object", "The player, the zombie and the crate each have their own health code."],
+    cases:[["You have six kinds of enemy, and you find a bug in how damage works.", "a", "One fix in the component mends all six. With separate copies, you would fix it six times and probably miss one."],
+      ["It is a two-hour game jam, and only the player can ever be hurt.", "b", "With one object that uses it, a shared part saves you nothing yet. You can turn it into a component on the day that a second object needs it."],
+      ["The boss has three health bars. Everything else has one.", "a", "Most teams would keep the component and put three of them on the boss, or make a special version. It is a closer call than it looks, so a good reason matters here."]],
+    ask:"How many things will use this, and what happens on the day it changes?"},
+  {lv:12, title:"What is the enemy doing?", q:"An enemy can patrol, chase, or be stunned. How do you store that?",
+    a:["Three Booleans", "Is patrolling, Is chasing and Is stunned are each true or false."], b:["One State", "A single Enum holds Patrol, Chase or Stunned."],
+    cases:[["The enemy must only ever do one of the three at a time.", "b", "One variable holds one value, so two at once cannot happen. With Booleans, you would have to remember to switch the others off every time."],
+      ["The enemy can be on fire, poisoned and slowed, all at the same time.", "a", "These are not states that replace each other. They add up, so each one needs its own yes or no."],
+      ["You will add Sleep and Search next week.", "b", "Two more entries in the Enum. With Booleans, every rule that switches the others off would need two more lines."]],
+    ask:"Can two of these be true at the same moment?"},
+  {lv:11, title:"What happens to a used bullet?", q:"A bullet has hit a wall. What do you do with it?",
+    a:["Destroy it", "Remove it. Make a new one for the next shot."], b:["Hide it and use it again", "Keep 50 bullets ready. Switch one off when it hits, and move it back for the next shot. This is called a pool."],
+    cases:[["A sniper rifle that fires once every three seconds.", "a", "One new object every three seconds is nothing. The simple version is easier to read, and easier to fix."],
+      ["A bullet-hell game with 300 shots a second.", "b", "Making and clearing away 300 objects a second can make the game stutter. A pool makes them all once, before the action starts."],
+      ["You are building a first version, to see whether the gun is fun.", "a", "You may throw this gun away tomorrow. Find out whether it is fun first, then make it fast if it needs to be."]],
+    ask:"Is this really slow, or am I only guessing? Have I measured it?"},
+  {lv:16, title:"Keeping the health bar right", q:"The health bar must always match the player's HP. How?",
+    a:["Update it when HP changes", "Whatever changes HP also announces it. The bar listens."], b:["Read HP every frame", "On every frame, the bar looks up HP and draws itself."],
+    cases:[["Eight different things in the game can change HP.", "a", "Put the announcement inside one Hurt function, and all eight are covered. Without that one function, this way goes wrong as soon as somebody forgets."],
+      ["The bar should slide smoothly down to its new value.", "b", "Sliding is a small change on every frame, so something must run on every frame. Many games use both: an event sets the target, and the bar moves towards it."],
+      ["The screen shows the names of 100 players, and names never change.", "a", "Reading 100 names 60 times a second, to find that nothing is different, is wasted work."]],
+    ask:"How often does this really change, compared with how often I look?"},
+  {lv:17, title:"When should the game save?", q:"The player's progress has to be written to a file at some point. When?",
+    a:["After every change", "Each coin, each door and each step forward is saved straight away."], b:["At checkpoints", "The game saves at certain places, or when the player chooses."],
+    cases:[["A puzzle game that people play on a bus, and close without warning.", "a", "Nobody should lose a puzzle because they reached their stop. The changes are small and rare, so saving each one is cheap."],
+      ["A hard platform game, where the danger of losing progress is part of the fun.", "b", "This is a design choice as much as a technical one. If nothing can be lost, there is no tension."],
+      ["The player saves by accident one second before they fall into lava.", "b", "Saving at every moment can trap the player in a bad one. A checkpoint is a place that you know is safe."]],
+    ask:"What does the player lose if the game closes right now, and is that fair?"}
+];
+
+/* ---------- Game jam cards ---------- */
+const JAM = {
+  theme:["Only one way out", "It is getting darker", "Something is following you", "Too many coins", "The floor is not safe", "Small but mighty", "Borrowed time", "Do not wake them", "Everything is upside down", "Guard the treasure"],
+  must:["a cooldown", "a variable that you made yourself", "a trigger box", "a locked door", "an enemy with its own HP", "a timer that the player can see", "a second room", "the Random number block", "a function that you wrote", "something that gets faster"],
+  limit:["No enemies at all", "The player can never be hurt", "Only one coin in the whole game", "It must be over within 60 seconds", "Only three rules may have blocks in them", "The player cannot shoot", "Nothing on the screen may explain the rules", "The exit is the most dangerous place", "Collecting things must be a bad idea", "Use only one kind of enemy, but make it surprising"]
+};
+const JAMS = [["theme", "Theme"], ["must", "Your game must use"], ["limit", "The catch"]];
+
+/* ---------- Ready-made lessons ----------
+   Parts: l3 is level 3, b2 is bug 2, d1 is a "two ways" question, e-door is a workshop project, a-castle is an arcade
+   game, w is a warm-up, g is My Game, j is the game jam, t1 and t2 are the tests. vote is the level whose prediction question starts the lesson. */
+const SESSIONS = [
+  {title:"What a game remembers", mins:60, aim:"Choose the right type for a value, and say why the type matters.", vote:0,
+    do:[["a-rush", 5], ["l1", 20], ["l2", 20]], talk:[["Choose a game you all know. What must it remember about the player?", "Names and types together. For example, lives is an Integer, because half a life makes no sense."], ["Could Has key be stored as text?", "It could, but \"yes\", \"Yes\" and \"y\" are three different values. A Boolean cannot be misspelt."]],
+    watch:"Some learners think that a variable is the number itself. Say that it is a named place that holds a value.", more:["b1"], exit:"Name one value from a game you play. What type is it, and how do you know?"},
+  {title:"Making decisions", mins:60, aim:"Use a comparison and a Branch to choose what happens next.", vote:2,
+    do:[["w", 5], ["l3", 20], ["l4", 20]], talk:[["\"Greater than 0\" and \"at least 0\" look alike. When does the difference matter?", "Only when the value is exactly 0. Ask them to test the edges, not the middle."], ["Why does the order of blocks matter in the trap level?", "The check reads HP as it is at that moment."]],
+    watch:"Some learners expect a Branch to send the signal both ways. Have one person walk it through as the signal.", more:["b2", "b3"], exit:"What would you test first in a rule that uses \"greater than\"? Why?"},
+  {title:"Lists, loops and events", mins:60, aim:"Repeat a rule for every item, and start rules at the right moment.", vote:4,
+    do:[["w", 5], ["l5", 20], ["l6", 20]], talk:[["When is an event better than checking every frame?", "When you care about a moment. Follow up with the first question in Two ways to build it."], ["What would change if the bag held 5,000 items?", "Nothing in the blocks. It would only take longer."]],
+    watch:"Some learners put work inside the loop that should happen once, at the end.", more:["d1", "b4", "b5"], exit:"Describe a rule from your own game: trigger, check, change, show."},
+  {title:"Objects, components and references", mins:75, aim:"Build an object from components, and use one object's component from another.", vote:7,
+    do:[["w", 5], ["l7", 15], ["l8", 25], ["d2", 10]], talk:[["Why does the trap ask for Health, and not for the player?", "It then works on anything with Health, including things nobody has made yet."], ["What should code do when a component is missing?", "Check first. Decide what the game should do, and do not just hide the error."]],
+    watch:"Some learners think that asking for a component creates one.", more:["b6", "e-coin"], exit:"Pick an object from a game. Which components does it need, and which would break it if they were missing?"},
+  {title:"Think like a debugger", mins:60, aim:"Find the cause of a bug from evidence, before changing anything.", vote:3,
+    do:[["b1", 10], ["b3", 15], ["b5", 15]], talk:[["What did you check first, and what did it rule out?", "Listen for evidence. A lucky guess is not a method."], ["Why make the bug happen again before you fix it?", "Otherwise you cannot tell whether you fixed it."]],
+    watch:"Some learners change wires until it passes. Ask them to name the block to blame before they touch anything.", more:["b6", "b7"], exit:"Write a bug report for a game you have played: what happened, what should have happened, and how to make it happen again."},
+  {title:"Enemies with a brain", mins:75, aim:"Use a state machine, and say when it beats a set of Booleans.", vote:12,
+    do:[["w", 5], ["l13", 25], ["d3", 15], ["a-tag", 10]], talk:[["Draw the states of an enemy you know. What makes it change?", "Each arrow needs a reason. An arrow with no reason is a missing rule."], ["When are Booleans the better choice?", "When several can be true together, such as poisoned and slowed."]],
+    watch:"Some learners mix up a state with an action. Chase is a state. Moving one step is an action.", more:["l14", "e-guard"], exit:"Name two states for an enemy of your own, and what makes it change from one to the other."},
+  {title:"From blocks to an engine", mins:120, aim:"Rebuild a rule that you understand in Unreal or Unity.", vote:5,
+    do:[["l2", 10], ["e-setup", 20], ["e-coin", 30], ["e-door", 40]], talk:[["What did the engine do for you?", "Collision, drawing and movement. The rule itself is still theirs."], ["What was the same in both engines?", "The event, the check, the change. Pair a learner who used Unreal with one who used Unity."]],
+    watch:"Have the engine open and signed in before the lesson. First launches can take longer than you expect.", more:["e-trap"], exit:"What was the same here and in the engine? What was different?"},
+  {title:"One-lesson game jam", mins:90, aim:"Design, build and test a small game to a brief, then improve it from feedback.", vote:null,
+    do:[["j", 5], ["g", 55]], talk:[["What did a player do that you did not expect?", "Ask for what they saw, not what they think."], ["Which catch helped your game most?", "Limits often lead to better ideas than freedom does."]],
+    watch:"Most learners plan too much. At the halfway point, ask everybody for something that can be played.", more:["d4"], exit:"What did you change because of somebody's feedback, and did it work?"}
+];
+
