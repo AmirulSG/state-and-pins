@@ -62,6 +62,17 @@ function models(k) {
   make("hat-viking", s => { const m = [.62, .66, .72], h = [.95, .92, .82]; s.turned([[27, 10.8], [33, 9.8], [37.6, 5.4], [39, 0]], 14, m); s.turned([[27, 11.2], [30, 11.2], [30, 0]], 14, c.coin); s.box(0, 21, 11, 2.6, 8, 1.6, c.coin); [-1, 1].forEach(e => { s.spike([e * 9, 31, 0], [e, .25, 0], 12, 3.4, h); s.spike([e * 17, 33, 0], [e * .32, 1, 0], 12, 3, h); }); });
   make("hat-siren", s => { const r = glow([1, .25, .25]); s.turned([[28, 10.4], [31.6, 10.4], [31.6, 0]], 14, [.24, .27, .34]); s.turned([[31.6, 7.6], [40, 7.2], [44, 4], [45, 0]], 14, r); [-1, 1].forEach(e => s.spike([e * 8, 38, 0], [e, .12, 0], 15, 3.6, glow([1, .62, .5]))); });
   make("hat-disk", s => { s.at = ([x, y, z]) => [x * .8, 33 + (y - 37) * .8, z * .8]; const b = [.2, .4, .85]; s.box(0, 37, 0, 19, 19, 3.6, b); s.box(0, 49, 1.2, 11, 7, 2.6, [.75, .78, .84]); s.box(2.6, 50, 2.4, 2.4, 5, .8, b); s.box(0, 38, 1.6, 13.4, 8.6, 1, white); [40.4, 43].forEach(y => s.box(0, y, 2, 9.6, 1, .8, [.6, .64, .72])); });
+  make("hat-ranger", s => { const t = [.8, .7, .48]; s.turned([[28, 0], [27.4, 15.4], [28.8, 15.6], [29.8, 11], [29.8, 0]], 16, t); s.turned([[29.4, 10.2], [35, 9.4], [38.6, 6], [39.6, 0]], 14, t); s.turned([[29.6, 10.6], [32, 10.3], [32, 0]], 14, [.3, .42, .22]); s.box(0, 39.2, 0, 2.6, 1.6, 2.6, dim(t, .3)); });
+  make("hat-dice", s => { const k = [.12, .14, .2]; s.box(0, 33, 0, 15, 15, 15, [.95, .95, .97]); [[-4, 44.4], [0, 39.8], [4, 35.2]].forEach(([x, y]) => s.box(x, y - .4, 7.4, 2.8, 2.8, .8, k)); [[-3.6, 3.6], [3.6, -3.6]].forEach(([x, z]) => s.box(x, 47.7, z, 2.8, .8, 2.8, k)); s.box(7.4, 39.2, 0, .8, 2.8, 2.8, k); });
+  make("hat-safe", s => { s.box(0, 32, 0, 16, 12, 8, c.coin); const m = [.7, .74, .8]; [-1, 1].forEach(e => s.box(e * 5, 44, 0, 2.6, 7, 2.6, m)); s.box(0, 50, 0, 12.6, 2.8, 2.6, m); s.box(0, 36.6, 4, 3, 4, .8, [.14, .15, .2]); s.box(0, 34.6, 4, 1.6, 3, .8, [.14, .15, .2]); });
+  make("hat-sand", s => { const w = [.6, .4, .22]; s.turned([[30, 0], [30, 8], [32, 8], [32, 0]], 14, w); s.turned([[52, 0], [52, 8], [54, 8], [54, 0]], 14, w); s.turned([[32, 6.4], [36, 6], [42, 1.2], [48, 6], [52, 6.4]], 12, [.72, .88, .95]); s.turned([[32, 6.6], [36, 5.2], [39, 0]], 12, c.coin); for (let i = 0; i < 3; i++) { const a = i / 3 * 6.2832; s.box(Math.cos(a) * 7, 32, Math.sin(a) * 7, 1.2, 20, 1.2, w); } });
+  make("hat-mirror", s => { s.turned([[30, 0], [31.2, 5], [34, 8.4], [38, 9.8], [42, 8.4], [44.8, 5], [46, 0]], 9, [.78, .84, .95]); s.box(0, 45.6, 0, 2, 5, 2, [.5, .54, .62]); });
+  make("hat-aerial", s => { const g = [.35, .8, .4]; s.turned([[28.2, 10.4], [30.4, 10.2], [30.4, 0]], 12, dim(g, .3)); [-1, 1].forEach(e => { s.spike([e * 5, 29.6, 0], [e * .42, 1, 0], 17, 1.5, g); s.at = ([x, y, z]) => [x + e * 12, y, z]; s.turned([[44, 0], [45.4, 2.8], [48, 3.4], [50.6, 2.8], [52, 0]], 8, glow([1, .55, .8])); s.at = p => p; }); });
+  make("hat-flame", s => { s.turned([[28, 7], [32, 9.6], [38, 7.4], [46, 3], [54, 0]], 9, glow([1, .42, .12])); [[8, 0], [-7, 4], [-2, -8]].forEach(([x, z]) => s.spike([x, 29, z], [x * .02, 1, z * .02], 14, 3.4, glow([1, .6, .18]))); s.turned([[27.6, 9.8], [30, 10.2], [30, 0]], 10, [.3, .16, .12]); });
+  make("hat-goggles", s => { const k = [.16, .18, .24]; s.turned([[28.6, 10.5], [32, 10], [32, 0]], 12, k); [-1, 1].forEach(e => { s.at = ([x, y, z]) => [x + e * 4.8, 32 - z, y + 7]; s.turned([[0, 0], [0, 4.2], [6, 4.6], [6, 0]], 12, k); s.turned([[6, 0], [6, 3.4], [6.8, 3.2], [6.8, 0]], 12, glow([.35, 1, .5])); s.at = p => p; }); });
+  make("hat-bomb", s => { const k = [.15, .17, .24]; s.turned(ball(39, 9.5, 8), 14, k); s.box(0, 47.4, 0, 5.4, 3.4, 5.4, [.5, .54, .62]); s.box(0, 50.8, 0, 1.6, 5, 1.6, [.8, .66, .42]); s.turned(ball(57, 2.8, 4), 7, glow([1, .55, .15])); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([x, z]) => s.spike([x * 2, 57, z * 2], [x, .5, z], 5, 1.4, glow([1, .8, .3]))); });
+  make("hat-bubble", s => { s.box(0, 38, 0, 26, 15, 5, white); s.spike([-5, 38.4, 0], [-.35, -1, 0], 8, 3, white); [-7, 0, 7].forEach(x => s.box(x, 44, 2.6, 3, 3, .8, [.12, .14, .2])); });
+  make("hat-gear", s => { const o = [1, .78, .2]; s.at = ([x, y, z]) => [x, 45 - z, y]; s.turned([[-2, 3.4], [-2, 8.4], [2, 8.4], [2, 3.4], [-2, 3.4]], 18, o); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832; s.box(Math.cos(a) * 9.4, -2, Math.sin(a) * 9.4, 3.8, 4, 3.8, o, a); } s.at = p => p; });
   make("hat-sleuth", s => { const t = [.6, .44, .26], u = dim(t, .3); dome(s, t); s.box(0, 27.8, 12.4, 13, 1.8, 9, u); s.box(0, 27.8, -12.4, 13, 1.8, 9, u); [-1, 1].forEach(e => s.box(e * 9.6, 27, 0, 2.2, 9.6, 10, u)); s.box(0, 36.6, 0, 6.4, 2.2, 2.4, [.72, .16, .2]); });
   make("hat-wizard", s => { const p = [.33, .27, .8]; s.turned([[28.4, 0], [28.4, 15.5], [29.8, 15.5], [29.8, 0]], 14, p); s.turned([[29.8, 9.4], [42, 5], [55, 0]], 12, p); s.turned([[29.9, 9.7], [32.4, 8.8], [32.4, 0]], 12, c.coin); [[-3.4, 36, 6.2], [2.6, 40, 4.8], [0, 46, 3]].forEach(([x, y, z]) => s.box(x, y, z, 2.4, 2.4, 1.2, glow([1, .9, .5]))); });
   make("hat-crown", s => { const o = [1, .78, .2]; s.turned([[28.2, 10.3], [33, 10.8], [33, 0]], 14, o); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.2832 + Math.PI / 2; s.spike([Math.cos(a) * 9, 32, Math.sin(a) * 9], [Math.cos(a) * .22, 1, Math.sin(a) * .22], 10, 3.4, o); s.box(Math.cos(a) * 10.6, 29.4, Math.sin(a) * 10.6, 2, 2.4, 2, glow(i % 2 ? [.3, .85, .95] : [1, .35, .5])); } });
@@ -121,6 +132,24 @@ function models(k) {
   return out;
 }
 
+/* The shapes that only learners' objects use, about 36 wide so that a solid one fills its square. The other shapes share the figures above. */
+const SHARED = {coin:"coin", enemy:"enemy", medkit:"medkit", key:"key", door:"lock", wall:"wall"}, FLOATS = ["bolt","gem","orb","coin","key","medkit"];
+function obModel(shape, tint) {
+  const s = new Shape(), c = colourOf(shape, tint), white = [1, 1, 1], lift = (a, t) => blend(a, white, t), dim = (a, t) => blend(a, [0, 0, 0], t), gold = [1, .77, .2], steel = [.3, .34, .42];
+  ({
+    crate() { s.box(0, 1, 0, 31, 30, 31, c); [0, 27].forEach(y => [-1, 1].forEach(e => { s.box(e * 15, y, 0, 5, 5, 35, dim(c, .28)); s.box(0, y, e * 15, 35, 5, 5, dim(c, .28)); })); [-1, 1].forEach(e => [-1, 1].forEach(f => s.box(e * 15, 0, f * 15, 5, 32, 5, dim(c, .28)))); s.box(0, 30, 0, 38, 1.6, 4, dim(c, .28), .785); s.box(0, 30, 0, 38, 1.6, 4, dim(c, .28), -.785); },
+    barrel() { s.turned([[0, 0], [0, 12], [8, 15], [16, 16], [24, 15], [33, 12], [33, 0]], 14, c); [[5, 14.6, 16], [24, 15.8, 14.6]].forEach(([y, a, b]) => s.turned([[y, 0], [y, a], [y + 4, b], [y + 4, 0]], 14, steel)); s.turned([[33, 0], [33, 10], [33.6, 10], [33.6, 0]], 14, dim(c, .3)); },
+    chest() { s.box(0, 0, 0, 34, 14, 24, c); s.box(0, 14, 0, 34, 5, 24, lift(c, .12)); s.box(0, 19, 0, 34, 4, 18, lift(c, .16)); s.box(0, 23, 0, 34, 2, 10, lift(c, .2)); [-12, 12].forEach(x => { s.box(x, 0, 0, 4, 19.500, 25.500, gold); s.box(x, 19, 0, 4, 4.500, 19.500, gold); }); s.box(0, 9, 12.500, 7, 8, 2.400, gold); s.box(0, 11, 13.600, 2, 4, .8, [.12, .1, .1]); },
+    spikes() { s.box(0, 0, 0, 34, 3, 34, steel); [-11, 0, 11].forEach(x => [-11, 0, 11].forEach(z => s.spike([x, 3, z], [0, 1, 0], 17, 4.600, c))); },
+    pad() { s.turned([[0, 0], [0, 17], [5, 17], [5, 0]], 16, steel); s.turned([[5, 14], [8, 13], [8, 0]], 16, glow(c)); [-1, 1].forEach(e => [-5, 3].forEach(z => s.box(e * 3.600, 8, z, 3, 1.200, 10.500, white, e * -.8))); },
+    turret() { s.turned([[0, 0], [0, 15], [6, 15], [10, 9], [10, 0]], 12, steel); s.turned(ball(19, 10.500, 6), 12, c); s.box(0, 16.500, 13, 6, 6, 18, dim(c, .35)); s.box(0, 15, 22, 8.500, 9, 5, steel); [-1, 1].forEach(e => s.box(e * 4.600, 24, 7.400, 3, 3, 2.400, glow([1, .32, .25]))); },
+    bolt() { s.spike([-3.500, 16, 0], [.42, 1, 0], 24, 6, glow(c)); s.spike([3.500, 20, 0], [-.42, -1, 0], 22, 6, glow(lift(c, .18))); },
+    person() { const skin = [.94, .76, .6], hair = [.32, .2, .13]; [-1, 1].forEach(e => { s.box(e * 4.400, 0, 1, 6, 3, 9, [.2, .2, .26]); s.box(e * 4.400, 3, 0, 5, 7, 5, dim(c, .5)); s.box(e * 11, 11, 0, 4, 11, 5, dim(c, .16)); s.box(e * 11, 8.500, 0, 4, 3, 4, skin); s.box(e * 2.600, 31, 6.400, 1.800, 2.800, 1, [.1, .1, .14]); }); s.turned([[9, 0], [9, 8.500], [20, 9.500], [25, 6], [25, 0]], 10, c); s.turned(ball(31.500, 7, 6), 12, skin); s.turned([[33.500, 7.500], [37, 6], [39.500, 0]], 12, hair); s.box(0, 29, -4, 12, 7, 5, hair); },
+    gem() { s.turned([[4, 0], [19, 13]], 6, c); s.turned([[19, 13], [27, 8], [27, 0]], 6, lift(c, .25)); },
+    orb() { s.turned(ball(17, 12, 8), 14, c); s.turned([[15.500, 12.200], [17, 14.500], [18.500, 12.200]], 18, glow(lift(c, .45))); }
+  })[shape](); return s.d;
+}
+
 let renderer;   // one canvas for the whole app, moved to whichever screen needs it. null when the computer cannot do 3D
 function get3D() {
   if (renderer !== undefined) return renderer;
@@ -142,6 +171,7 @@ function get3D() {
     const at = ["p","n","c"].map(a => gl.getAttribLocation(pr, a)), un = Object.fromEntries(["V","M","tint","sky","shade","thin"].map(u => [u, gl.getUniformLocation(pr, u)]));
     at.forEach(a => gl.enableVertexAttribArray(a)); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     let kit = {}, kitName = "", cam = null, V = null, face = new WeakMap(), born = new WeakMap();
+    const own = (shape, tint) => { const name = `ob-${shape}-${tint || ""}`; if (!kit[name]) { const d = obModel(shape, tint), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); kit[name] = {b, n:d.length / 9}; } return name; };   // made the first time it is needed
     const load = name => { Object.values(kit).forEach(m => gl.deleteBuffer(m.b)); kit = Object.fromEntries(Object.entries(models(LOOKS[name])).map(([k, d]) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); return [k, {b, n:d.length / 9}]; })); kitName = name; };
     const mat = (x, y, z, turn = 0, size = 1, tilt = 0) => { const s = Math.sin(turn), c = Math.cos(turn), a = Math.sin(tilt), b = Math.cos(tilt), k = size; return [c*k, 0, -s*k, 0, s*a*k, b*k, c*a*k, 0, s*b*k, -a*k, c*b*k, 0, x, y, z, 1]; };
     const lens = (eye, to, deg, asp) => { const f = 1 / Math.tan(deg * Math.PI / 360), z = vec.unit(vec.sub(eye, to)), x = vec.unit(vec.cross([0, 1, 0], z)), y = vec.cross(z, x), n = 20, r = 3000, A = (r + n) / (n - r), B = 2 * r * n / (n - r), t = [x, y, z].map(v => -vec.dot(v, eye)), o = [];
@@ -150,7 +180,8 @@ function get3D() {
     cv.addEventListener("webglcontextlost", () => { renderer = null; cv.remove(); if (S.at === "game") drawGame(); });
     const turnTo = (t, dt) => {   // figures look where they are going
       const f = face.get(t) || {x:t.x, y:t.y, a:t.k === "player" ? .9 : 0, step:0, go:0}, dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy);
-      if (d > .05 && d < 30) { let e = Math.atan2(dx, dy) - f.a; e = Math.atan2(Math.sin(e), Math.cos(e)); f.a += e * Math.min(1, dt * 14); f.step += d * .16; }
+      if (d > .05 && d < 30) { let e = Math.atan2(dx, dy) - f.a; t.turned = false; e = Math.atan2(Math.sin(e), Math.cos(e)); f.a += e * Math.min(1, dt * 14); f.step += d * .16; }
+      if (t.turned) f.a = Math.atan2(t.fx, t.fy);
       f.go += ((d > .05 ? 1 : 0) - f.go) * Math.min(1, dt * 12); f.x = t.x; f.y = t.y; face.set(t, f); return f;
     };
     let was = 0;
@@ -165,13 +196,16 @@ function get3D() {
         const hat = o.hat === undefined ? S.hat : o.hat;
         cam = o.cam ? Object.assign(o.cam.slice(), {near:"own"}) : cam && cam.near === near && o.live ? Object.assign(cam.map((v, i) => v + (want[i] - v) * Math.min(1, dt * 6)), {near}) : Object.assign(want, {near});
         const s = o.shake || 0; V = lens([cam[0] + Math.sin(s * 90) * 26 * s, cam[2] + Math.cos(s * 70) * 26 * s, cam[1]], [cam[3], cam[5], cam[4]], o.fov || (near ? 46 : 38), 1.5);
-        const list = [], add = (...a) => list.push(a), on = (t, c) => t.comps[c].on, t0 = now / 1000;
+        const list = [], add = (...a) => list.push(a), on = isOn, t0 = now / 1000;
         [...w.things, w.player].forEach((t, i) => {
           if (!born.has(t)) born.set(t, o.live && !calm.matches && t !== w.player ? now : -1e4);
           if (!on(t, "Mesh") || t.k === "zone") return;
-          const age = Math.min(1, (now - born.get(t)) / 320), size = (age < 1 ? Math.max(.01, Math.sin(age * 2.2) * 1.237) : 1) * (["exit","wall","door"].includes(t.k) ? 1 : 1.25) * t.size, f = turnTo(t, dt), live = o.live && !calm.matches, hover = live ? Math.sin(t0 * 3 + i) * 1.6 : 0;
-          const tint = o.dim ? [.42, .5, .68, .94] : t === w.player && o.flash ? [1, 1, 1, .6] : t.tint ? [...TINTS[t.tint], .8] : !on(t, "Collider") ? [...rgb(look.grid), .6] : t.k === "enemy" && !on(t, "Movement") ? [.55, .85, 1, .62] : null;
-          if (t.k === "player") {
+          const age = Math.min(1, (now - born.get(t)) / 320), size = (age < 1 ? Math.max(.01, Math.sin(age * 2.2) * 1.237) : 1) * (t.own ? {coin:1.25, enemy:1.25, medkit:1.25, key:1.25, person:1.1}[t.shape] || (t.block ? 1 : .82) : ["exit","wall","door"].includes(t.k) ? 1 : 1.25) * t.size, f = turnTo(t, dt), live = o.live && !calm.matches, hover = live ? Math.sin(t0 * 3 + i) * 1.6 : 0;
+          const tint = o.dim ? [.42, .5, .68, .94] : t === w.player && o.flash ? [1, 1, 1, .6] : t.tint ? [...TINTS[t.tint], .8] : t.comps.Collider && !on(t, "Collider") ? [...rgb(look.grid), .6] : t.k === "enemy" && !on(t, "Movement") ? [.55, .85, 1, .62] : null;
+          if (t.own) {   // painted in its own colour, and turned to face the way it goes or fires
+            const built = SHARED[t.shape], floats = FLOATS.includes(t.shape) && !t.block, faint = t.comps.Collider && !on(t, "Collider");
+            add(built || own(t.shape, t.tint), mat(t.x, t.z + (floats ? hover : t.shape === "enemy" && live && on(t, "Movement") ? Math.abs(Math.sin(t0 * 7 + i)) * 4 : 0), t.y, t.shape === "coin" ? live ? t0 * 2.4 + i : .5 : floats ? live ? Math.sin(t0 + i) * .4 : .25 : t.comps.Movement ? f.a : Math.atan2(t.fx, t.fy), size), built || o.dim ? tint : faint ? [...rgb(look.grid), .6] : null);
+          } else if (t.k === "player") {
             const y = t.z, sw = Math.sin(f.step) * f.go * .9, m = (dx, dy, r) => { const c = Math.cos(f.a), q = Math.sin(f.a); return mat(t.x + dx * c * size, y + dy * size, t.y - dx * q * size, f.a, size, r); }, air = t.z > 0;
             const top = mat(t.x, y + Math.abs(Math.cos(f.step)) * f.go * 1.6, t.y, f.a, size); add("body", top, tint); add(hat && kit["hat-" + hat] ? "hat-" + hat : "aerial", top, tint);
             if (hat === "prop") add("blade", mat(t.x, y + Math.abs(Math.cos(f.step)) * f.go * 1.6, t.y, live ? t0 * (air ? 26 : 5 + f.go * 9) : .6, size), tint); add("leg", m(-4.6, 9, air ? .7 : sw), tint); add("leg", m(4.6, 9, air ? -.5 : -sw), tint); add("arm", m(-12, 23, air ? -2.4 : -sw), tint); add("arm", m(12, 23, air ? -2.4 : sw), tint);
@@ -195,7 +229,7 @@ function get3D() {
         put("props", still, null, -13.4); list.forEach(([n, m]) => put(n, m, null, .5));
         gl.disable(gl.BLEND); gl.disable(gl.STENCIL_TEST); gl.depthMask(true);
         list.forEach(([n, m, t]) => put(n, m, t));
-        if (o.rings) [w.player, ...w.things].forEach(t => { if (on(t, "Collider") && !["zone","wall","door"].includes(t.k)) put("ring", mat(t.x, 1.2 + t.z, t.y, 0, (t.k === "player" ? 12 : SIZE[t.k]) * t.size), [...(on(t, "Mesh") ? [.2, 1, .5] : [1, .3, .8]), 1]); });
+        if (o.rings) [w.player, ...w.things].forEach(t => { if (on(t, "Collider") && t.k !== "zone" && !blocks(t)) put("ring", mat(t.x, 1.2 + t.z, t.y, 0, (t.k === "player" ? 12 : sizeOf(t)) * t.size), [...(on(t, "Mesh") ? [.2, 1, .5] : [1, .3, .8]), 1]); });
       },
       spot(x, y, h) {   // where a point in the level lands on the flat 480 by 320 overlay
         const c = [0, 1, 3].map(i => V[i] * x + V[4 + i] * h + V[8 + i] * y + V[12 + i]); return [(c[0] / c[2] + 1) * ARENA.w / 2, (1 - c[1] / c[2]) * ARENA.h / 2, c[2]];
@@ -209,13 +243,14 @@ function startGame(room) {
   stopRun(); picked = null; gameErr = null; goalShown = null;
   clearFx(); world = makeWorld(G().cfg, room || 1); ran = {}; tip = null; playing = true; pressed = fired = false; keyTaps = []; keysDown.clear(); saidAt = 0; hudWas = {}; setPause(false, true); if (get3D()) get3D().reset(); G().played = true; save(); setBig(true); cover();
   $("#gPlay").textContent = "Stop"; $("#gPause").hidden = false; $("#cv").focus({preventScroll:true});
-  refresh(); fireRules([["start", null]]);
+  refresh(); world.saved = G().saved = G().saved || {}; world.keys = keysDown; showAsk(); fireRules([["start", null]]);
   if (playing) { last = performance.now(); requestAnimationFrame(frame); }
 }
 function stopGame(stay) {   // stay: keep the large view open, to show the win or KO
   if (!stay) setBig(false);
   if (!playing) return;
-  playing = false; checkTip(true); setPause(false, true); $("#gPause") && ($("#gPause").hidden = true); Object.keys(held).forEach(k => delete held[k]);
+  playing = false; if (!S.guest) setTimeout(() => { if (S.at !== "game" || S.guest || playing || gameErr || $("dialog[open]")) return; const was = mechNew; checkMechs(); if (mechNew !== was) refresh(); }, 400);
+  if (world) world.asking = null; showAsk(); tuneOn = null; checkTip(true); setPause(false, true); $("#gPause") && ($("#gPause").hidden = true); Object.keys(held).forEach(k => delete held[k]);
   if ($("#gPlay")) $("#gPlay").textContent = stay ? "Play again" : "Play";
   if ($("#gStage")) cover();
   if (!stay && $("#cv")) { FX.bits = []; drawGame(); }   // no half-finished "+1" left on the level
@@ -246,7 +281,7 @@ let saidAt = 0;   // when the Every frame rule last updated the screen
 function fireRules(events) {
   for (const e of events) {
     if (!playing || world.over) return;
-    if (e[0] !== "later" && e[1] && !world.things.includes(e[1])) continue;
+    if (e[0] !== "later" && e[0] !== "answer" && e[1] && !world.things.includes(e[1])) continue;
     const quiet = e[0] === "frame", before = look(world), res = playEvent(G(), world, e), ev = res.ev;
     if (res.err) {
       stopGame(); if (S.guest && !S.guest.inside) showInside(true); G().tab = res.err.rule || ev; renderRule();
@@ -257,6 +292,7 @@ function fireRules(events) {
     if (tell) { flash(ev, res.r.visited); world.inside.forEach(x => flash(x.key, x.res.r.visited)); }
     if (ev === "shot" && e[1]) dust(e[1].x, e[1].y, LOOKS[G().cfg.look].coin, 6);
     react(before, world, quiet); keepRan(ev, res); world.inside.forEach(x => keepRan(x.key, x.res)); if (tell) showRan(); if (ev === "tick") checkTip();
+    if (world.wroteSave) { world.wroteSave = false; save(); } if (world.asking && $("#askBox").hidden) showAsk();
     if (world.over) { overAt = performance.now(); keepBest(); drawGame(); drawHud(); stopGame(true); refresh(); last = performance.now(); requestAnimationFrame(settle); }
   }
 }
@@ -265,7 +301,7 @@ let overAt = -1e4;
 function keepBest() {
   const g = G(), b = g.best || {}, n = {score:Math.max(b.score ?? -Infinity, world.score), time:world.over === "win" ? Math.min(b.time ?? Infinity, world.time) : b.time ?? null};
   world.record = !!g.best && (world.score > b.score || (world.over === "win" && b.time != null && world.time < b.time)); g.best = n;
-  if (S.guest && S.guest.id && !S.guest.edited) { S.arcade[S.guest.id] = clone(n); setTimeout(() => { if (S.at === "game" && !playing) celebrate("Five arcade games won", "crown"); }, 1100); }
+  if (S.guest && S.guest.id && !isRecipe(S.guest.id) && !S.guest.edited) { S.arcade[S.guest.id] = clone(n); setTimeout(() => { if (S.at === "game" && !playing) celebrate("Five arcade games won", "crown"); }, 1100); }
   save();
 }
 /* Pausing opens the game's values, so learners can change the state by hand and watch what their rules do with it. */
@@ -274,32 +310,33 @@ function setPause(v, quiet) {
   if (paused) {
     const own = G().cfg.vars, p = world.player.comps, rows = [["score","int","Score",() => world.score,v => world.score = v],["hp","int","HP",() => world.hp,v => world.hp = v],["speed","float","Player speed",() => p.Movement.speed,v => p.Movement.speed = Math.max(0, Math.min(12, v))],
       ...own.map(o => [o.id, o.type, o.name, () => varOf(world, o.id), v => world.vars[o.id] = v])];
-    $("#tweak").innerHTML = `<h2>Paused</h2><p class="note">These are the values right now. Change one, then carry on and see what your rules do.</p><div class="twk">${rows.map(([k, t, n, get]) => `<label class="t-${t}">${glyph(t)}<span>${esc(n)}</span>${t === "ref" ? `<b>${esc(show(get()))}</b>` : t === "bool" ? `<input type="checkbox" data-tw="${k}" ${get() ? "checked" : ""}>` : `<input class="txt" data-tw="${k}" ${t === "string" ? 'type="text" maxlength="40"' : `type="number" step="${t === "float" ? .1 : 1}"`} value="${esc(get())}">`}</label>`).join("")}</div><div class="bar"><button class="btn main" id="twGo">Carry on</button></div>`;
+    $("#tweak").innerHTML = `<h2>Paused</h2><p class="note">These are the values right now. Change one, then carry on and see what your rules do.</p><div class="twk">${rows.map(([k, t, n, get]) => `<label class="t-${t}">${glyph(t)}<span>${esc(n)}</span>${t === "ref" || isList(t) ? `<b>${esc(spell(get()))}</b>` : t === "bool" ? `<input type="checkbox" data-tw="${k}" ${get() ? "checked" : ""}>` : `<input class="txt" data-tw="${k}" ${t === "string" ? 'type="text" maxlength="40"' : `type="number" step="${t === "float" ? .1 : 1}"`} value="${esc(get())}">`}</label>`).join("")}</div><div class="bar"><button class="btn main" id="twGo">Carry on</button></div>`;
     $("#twGo").onclick = () => setPause(false);
     $$("[data-tw]").forEach(i => i.onchange = () => { const [, t, , get, set] = rows.find(x => x[0] === i.dataset.tw); set(t === "bool" ? i.checked : t === "string" ? i.value : i.value === "" ? get() : convert(+i.value, t)); if (t !== "bool") i.value = get(); drawGame(); drawHud(); });
     drawGame(); drawHud(); ($("[data-tw]") || $("#gPause")).focus({preventScroll:true});
   } else if (!quiet && playing) { last = performance.now(); $("#cv").focus({preventScroll:true}); requestAnimationFrame(frame); }
 }
 function flash(ev, ids) {
-  [$(`[data-tab="${ev}"]`) || $(`[data-fo="${folderOf(ev)}"]`), $(`[data-ev="${ev}"]`)].forEach(x => { if (!x) return; x.classList.add("fire"); clearTimeout(x._t); x._t = setTimeout(() => x.classList.remove("fire"), 450); });
+  [$(`[data-tab="${ev}"]`) || $(`[data-fo="${folderOf(ev)}"]`), $(`[data-ev="${ownerOf(G().cfg, ev) || ev}"]`)].forEach(x => { if (!x) return; x.classList.add("fire"); clearTimeout(x._t); x._t = setTimeout(() => x.classList.remove("fire"), 450); });
   if (G().tab !== ev) return;
   ["ev", ...ids].forEach(id => { const el = $(`[data-n="${id}"]`); if (!el) return; el.classList.add("active"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("active"), 450); });
 }
 function gameTick(dt) {
   const dir = Object.values(held).reduce((a, [x, y]) => ({x:a.x + x, y:a.y + y}), {x:0, y:0});
-  const hit = (pressed ? [["action", null]] : []).concat(fired ? [["fire", null]] : [], keyTaps.splice(0).flatMap(([k, up]) => G().cfg.funcs.filter(f => f.key === k && f.up === up && ownKey(f)).map(f => [f.id, null]))); pressed = fired = false;
+  const hit = (pressed ? [["action", null]] : []).concat(fired ? [["fire", null]] : [], keyTaps.splice(0).flatMap(([k, up]) => G().cfg.funcs.filter(f => f.key === k && f.up === up && ownKey(f)).flatMap(f => f.of ? world.things.filter(t => t.k === f.of).map(t => [f.id, t]) : [[f.id, null]]))); pressed = fired = false;
   fireRules(hit.concat(moveWorld(world, dt, {x:Math.sign(dir.x), y:Math.sign(dir.y)})));
   world.marks.splice(0).forEach(([x, y]) => dust(x, y, LOOKS[G().cfg.look].coin, 4));
 }
 function frame(t) {
   if (!playing || paused || S.at !== "game") return;
   const dt = Math.min(.25, Math.max(0, (t - last) / 1000)); stepFx(dt); last = t;
-  for (let d = dt; d > 1e-6 && playing; d -= .05) gameTick(Math.min(.05, d));   // a slow computer draws fewer frames, so it takes more steps in each one and a second stays a second
-  drawGame(); drawHud();
+  for (let d = dt * world.rate; d > 1e-6 && playing && !world.asking; d -= .05) gameTick(Math.min(.05, d));   // a slow computer draws fewer frames, so it takes more steps in each one and a second stays a second
+  if (playing) playTune(world.tune, world.rate); drawGame(); drawHud();
   if (playing) requestAnimationFrame(frame);
 }
+const asksKey = k => Object.values(G().rules).some(r => r.nodes.some(n => n.b === "held" && r.ops[n.id] === k));   // a key that some Is a key held? block wants to know about
 const KEYS = {ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0], w:[0,-1], s:[0,1], a:[-1,0], d:[1,0]};
-addEventListener("keydown", e => { if (!playing || document.activeElement !== $("#cv") || e.ctrlKey || e.metaKey) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (k === " " || k === "p" || k === "f" || G().cfg.funcs.some(f => f.key === k)) { e.preventDefault(); if (e.repeat) return; if (k === "p") return setPause(true); if (k === "f") fired = true; if (k === " ") pressed = true; tapKey(k); return; } if (KEYS[k]) { held[k] = KEYS[k]; e.preventDefault(); } if (k === "Escape") { stopGame(); refresh(); } });
+addEventListener("keydown", e => { if (!playing || document.activeElement !== $("#cv") || e.ctrlKey || e.metaKey) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (k === " " || k === "p" || k === "f" || G().cfg.funcs.some(f => f.key === k) || asksKey(k)) { e.preventDefault(); if (e.repeat) return; if (k === "p") return setPause(true); if (k === "f") fired = true; if (k === " ") pressed = true; tapKey(k); return; } if (KEYS[k]) { held[k] = KEYS[k]; e.preventDefault(); } if (k === "Escape") { stopGame(); refresh(); } });
 addEventListener("keyup", e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; delete held[k]; tapKey(k, true); });
 
 function drawHud() {
@@ -313,11 +350,12 @@ function drawHud() {
 function drawGame() {
   const cv = $("#cv"); if (!cv || !world) return;
   const plan = !playing && !world.over && (!!mark || (G().tab === "map" && !(S.guest && !S.guest.inside)));   // the numbered floor, for placing things
-  paint(cv, world, {look:G().cfg.look, view:plan && G().cfg.view === "follow" ? "3d" : G().cfg.view, live:playing && !paused, rings, plan, mark});
+  if (world.cam && world.cam !== "all" && world.cam !== world.player && !world.things.includes(world.cam)) world.cam = null; const cam = G().cfg.view === "2d" || plan ? null : world.cam;   // Set the camera can overrule the view
+  paint(cv, world, {look:G().cfg.look, follow:cam && cam !== "all" ? cam : undefined, view:cam === "all" ? "3d" : cam ? "follow" : plan && G().cfg.view === "follow" ? "3d" : G().cfg.view, live:playing && !paused, rings, plan, mark});
   if (plan) return;
   const x = cv.getContext("2d"), w = world, font = getComputedStyle(document.body).fontFamily;
   const banner = (t, y, size, more) => { x.textAlign = "center"; x.font = `600 ${size}px ${font}`; const l = Math.min(ARENA.w - 20, x.measureText(t).width + 40); x.fillStyle = "#16202e"; x.fillRect(ARENA.w / 2 - l / 2, y - size, l, size * 2 + (more ? 16 : 0)); x.fillStyle = "#fff"; x.fillText(t, ARENA.w / 2, y + 1, l - 16); if (more) { x.font = `600 12px ${font}`; x.fillText(more, ARENA.w / 2, y + size * .95, l - 12); } };
-  if (w.over) banner(w.over === "win" ? "You win" : "KO", 150, 34 * (calm.matches ? 1 : 1 + Math.sin(FX.pop / .35 * Math.PI) * .25), w.record ? "A new best" : `Score ${show(w.score)}, ${w.time} s`);
+  drawBars(x, w, font); if (w.over) banner(w.over === "win" ? "You win" : "KO", 150, 34 * (calm.matches ? 1 : 1 + Math.sin(FX.pop / .35 * Math.PI) * .25), w.record ? "A new best" : `Score ${show(w.score)}, ${w.time} s`);
   else if (w.msgT > 0 && w.msg) banner(w.msg, 34, 15); else if (FX.room > 0) banner(`Room ${w.room}`, 150, 24); else if (!playing) banner("Press Play", 160, 20); else if (paused) banner("Paused", 160, 20);
 }
 const TINTS = {red:[.93,.2,.18], orange:[1,.55,.1], yellow:[1,.84,.15], green:[.22,.76,.36], blue:[.22,.5,1], purple:[.62,.35,.95], white:[1,1,1]}, tintCss = t => t.tint ? `rgb(${TINTS[t.tint].map(v => Math.round(v * 255))})` : null;
@@ -344,18 +382,20 @@ function paint(cv, w, o) {
     w.things.filter(t => t.k === "zone").forEach(t => { const [a, b] = at(t.x, t.y, 0); label(x, "Box " + t.no, a, b, 13, font); });
     if (o.mark) { const q = o.mark.map((v, i) => Math.max(0, Math.min(i ? ARENA.h : ARENA.w, v * SQ))), l = (...p) => { x.beginPath(); p.forEach(([u, v]) => x.lineTo(...at(u, v, 1))); x.lineWidth = 5; x.strokeStyle = "#16202e"; x.stroke(); x.lineWidth = 2.5; x.strokeStyle = "#ffc42e"; x.stroke(); }; l([0, q[1]], [ARENA.w, q[1]]); l([q[0], 0], [q[0], ARENA.h]); const [a, b] = at(q[0], q[1], 0); label(x, `X ${show(o.mark[0])}, Y ${show(o.mark[1])}`, Math.max(50, Math.min(ARENA.w - 50, a)), Math.max(14, b - 16), 15, font); }
   }
+  if (w.light && !o.plan) shade(x, w, at);
   [...w.things, w.player].forEach(t => {   // HP bars and speech sit on top of everything
-    if (!t.comps.Mesh.on || o.dim) return; const [a, b, z] = r3 ? at(t.x, t.y, 44 * t.size + t.z) : [t.x, t.y - t.z - 24 * t.size, 1], hp = t.k === "enemy" ? t.comps.Health.hp : null, hurt = hp !== null && hp < t.top;
+    if (!isOn(t, "Mesh") || o.dim) return; if (w.light === "torch" && t !== w.player && Math.hypot(t.x - w.player.x, t.y - w.player.y) > 100) return; const [a, b, z] = r3 ? at(t.x, t.y, 44 * t.size + t.z) : [t.x, t.y - t.z - 24 * t.size, 1], hp = (t.k === "enemy" || t.own) && t.comps.Health ? t.comps.Health.hp : null, hurt = hp !== null && hp < t.top;
     if (hurt) { const l = 30 * z, v = Math.max(0, hp / t.top); x.fillStyle = "#16202e"; x.fillRect(a - l / 2 - 1.5, b - 4, l + 3, 8); x.fillStyle = v > .5 ? "#49d17d" : v > .25 ? "#ffc42e" : "#ff5a3c"; x.fillRect(a - l / 2, b - 2.5, l * v, 5); }
     if (t.sayT > 0 && t.say) bubble(x, t.say, a, b - (hurt ? 6 : 0), font);
   });
-  FX.bits.forEach(b => { const [a, c, z] = r3 ? at(b.x, b.y0, Math.max(2, 14 + b.y0 - b.y)) : [b.x, b.y, 1]; x.globalAlpha = Math.min(1, b.t * 3); x.fillStyle = b.c; x.fillRect(a - 2.5 * z, c - 2.5 * z, 5 * z, 5 * z); });
+  FX.bits.forEach(b => { const [a, c, z] = r3 ? at(b.x, b.y0, Math.max(2, 14 + b.y0 - b.y)) : [b.x, b.y, 1]; x.globalAlpha = Math.min(1, b.t * 3); x.fillStyle = b.c; drawBit(x, b, a, c, z); }); x.globalAlpha = 1;
+  FX.rings.forEach(b => { const q = 1 - b.t / .45, r = b.r * (.25 + .75 * q); x.globalAlpha = 1 - q; x.strokeStyle = b.c; x.lineWidth = 7 * (1 - q) + 1; x.beginPath(); for (let i = 0; i <= 24; i++) x.lineTo(...at(b.x + Math.cos(i * .2618) * r, b.y + Math.sin(i * .2618) * r, 3).slice(0, 2)); x.stroke(); });
   FX.words.forEach(b => { const [a, c] = r3 ? at(b.x, b.y0, 44 + b.y0 - b.y) : [b.x, b.y]; x.globalAlpha = Math.min(1, b.t * 3); label(x, b.s, Math.max(40, Math.min(ARENA.w - 40, a)), Math.max(12, c), 15, font); });
   x.globalAlpha = 1;
 }
 function label(x, t, a, b, size, font) { x.font = `600 ${size}px ${font}`; x.lineJoin = "round"; x.lineWidth = size / 4; x.strokeStyle = "#16202e"; x.strokeText(t, a, b); x.fillStyle = "#fff"; x.fillText(t, a, b); }
 function flat(x, w, k, font, o) {
-  const seen = t => t.comps.Mesh.on; x.fillStyle = k.bg; x.fillRect(0, 0, ARENA.w, ARENA.h); x.save();
+  const seen = t => isOn(t, "Mesh"); x.fillStyle = k.bg; x.fillRect(0, 0, ARENA.w, ARENA.h); x.save();
   if (FX.shake) x.translate(Math.sin(FX.shake * 90) * 14 * FX.shake, Math.cos(FX.shake * 70) * 14 * FX.shake);
   x.strokeStyle = k.grid; x.lineWidth = 1; x.beginPath();
   for (let i = 40; i < ARENA.w; i += 40) { x.moveTo(i, 0); x.lineTo(i, ARENA.h); } for (let i = 40; i < ARENA.h; i += 40) { x.moveTo(0, i); x.lineTo(ARENA.w, i); } x.stroke();
@@ -365,7 +405,8 @@ function flat(x, w, k, font, o) {
   w.things.forEach(t => {
     if (!seen(t) || t.k === "zone") return; const y = lift(t); grow(t, y);
     x.fillStyle = tintCss(t) || k[t.k] || "#fff"; x.strokeStyle = k.ink; x.lineWidth = 2.5; x.beginPath();
-    if (t.k === "coin") { x.arc(t.x, y, 8, 0, 7); x.fill(); x.stroke(); }
+    if (t.own) drawShape(x, t, y);
+    else if (t.k === "coin") { x.arc(t.x, y, 8, 0, 7); x.fill(); x.stroke(); }
     else if (t.k === "enemy") { for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 9 : 15; x.lineTo(t.x + Math.cos(a) * r, y + Math.sin(a) * r); } x.closePath(); x.fill(); x.stroke(); }
     else if (t.k === "wall") { x.globalAlpha = solid(t) ? 1 : .35; x.fillRect(t.x - 20, y - 20, 40, 40); x.lineWidth = 1.5; x.strokeStyle = k.bg; x.strokeRect(t.x - 19, y - 19, 38, 38); x.globalAlpha = 1; }
     else if (t.k === "door") { x.globalAlpha = solid(t) ? 1 : .35; x.fillStyle = tintCss(t) || "#8a5a2f"; x.fillRect(t.x - 20, y - 20, 40, 40); x.lineWidth = 2; x.strokeStyle = "#16202e"; x.strokeRect(t.x - 19, y - 19, 38, 38); x.fillStyle = "#ffc42e"; x.arc(t.x, y - 2, 5, 0, 7); x.fill(); x.fillRect(t.x - 2, y, 4, 10); x.globalAlpha = 1; }
@@ -377,7 +418,7 @@ function flat(x, w, k, font, o) {
   });
   const p = w.player;
   if (seen(p)) { const y = lift(p); grow(p, y); x.fillStyle = FX.flash ? k.coin : tintCss(p) || k.player; x.beginPath(); x.arc(p.x, y - 5, 10, Math.PI, 0); x.arc(p.x, y + 6, 10, 0, Math.PI); x.closePath(); x.fill(); x.fillStyle = k.eye; x.fillRect(p.x - 1, y - 8, 10, 6); x.restore(); }
-  if (o.rings) [p, ...w.things].forEach(t => { if (!t.comps.Collider.on || t.k === "zone") return; x.strokeStyle = t.comps.Mesh.on ? "#1c9b57" : "#e0218a"; x.lineWidth = 1.5; x.beginPath(); if (solid(t)) { x.lineWidth = 2.5; x.strokeRect(t.x - 20 * t.size, t.y - 20 * t.size, 40 * t.size, 40 * t.size); return; } x.arc(t.x, t.y - t.z, (t.k === "player" ? 12 : SIZE[t.k]) * t.size, 0, 7); x.stroke(); });
+  if (o.rings) [p, ...w.things].forEach(t => { if (!isOn(t, "Collider") || t.k === "zone") return; x.strokeStyle = isOn(t, "Mesh") ? "#1c9b57" : "#e0218a"; x.lineWidth = 1.5; x.beginPath(); if (solid(t)) { x.lineWidth = 2.5; x.strokeRect(t.x - 20 * t.size, t.y - 20 * t.size, 40 * t.size, 40 * t.size); return; } x.arc(t.x, t.y - t.z, (t.k === "player" ? 12 : sizeOf(t)) * t.size, 0, 7); x.stroke(); });
   x.restore();
 }
 addEventListener("resize", () => { if (S.at === "game" && !playing) drawGame(); });
@@ -391,8 +432,8 @@ function homeStage() {
   const pop = (t, c) => { if (!calm.matches) for (let i = 0; i < 9; i++) { const a = Math.random() * 6.28, v = 40 + Math.random() * 80; FX.bits.push({x:t.x, y:t.y, y0:t.y, vx:Math.cos(a) * v, vy:Math.sin(a) * v, t:.5, c}); } };
   const top = () => { while (w.left < st.coins) spawn(w, "coin"); while (w.left > st.coins) { const t = w.things.find(o => o.k === "coin"); w.things = w.things.filter(o => o !== t); w.left--; } };
   const paintIt = () => {
-    const p = w.player, slim = innerWidth <= 760, side = innerWidth <= 1020 ? 0 : 1; paint(cv, w, {look:homeLook(), view:"3d", live:show3.on, exit:slim, ...(slim ? {} : {cam:[cx + 8 + 26 * side, 560 + p.y * .1, 232, cx - 26 * side, 92 + p.y * (side ? .06 : .3), 18], fov:36})});
-    const r3 = get3D(), [a, b] = r3 ? r3.spot(w.player.x, w.player.y, 66 + w.player.z) : [w.player.x, w.player.y - 28]; if (st.text) label(cv.getContext("2d"), st.text, Math.max(50, Math.min(430, a)), Math.max(14, b), slim ? 13 : 7, getComputedStyle(document.body).fontFamily);
+    const p = w.player, side = innerWidth <= 1020 ? 0 : 1; paint(cv, w, {look:homeLook(), view:"3d", live:show3.on, exit:false, cam:[cx + 8 + 26 * side, 560 + p.y * .1, 232, cx - 26 * side, 92 + p.y * (side ? .06 : .3), 18], fov:36});
+    const r3 = get3D(), [a, b] = r3 ? r3.spot(w.player.x, w.player.y, 66 + w.player.z) : [w.player.x, w.player.y - 28]; if (st.text) label(cv.getContext("2d"), st.text, Math.max(50, Math.min(430, a)), Math.max(14, b), 7, getComputedStyle(document.body).fontFamily);
     const n = `Score ${w.score}`; if (hud.textContent !== n) hud.textContent = n;
   };
   let t0 = performance.now(); const me = show3;
@@ -551,8 +592,8 @@ function renderResults() {
   main.innerHTML = `<div class="quiz">${examHtml()}<h1>You got ${n} of ${of}</h1><p class="note" style="font-size:1.1rem;margin-top:8px">${more ? `The test now has ${more} new questions. Take it again to try them.` : n === of ? "Every topic is secure. Your game is a good place to use them all." : "The topics below marked \"to revisit\" show where to practise next. A retake uses some different questions."}</p>
     <ul class="res">${Q().map((q, i) => `<li><b>${q.topic}</b><span>${m[i] == null ? "New question" : m[i] ? "Secure" : "To revisit"}</span>${m[i] ? "" : `<button class="btn" data-rv="${q.at || q.lv}">${q.at ? "Open the Bug lab" : `Open level ${q.lv + 1}`}</button>`}</li>`).join("")}</ul>
     <div class="bar"><button class="btn main" id="rSum">See my summary</button><button class="btn" id="again">Take it again</button>${S.exam === 1 && !testOpen(2) ? '<button class="btn" id="rCh2">Go on to chapter 2</button>' : ""}<button class="btn" id="rGame">Improve my game</button></div></div>`;
-  bindExam(); if ($("#rCh2")) $("#rCh2").onclick = () => { const k = LEVELS.findIndex((l, j) => j >= CH1 && !S.l[j].solved); S.open = Math.max(S.open, CH1); go(levelOpen(k) ? k : CH1); };
-  $$("[data-rv]").forEach(b => b.onclick = () => { if (b.dataset.rv === "bug") return openBug(null); const i = +b.dataset.rv; S.open = Math.max(S.open, i); go(i); });
+  bindExam(); if ($("#rCh2")) $("#rCh2").onclick = () => { const k = LEVELS.findIndex((l, j) => j >= CH1 && j < CH2 && !S.l[j].solved); S.open = Math.max(S.open, CH1); go(levelOpen(k) ? k : CH1); };
+  $$("[data-rv]").forEach(b => b.onclick = () => { if (b.dataset.rv === "bug") return openBug(null); const i = +b.dataset.rv; unlock(i); go(i); });
   $("#rSum").onclick = openSummary;
   $("#again").onclick = () => { T().tries++; T().i = 0; T().marks = []; go("test"); };
   $("#rGame").onclick = () => { S.openGame = true; go("game"); };
@@ -561,7 +602,7 @@ function renderResults() {
 
 /* ---------- Summary ---------- */
 /* The choices made on one block, in words, such as: at least 0 */
-const settingOf = (x, wires, ops) => [...x.ins.filter(p => p.num && !wires.some(w => w.endsWith(`>${x.id}.${p.id}`))).map(p => `${p.label} ${pinNum(x, p.id, ops)}`), x.ops && ops[x.id] ? (x.plain ? ops[x.id] : x.ops[ops[x.id]]) : "", (x.num && !wires.some(w => w.endsWith(">" + x.id + "." + x.num.pin))) || (x.ops && x.lit != null) ? numOf(x, ops) : "", x.text != null && !wires.some(w => w.endsWith(`>${x.id}.${x.pin}`)) ? `"${textOf(x, ops)}"` : ""].filter(b => b !== "").join(" ");
+const settingOf = (x, wires, ops) => [...x.ins.filter(p => p.num && !wires.some(w => w.endsWith(`>${x.id}.${p.id}`))).map(p => `${p.label} ${pinNum(x, p.id, ops)}`), ...x.ins.filter(p => p.typed != null && !wires.some(w => w.endsWith(`>${x.id}.${p.id}`))).map(p => `${p.label} ${show(pinVal(x, p.id, ops))}`), x.ops && ops[x.id] ? (x.plain ? ops[x.id] : x.ops[ops[x.id]]) : "", (x.num && !wires.some(w => w.endsWith(">" + x.id + "." + x.num.pin))) || (x.ops && x.lit != null) ? numOf(x, ops) : "", x.text != null && !wires.some(w => w.endsWith(`>${x.id}.${x.pin}`)) ? `"${textOf(x, ops)}"` : ""].filter(b => b !== "").join(" ");
 function describe(lv, wires, ops) {
   const out = [];
   lv.nodes.forEach(x => { const set = settingOf(x, wires, ops); if (set) out.push(`  - ${x.title} is set to ${set}`); });
@@ -572,6 +613,7 @@ function summaryText() {
   const out = ["State & Pins: session summary", ...(S.name.trim() ? ["Name: " + S.name.trim()] : []), "Date: " + new Date().toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"}), `Levels solved: ${solvedCount()} of ${LEVELS.length}`, ...CHAPTERS.map((c, i) => `  - Chapter ${i + 1}, ${c.name}: ${chapterDone(i)} of ${chapterSize(i)}`)];
   const g = S.game;
   if (g.played) { const m = goalsMet(g), more = m.slice(MAIN_GOALS).filter(Boolean).length; out.push(`Game goals met: ${m.slice(0, MAIN_GOALS).filter(Boolean).length} of ${MAIN_GOALS}`); if (more) out.push(`Game challenges met: ${more} of ${GOALS.length - MAIN_GOALS}`); }
+  if (builtMechs().length) out.push(`Mechanics built: ${builtMechs().map(r => r.name).join(", ")}`);
   if (bugsFixed()) out.push(`Bugs fixed: ${bugsFixed()} of ${BUGS.length}`);
   [1, 2].forEach(k => { const t = T(k); if (t.done) out.push(`Chapter ${k} test: ${t.done.marks.filter(Boolean).length} of ${t.done.marks.filter(x => x != null).length}${t.tries ? ` (best ${t.done.best}, attempt ${t.tries + (t.i ? 1 : 0)})` : ""}`); });
   LEVELS.forEach((lv, i) => {
@@ -588,9 +630,9 @@ function summaryText() {
   });
   if (g.played) {
     const c = g.cfg, ok = goalsMet(g);
-    out.push("", `MY GAME: ${c.title}`, `Settings: speed ${c.speed}, HP ${c.hp}, coins ${c.coins}, enemies ${c.enemies}, medkits ${c.medkits}, enemies ${c.chase ? "chase the player" : "wander"}`, ...c.rooms.map((r, i) => `Room ${i + 1}: ${Object.entries(MARKS).filter(([m]) => m !== "p" && m !== "x").map(([m, k]) => [r.split(m).length - 1, k]).filter(([n]) => n).map(([n, k]) => `${n} ${n === 1 ? k : MANY[k]}`).join(", ") || "empty"}`), ...(c.vars.length ? ["My variables:", ...c.vars.map(v => `  - ${v.name}: ${TYPES[v.type].name}${v.type === "ref" ? "" : ", starts at " + show(v.start)}`)] : []), ...(c.boxes.length ? ["Trigger boxes:", ...c.boxes.map((b, i) => `  - Box ${i + 1}: X ${b.x}, Y ${b.y}, ${b.w} wide, ${b.d} deep, ${b.show ? "visible" : "hidden"}`)] : []), "Goals:");
+    out.push("", `MY GAME: ${c.title}`, `Settings: speed ${c.speed}, HP ${c.hp}, coins ${c.coins}, enemies ${c.enemies}, medkits ${c.medkits}, enemies ${c.chase ? "chase the player" : "wander"}`, ...c.rooms.map((r, i) => `Room ${i + 1}: ${Object.entries(MARKS).filter(([m]) => m !== "p" && m !== "x").map(([m, k]) => [r.split(m).length - 1, k]).filter(([n]) => n).map(([n, k]) => `${n} ${n === 1 ? k : MANY[k]}`).concat(objsOf(c).map(o => [r.split(markOf(o.id)).length - 1, o]).filter(([n]) => n).map(([n, o]) => `${n} ${o.name}`)).join(", ") || "empty"}`), ...(objsOf(c).length ? ["Objects I made:", ...c.objs.map(o => `  - ${o.name}: ${["Transform", ...o.comps].join(", ")}`)] : []), ...(c.vars.length ? ["My variables:", ...c.vars.map(v => `  - ${v.name}: ${TYPES[v.type].name}${v.type === "ref" ? "" : ", starts at " + show(v.start)}`)] : []), ...(c.boxes.length ? ["Trigger boxes:", ...c.boxes.map((b, i) => `  - Box ${i + 1}: X ${b.x}, Y ${b.y}, ${b.w} wide, ${b.d} deep, ${b.show ? "visible" : "hidden"}`)] : []), "Goals:");
     GOALS.forEach((o, i) => { if (!o.more || ok[i]) out.push(`  - ${o.title}${o.more ? " (challenge)" : ""}: ${ok[i] ? "met" : "not met yet"}`); });
-    ruleKeys(c).forEach(k => { const r = g.rules[k]; if (r.wires.length) out.push(isFn(k) ? `Function, ${ruleName(c, k)}. ${startsOn(c, k)}:` : `Rule, ${RULES[k]}:`, ...describe(ruleLevel(k, r, c), r.wires, r.ops)); });
+    ruleKeys(c).forEach(k => { const r = g.rules[k]; if (r.wires.length) out.push(isFn(k) ? `Function, ${ruleName(c, k)}. ${startsOn(c, k)}:` : `Rule, ${ruleName(c, k)}:`, ...describe(ruleLevel(k, r, c), r.wires, r.ops)); });
     out.push("What did I improve, and why?", `  ${g.note.trim() || "(not answered yet)"}`);
   }
   if (bugsFixed()) out.push("", "BUGS I FOUND AND FIXED", ...BUGS.flatMap((b, i) => S.bugs[i] && S.bugs[i].solved ? [`  - ${b.title} (${b.kind.toLowerCase()}): ${b.why}`] : []));
@@ -633,7 +675,7 @@ function drawLecturer(confirming) {
     $("#yes").onclick = () => { S = Object.assign(blank(), {theme:S.theme, mute:S.mute, seen:[]}); goalShown = null; goalHint = {}; mt = null; drawLecturer(false); go("home"); };
     $("#no").focus();
   } else {
-    $$("[data-j]").forEach(b => b.onclick = () => { const i = +b.dataset.j; S.open = Math.max(S.open, i); S.l[i].skip = true; go(i); });
+    $$("[data-j]").forEach(b => b.onclick = () => { const i = +b.dataset.j; unlock(i); S.l[i].skip = true; go(i); });
     $("#jPlan").onclick = () => { plan = null; go("teach"); }; $("#jVote").onclick = () => go("vote"); $("#jHide").onclick = () => { showStaff(false); $("#homeBtn").focus(); }; $("#jClock").onchange = e => { startClock(+e.target.value); e.target.value = ""; };
     $("#jBug").onclick = () => { S.openBugs = true; openBug(null); };
     $("#jGame").onclick = () => { S.openGame = true; go("game"); };

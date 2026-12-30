@@ -8,18 +8,19 @@
                     wide as the page allows, and at least 800px tall.
   2. Offline:       copy the whole folder, then double-click index.html. It needs no internet, install or build step.
   3. As one file:   state-and-pins-one-file.html is the whole app in a single file. Use it for a shared drive, for
-                    Moodle or Canvas, or to paste into a page.
+                    Moodle or Canvas, or to paste into a page. It has everything except the 3D films.
 
   FILES
   index.html        this page: the notes, the header and the order that the files load in
   styles.css        colours, sizes and layout
-  levels.js         Data types, the pictures, and the 18 levels (LEVELS)
+  levels.js         Data types, the pictures, and the 28 levels (LEVELS)
   game-rules.js     What blocks do when they run, My Game's world, blocks, functions, goals, the arcade and sharing (BLOCKS, GOALS, ARCADE)
   engine-code.js    How a rule turns into a Blueprint and into Unity C#, and the outfits (HATS)
   lessons.js        Test questions, lessons, bugs, engine projects and lesson plans (QUIZ, LESSONS, BUGS, WORKS, DUELS, JAM, SESSIONS)
   screens.js        Saving, moving around, and every screen except My Game and the test
   my-game.js        The My Game editor: folders, functions, variables, the level editor and the canvas
   play.js           Drawing and playing the game, the tests, the summary and the lecturer controls
+  clips/            the 3D films for ten lessons and three chapter trailers. CLIPS, in lessons.js, holds their captions
   They share one set of names, and load in this order. After changing one, change the ?v= numbers at the bottom of this
   page too, so that browsers fetch the new copy. The one-file copy does not change by itself.
 
@@ -27,15 +28,26 @@
   Some embeds block browser storage. The app then still works, and tells learners to copy
   their summary before closing the page.
 
-  ROUTE:     the main menu explains the site. The arcade (eight finished games to play and open up) is
-             always available. Chapter 1 has ten levels, and chapter 2 has eight more on timers, references, loops
-             and other ideas that games lean on. Each chapter ends in its own test. "My Game" (learners program a small
-             playable game) opens after level 8.
-  MY GAME:   a browser above the blocks has four folders. Game holds Settings and Level, where learners draw up to four
-             rooms. Events has one rule for each event. Functions and Variables hold what learners make themselves.
+  ROUTE:     the main menu explains the site. The arcade (ten finished games to play and open up) is
+             always available. Chapter 1 has ten levels, and chapter 2 has eight more on timers, searching, states
+             and other ideas that games lean on. Each of these ends in its own test. "My Game" (learners program a small
+             playable game) opens after level 8. Chapter 3 opens at the same time. Its ten levels are optional and can
+             be done in any order: changing lists, random choices, And/Or/Not, clocks, copies, waves, trigger boxes,
+             line of sight, area effects and dialogue choices.
+             Each level ends with a way to use its idea in My Game (see MINE).
+  BASE GAME: My Game starts small on purpose. Extra events, objects, blocks and level pieces wait behind buttons that
+             say More, and nothing in there is needed for the ten main goals. MORE, MORE_OBS and BASIC decide what is extra.
+  MY GAME:   a browser above the blocks has five folders. Game holds Settings and Level, where learners draw up to four
+             rooms. Objects holds what the game is made of. Learners can make up to eight objects of their own, from
+             ready-made ones or from nothing. Each has components to add and remove, and its own events and functions.
+             Events has one rule for each event. Functions and Variables hold what the whole game shares.
              A function can start on an event, on a key, or from a Call block in any rule or in another function.
+             Learners choose its inputs: up to six, each with a name, a type and a default.
              Every rule can be read as a Blueprint and as Unity C#. The game shows in 3D or flat 2D. 3D needs WebGL
              and falls back to 2D.
+  MECHANICS: a book in My Game with thirteen mechanics, such as a dash, a shop, guards that can see and a boss fight. Each has
+             a question to think about, hints that open one at a time, a demo to play and open up, and the blocks with no
+             wires. The page tests what the game does, not which blocks were used, so any way of building it counts.
   BUG LAB:   broken versions of the levels. Learners make each bug happen, find the block to blame, then
              fix it. Each one opens when its level is solved.
   WARM-UP:   three questions from earlier levels, on the main menu. Anything a learner got wrong comes back first,
@@ -45,8 +57,8 @@
              projector, a timer, jumps to any part, links for your class, and a reset. This is not a password. It
              only keeps the controls out of learners' way.
   LINKS:     these need the page to be on a web address. They end in #level-3, #bug-2, #bug-lab, #arcade, #game,
-             #test, #test-2, #workshop, #two-ways, #jam or #lesson-1. A link opens that part, even if it is still locked.
-  LESSONS:   a lesson link shows learners a list of parts and an exit question. Lesson plans has eight ready to use,
+             #mechanics, #test, #test-2, #workshop, #two-ways, #jam or #lesson-1. A link opens that part, even if it is still locked.
+  LESSONS:   a lesson link shows learners a list of parts and an exit question. Lesson plans has ten ready to use,
              and lets you make your own. A link that you make holds the whole lesson, so nothing is stored online.
   WORKSHOP:  optional projects in Unreal Engine 5 and Unity 6. The first two show every step, the next three have gaps
              to fill, and the last two give a brief and hints.
@@ -55,21 +67,26 @@
              code cannot run anything on the page.
   CHECKING:  while a game runs, every block shows the value it last gave. If a variable is written every second and
              never changes, or a block has no signal, the app says so and points at the block (see coach()).
-  REWARDS:   each level, the Bug lab, the test and five arcade wins earn an outfit for the player. Outfits are
+  REWARDS:   each level, the Bug lab, the test, five arcade wins and five mechanics earn an outfit for the player. Outfits are
              for looks only, and none of them depend on speed or marks.
   LEARNING:  each level starts with short lessons on its new ideas. All of them stay available under
              "Block guide". Wrong answers explain the mistake behind them.
-  EDITING:   level content is in the LEVELS array, lessons in LESSONS, bugs in BUGS, game goals in GOALS,
-             test questions in QUIZ and QUIZ2, arcade games in ARCADE, outfits in HATS,
-             engine projects in WORKS, "two ways" questions in DUELS, jam cards in JAM, lesson plans in SESSIONS. A room is 96 letters, 12 for
+  FILMS:     many lessons open with a short film. Learners start it, pause it and drag through it. Where a computer
+             asks for less motion, it shows still pictures. The page draws most of them itself. Ten lessons and the
+             three chapter trailers use 3D films, which are silent video files in the clips folder. Their captions
+             are in CLIPS. If the folder is missing, those lessons open on "Try it" instead, and nothing breaks.
+  EDITING:   level content is in the LEVELS array, lessons in LESSONS, animations in FILMS and CLIPS, bugs in BUGS, game goals in GOALS,
+             test questions in QUIZ and QUIZ2, arcade games in ARCADE, mechanics in RECIPES, outfits in HATS,
+             engine projects in WORKS, "two ways" questions in DUELS, jam cards in JAM, lesson plans in SESSIONS,
+             ready-made objects in KITS and BUILT, and object shapes in SHAPES, SHAPE_ART and obModel. A room is 96 letters, 12 for
              each row, and MARKS says what each letter stands for.
 -->
 <html lang="en-GB">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=1280">
 <title>State &amp; Pins</title>
-<link rel="stylesheet" href="styles.css?v=96475104">
+<link rel="stylesheet" href="styles.css?v=f32df1e2">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the activity</a>
@@ -80,14 +97,16 @@
 <div id="clock" hidden></div>
 <dialog id="sum" aria-labelledby="sumH"></dialog>
 <dialog id="guide" aria-labelledby="guideH"></dialog>
+<dialog id="mech" aria-labelledby="mechH"></dialog>
+<dialog id="clip" aria-labelledby="clipH"></dialog>
 <dialog id="pop" aria-labelledby="popH"></dialog>
 
-<script src="levels.js?v=96475104"></script>
-<script src="game-rules.js?v=96475104"></script>
-<script src="engine-code.js?v=96475104"></script>
-<script src="lessons.js?v=96475104"></script>
-<script src="screens.js?v=96475104"></script>
-<script src="my-game.js?v=96475104"></script>
-<script src="play.js?v=96475104"></script>
+<script src="levels.js?v=f32df1e2"></script>
+<script src="game-rules.js?v=f32df1e2"></script>
+<script src="engine-code.js?v=f32df1e2"></script>
+<script src="lessons.js?v=f32df1e2"></script>
+<script src="screens.js?v=f32df1e2"></script>
+<script src="my-game.js?v=f32df1e2"></script>
+<script src="play.js?v=f32df1e2"></script>
 </body>
 </html>
