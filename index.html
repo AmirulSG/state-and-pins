@@ -19,9 +19,10 @@
   lessons.js        Test questions, lessons, bugs, engine projects and lesson plans (QUIZ, LESSONS, BUGS, WORKS, DUELS, JAM, SESSIONS)
   screens.js        Saving, moving around, and every screen except My Game and the test
   my-game.js        The My Game editor: folders, functions, variables, the level editor and the canvas
+  making.js         Where learners make sounds, colours, models and animations of their own for My Game
   sound.js          Every sound, loop and tune, and when they play in the films (SFX, LOOPS, TUNES)
   play.js           Drawing and playing the game, the tests, the summary and the lecturer controls
-  clips/            the 3D films for 45 lessons and three chapter trailers. CLIPS, in lessons.js, holds their captions
+  clips/            the 3D films for 51 lessons and three chapter trailers. CLIPS, in lessons.js, holds their captions
   images/           pictures for README.md, which introduces the project on GitHub
   They share one set of names, and load in this order. After changing one, change the ?v= numbers at the bottom of this
   page too, so that browsers fetch the new copy. The one-file copy does not change by itself.
@@ -44,9 +45,17 @@
              ready-made ones or from nothing. Each has components to add and remove, and its own events and functions.
              Events has one rule for each event. Functions and Variables hold what the whole game shares.
              A function can start on an event, on a key, or from a Call block in any rule or in another function.
+             Every object's page lists the ways to get a reference to it. A shot is called Bullet there, and only there.
+             A variable can be an Enum, with a list of names that the learner writes. It has a Switch with one route for each
+             name, for making state machines. The whole game can share one, or each object can have its own.
              Learners choose its inputs: up to six, each with a name, a type and a default.
              Every rule can be read as a Blueprint and as Unity C#. The game shows in 3D or flat 2D. 3D needs WebGL
              and falls back to 2D.
+  MAKING:    learners can also make their own things for the game, and all of it is optional. Sounds are built from five controls,
+             recorded, or brought in from a file. Colours are what an engine calls materials. Models are built from up to twelve
+             parts, or brought in from a .glb, .obj or .stl file, which the page makes simpler. Animations are lists of keys.
+             A recording never leaves the browser unless its maker shares the game. Limits are in MAX_MATS, MAX_PARTS,
+             MAX_ANIMS, MESH_TRIS and FILE_ALL.
   MECHANICS: a book in My Game with sixteen mechanics, such as a dash, a shop, guards that can see and a boss fight. Each has
              a question to think about, hints that open one at a time, a demo to play and open up, and the blocks with no
              wires. The page tests what the game does, not which blocks were used, so any way of building it counts.
@@ -59,12 +68,12 @@
              projector, a timer, jumps to any part, links for your class, and a reset. This is not a password. It
              only keeps the controls out of learners' way.
   LINKS:     these need the page to be on a web address. They end in #level-3, #bug-2, #bug-lab, #arcade, #game,
-             #mechanics, #test, #test-2, #workshop, #two-ways, #jam or #lesson-1. A link opens that part, even if it is still locked.
+             #mechanics, #test, #test-2, #workshop, #two-ways, #jam, #ideas or #lesson-1. A link opens that part, even if it is still locked.
   LESSONS:   a lesson link shows learners a list of parts and an exit question. Lesson plans has ten ready to use,
              and lets you make your own. A link that you make holds the whole lesson, so nothing is stored online.
   WORKSHOP:  optional projects in Unreal Engine 5 and Unity 6. The first two show every step, the next three have gaps
              to fill, and the last two give a brief and hints.
-  SHARING:   "Share my game" turns a game into a code or a link for classmates. It holds only the game and
+  SHARING:   "Share my game" turns a game into a code, a file or a link for classmates. It holds only the game and
              an optional "Made by" name. Games are checked block by block when they are opened, so a
              code cannot run anything on the page.
   CHECKING:  while a game runs, every block shows the value it last gave. If a variable is written every second and
@@ -72,12 +81,19 @@
   REWARDS:   each level, the Bug lab, the test, five arcade wins and five mechanics earn an outfit for the player. Outfits are
              for looks only, and none of them depend on speed or marks.
   LEARNING:  each level starts with short lessons on its new ideas. All of them stay available under
-             "Block guide". Wrong answers explain the mistake behind them.
+             "Block guide". Wrong answers explain the mistake behind them. NEEDS says which ideas each idea builds on, and
+             the idea map (#ideas) draws it. An idea that comes back in a later level is a short recap, not a second lesson.
+  SUPPORT:   three early levels build the first wires together with the learner (guide). "One step with me" shows the next
+             step from wherever the board is (nextStep). A value table shows each value as it changes. Lessons and film
+             captions can be read aloud where the browser has a voice.
+  STRETCH:   every level ends with a harder question about the same board (exp). Many are twists, where the goal changes and the
+             learner's first answer no longer works. Predictions ask how sure a learner is, and written answers can be compared
+             with another answer (MODEL).
   FILMS:     most lessons open with a short film. Learners start it, pause it and drag through it. Where a computer
-             asks for less motion, it shows still pictures. The page draws some of them itself. The other 45 lessons and the
+             asks for less motion, it shows still pictures. The page draws some of them itself. The other 51 lessons and the
              three chapter trailers use 3D films, which are video files in the clips folder. Their captions are in CLIPS.
              If the folder is missing, those lessons open on "Try it" instead, and nothing breaks.
-  SOUND:     the page makes every sound itself, so there are no sound files. The Sound button turns all of it off. SFX holds
+  SOUND:     the page makes every sound of its own, so there are no sound files. The Sound button turns all of it off. SFX holds
              the short sounds, LOOPS the ones that go on, TUNES the music, and CUES what is heard in each film. In My Game,
              the Sounds page lets learners make sounds and a tune of their own, and save them as WAV files.
   EDITING:   level content is in the LEVELS array, lessons in LESSONS, animations in FILMS and CLIPS, bugs in BUGS, sounds in SFX, game goals in GOALS,
@@ -92,7 +108,7 @@
 <meta name="viewport" content="width=1280">
 <title>State &amp; Pins</title>
 <meta name="description" content="Learn the logic behind games by wiring blocks, playing the result and building your own small game. Free, with no install or sign-up, and every rule can be read as Unreal Blueprints and Unity C#.">
-<link rel="stylesheet" href="styles.css?v=a7ce5b6c">
+<link rel="stylesheet" href="styles.css?v=7a9b9bd6">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the activity</a>
@@ -106,14 +122,16 @@
 <dialog id="mech" aria-labelledby="mechH"></dialog>
 <dialog id="clip" aria-labelledby="clipH"></dialog>
 <dialog id="pop" aria-labelledby="popH"></dialog>
+<dialog id="maker" aria-labelledby="makerH"></dialog>
 
-<script src="levels.js?v=a7ce5b6c"></script>
-<script src="game-rules.js?v=a7ce5b6c"></script>
-<script src="engine-code.js?v=a7ce5b6c"></script>
-<script src="lessons.js?v=a7ce5b6c"></script>
-<script src="screens.js?v=a7ce5b6c"></script>
-<script src="my-game.js?v=a7ce5b6c"></script>
-<script src="sound.js?v=a7ce5b6c"></script>
-<script src="play.js?v=a7ce5b6c"></script>
+<script src="levels.js?v=7a9b9bd6"></script>
+<script src="game-rules.js?v=7a9b9bd6"></script>
+<script src="engine-code.js?v=7a9b9bd6"></script>
+<script src="lessons.js?v=7a9b9bd6"></script>
+<script src="screens.js?v=7a9b9bd6"></script>
+<script src="my-game.js?v=7a9b9bd6"></script>
+<script src="making.js?v=7a9b9bd6"></script>
+<script src="sound.js?v=7a9b9bd6"></script>
+<script src="play.js?v=7a9b9bd6"></script>
 </body>
 </html>

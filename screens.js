@@ -3,8 +3,8 @@
 /* ---------- Saved progress ---------- */
 const KEY = "state-and-pins-v3";
 let canSave = true;
-const blank = () => ({theme:null, mute:false, gameIntro:false, level:0, at:"home", open:0, openGame:false, openTest:false, openTest2:false, exam:1, chap:0, eng:"ue", work:{}, workId:null, duel:{}, duelAt:null, jam:null, lesson:null, tickets:[], name:"", hat:null, seen:null, arcade:{}, asks:{}, warm:null, bugs:{}, bug:null, openBugs:false, guest:null, kept:null, allBlocks:false, idea:null, mech:{}, build:null, game:blankGame(), test:{tries:0, i:0, marks:[], done:null}, test2:{tries:0, i:0, marks:[], done:null},
-  l:LEVELS.map(() => ({stage:"learn", card:0, learnt:false, guess:null, solved:false, skip:false, wires:null, parts:null, ops:{}, built:null, exp:false, hints:0, match:null, just:"", refl:""}))});
+const blank = () => ({theme:null, mute:false, gameIntro:false, level:0, at:"home", open:0, openGame:false, openTest:false, openTest2:false, exam:1, chap:0, eng:"ue", work:{}, workId:null, duel:{}, duelAt:null, jam:null, lesson:null, tickets:[], name:"", hat:null, seen:null, arcade:{}, asks:{}, warm:null, bugs:{}, bug:null, openBugs:false, guest:null, kept:null, allBlocks:false, idea:null, mech:{}, build:null, mapAt:null, trace:false, voice:false, game:blankGame(), test:{tries:0, i:0, marks:[], done:null}, test2:{tries:0, i:0, marks:[], done:null},
+  l:LEVELS.map(() => ({stage:"learn", card:0, learnt:false, guess:null, solved:false, skip:false, wires:null, parts:null, ops:{}, built:null, exp:false, hints:0, fails:0, sure:0, got:null, match:null, just:"", refl:""}))});
 let S = blank();
 try {
   const raw = localStorage.getItem(KEY);
@@ -43,7 +43,7 @@ sys.addEventListener("change", setTheme); setTheme();
 const $ = (q, el) => (el || document).querySelector(q), $$ = (q, el) => [...(el || document).querySelectorAll(q)];
 const main = $("#main");
 let L, D;                                   // the board on screen, and the learner's saved wires for it
-let picked = null, sim = null, pos = -1, timer = null, drag = null, justDragged = false, watcher = null;
+let picked = null, sim = null, pos = -1, timer = null, drag = null, justDragged = false, watcher = null, assist = null;   // assist: the one step that a learner has asked for help with
 
 const solvedCount = () => S.l.filter(d => d.solved).length;
 const gameOpen = () => S.openGame || S.l.slice(0, CORE).every(d => d.solved);
@@ -54,7 +54,7 @@ const testOpen = (k = 1) => k === 2 ? S.openTest2 || !!S.test2.done || chapterDo
 const stageOpen = s => s === "learn" || (s === "predict" ? D.learnt || D.guess != null || D.skip || D.solved : 0) || (s === "build" ? D.guess != null || D.skip || D.solved : D.solved);
 
 function go(where, stage) {
-  stopRun(); stopGame(); picked = null; gameErr = null;
+  stopRun(); stopGame(); stopTalk(); picked = null; gameErr = null; assist = null;
   if (typeof where === "number") { S.at = "level"; S.level = where; S.chap = chapterOf(where); if (stage) S.l[where].stage = stage; }
   else S.at = where === "guest" ? "game" : where;
   if (where !== "guest") S.guest = null;
@@ -72,7 +72,7 @@ function render() {
   if (S.at === "test") return renderTest();
   if (S.at === "bug") return S.bug == null ? renderBugs() : renderBug();
   if (S.at === "warm") return renderWarm();
-  const page = {work:renderWork, duel:renderDuel, jam:renderJam, lesson:renderLesson, teach:renderTeach, vote:renderVote}[S.at]; if (page) return page();
+  const page = {work:renderWork, duel:renderDuel, jam:renderJam, lesson:renderLesson, teach:renderTeach, vote:renderVote, map:renderMap}[S.at]; if (page) return page();
   L = LEVELS[S.level]; D = S.l[S.level];
   const real = ref => { const [a, b] = ref.split("."), n = nodeIn(L, a); return n && n.ins.concat(n.outs).some(p => p.id === b); };
   D.wires = (D.wires || L.start).filter(w => w.split(">").every(real));   // ignore damaged or out-of-date saves
@@ -83,7 +83,7 @@ function render() {
     <nav aria-label="Steps in this level"><ol class="stages">${[["learn","Learn"],["predict","Predict"],["build","Build"],["reflect","Reflect"]].map(([k, t]) =>
       `<li><button data-stage="${k}" ${D.stage === k ? 'aria-current="step"' : ""} ${stageOpen(k) ? "" : "disabled"}>${t}</button></li>`).join("")}</ol></nav></div><div id="stage"></div>`;
   $$("[data-stage]").forEach(b => b.onclick = () => go(S.level, b.dataset.stage));
-  ({learn:renderLearn, predict:renderPredict, build:renderBuild, reflect:renderReflect})[D.stage]();
+  ({learn:() => renderLearn(), predict:renderPredict, build:renderBuild, reflect:renderReflect})[D.stage]();
 }
 
 function renderTop() {
@@ -145,7 +145,7 @@ function renderHome() {
 {
     score += 1;
 }</code></pre></figure></div></section>
-    <section class="sect" id="levels" aria-labelledby="levH"><h2 id="levH" tabindex="-1">Choose a level</h2><p class="note">${n} of ${LEVELS.length} solved. Each level opens the next. Chapter 3 opens together with My Game.</p>
+    <section class="sect" id="levels" aria-labelledby="levH"><h2 id="levH" tabindex="-1">Choose a level</h2><p class="note">${n} of ${LEVELS.length} solved. Each level opens the next. Chapter 3 opens together with My Game. <button class="link" id="mapBtn">See how the ideas fit together</button></p>
       ${CHAPTERS.map((c, ci) => `<div class="chapt"><h3>Chapter ${ci + 1}: ${c.name}</h3><p>${c.is}</p><b>${chapterDone(ci)} of ${chapterSize(ci)}</b><button class="link" data-tr="${ci}" aria-label="Watch the trailer for chapter ${ci + 1}">Watch the trailer</button></div>
       <ol class="lvs">${LEVELS.map((l, k) => { if (chapterOf(k) !== ci) return ""; const o = levelOpen(k), d = S.l[k].solved; return `<li><button data-lv="${k}" ${o ? "" : "disabled"} class="${d ? "done" : ""}"><svg class="scene" viewBox="${l.type === "parts" ? "0 0 220 110" : "0 0 300 128"}" aria-hidden="true">${l.type === "parts" ? partPreview("player", ["Mesh","Collider","Movement","Health"]) : l.scene(l.cases[0].init)}</svg><b>${k + 1}. ${esc(l.title)}</b><span>${esc(l.concept)}</span><i>${d ? "Solved" : o ? (S.l[k].learnt ? "In progress" : "Open") : `Opens after level ${ci === 2 ? CORE : k}`}</i></button></li>`; }).join("")}</ol>`).join("")}</section>
     <section class="sect" aria-labelledby="moreH"><h2 id="moreH" tabindex="-1">Take it further</h2><p class="note">None of this is needed for the levels or the tests.</p>
@@ -157,6 +157,7 @@ function renderHome() {
   $(".mm").onkeydown = e => { const l = $$("[data-m]:not(:disabled)"), at = l.indexOf(document.activeElement), d = {ArrowDown:1, ArrowUp:-1}[e.key]; if (d) { e.preventDefault(); l[(at + d + l.length) % l.length].focus(); } };
   $$("[data-lv]").forEach(b => b.onclick = () => go(+b.dataset.lv));
   $$("[data-tr]").forEach(b => b.onclick = () => openTrailer(+b.dataset.tr));
+  $("#mapBtn").onclick = () => go("map");
   $$("[data-hat]").forEach(b => b.onclick = () => { S.hat = b.dataset.hat || null; save(); $$("[data-hat]").forEach(x => x.setAttribute("aria-pressed", x === b)); sfx("appear"); });
   drawHats(); homeStage();
 }
@@ -168,7 +169,7 @@ const homeLook = () => dark() ? "night" : "meadow";
 /* Draws one still picture with the shared 3D canvas, then copies it on to a small one. */
 function still(cv, w, o) {
   const r3 = o.view === "2d" ? null : get3D(), x = cv.getContext("2d");
-  if (!r3) { x.setTransform(cv.width / ARENA.w, 0, 0, cv.width / ARENA.w, 0, 0); return flat(x, w, LOOKS[o.look], "sans-serif", o); }
+  if (!r3) { x.setTransform(cv.width / ARENA.w, 0, 0, cv.width / ARENA.w, 0, 0); return flat(x, w, lookOf(o.look, w.cfg), "sans-serif", o); }
   r3.draw(w, Object.assign({size:Math.round(cv.height * 1.5)}, o)); const g = r3.canvas; x.setTransform(1, 0, 0, 1, 0, 0); x.drawImage(g, (g.width - g.height * cv.width / cv.height) / 2, 0, g.height * cv.width / cv.height, g.height, 0, 0, cv.width, cv.height);
 }
 const alone = () => ({player:thing("player", 240, 160), things:[], over:null});
@@ -196,11 +197,12 @@ function renderArcade() {
   document.title = "Arcade | State & Pins";
   main.innerHTML = `<div class="arc"><h1>Arcade</h1><p class="brief">Ten small games, built from the same blocks you learn here. One variable runs each of them. Play it, look inside, then change it. You cannot break anything.</p>
     <ul class="cabs">${ARCADE.map(a => { const b = S.arcade[a.id] || {}; return `<li><canvas width="720" height="480" data-shot="${a.id}" aria-hidden="true"></canvas><div class="cab"><h2>${a.cfg.title}</h2><p>${esc(a.how)}</p>
-      <p class="runs t-${a.type}">${glyph(a.type)}<span>Run by <b>${a.runs}</b>, ${/^[IO]/.test(TYPES[a.type].name) ? "an" : "a"} ${TYPES[a.type].name}</span></p><div class="bar"><button class="btn main" data-ar="${a.id}" aria-label="Play ${a.cfg.title}">Play</button><span class="note">${b.time != null ? `Won in ${b.time} s` : b.score != null ? `Best score ${b.score}` : ""}</span></div></div></li>`; }).join("")}
-      <li class="swap"><div class="cab"><h2>Play a classmate's game</h2><p>Ask them for the code from <b>Share my game</b>, then paste it here. It opens as a copy, so you can look inside and change it.</p>
-        <label for="codeIn">Game code</label><textarea id="codeIn" spellcheck="false" autocomplete="off" placeholder="SP1-"></textarea><div class="bar"><button class="btn main" id="codeGo">Open the game</button></div><p class="varmsg" id="codeMsg" role="alert"></p></div></li></ul></div>`;
+      <p class="runs t-${a.type}">${glyph(a.type)}<span>Run by <b>${a.runs}</b>, ${/^[IOE]/.test(TYPES[a.type].name) ? "an" : "a"} ${TYPES[a.type].name}</span></p><div class="bar"><button class="btn main" data-ar="${a.id}" aria-label="Play ${a.cfg.title}">Play</button><span class="note">${b.time != null ? `Won in ${b.time} s` : b.score != null ? `Best score ${b.score}` : ""}</span></div></div></li>`; }).join("")}
+      <li class="swap"><div class="cab"><h2>Play a classmate's game</h2><p>Ask them for the code or the file from <b>Share my game</b>, then paste it or open it here. It opens as a copy, so you can look inside and change it.</p>
+        <label for="codeIn">Game code</label><textarea id="codeIn" spellcheck="false" autocomplete="off" placeholder="SP1-"></textarea><div class="bar"><button class="btn main" id="codeGo">Open the game</button><button class="btn" id="codeFile">Open a file</button><input type="file" id="codePick" accept=".txt,text/plain" hidden></div><p class="varmsg" id="codeMsg" role="alert"></p></div></li></ul></div>`;
   $$("[data-shot]").forEach(cv => { const a = ARCADE.find(x => x.id === cv.dataset.shot), g = arcadeGame(a), w = makeWorld(g.cfg); still(cv, w, {look:g.cfg.look, cam:[240, 520, 330, 240, 128, 0], fov:38}); });
   $$("[data-ar]").forEach(b => b.onclick = () => openGuest(b.dataset.ar));
+  $("#codeFile").onclick = () => $("#codePick").click(); $("#codePick").onchange = async e => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; if (f.size > 1e6) { $("#codeMsg").textContent = "That file is too big to be a game."; return; } $("#codeIn").value = await f.text(); $("#codeGo").click(); };
   $("#codeGo").onclick = () => {
     const t = $("#codeIn").value.trim(), got = t && unpackGame(t);
     if (got) return openGuest(null, got.game, got.by);
@@ -231,24 +233,29 @@ function openShare() {
   if (playing) { stopGame(); refresh(); }
   const d = $("#pop"), g = S.game; d.className = ""; d.onclose = null;
   d.innerHTML = `<h2 id="popH">Share ${esc(g.cfg.title)}</h2><p>Copy this code and send it to a classmate. They paste it into the arcade to play your game, look inside it and change their own copy.</p>
-    <label for="by">Made by (optional, and anyone with the code can see it)</label><input class="txt" id="by" maxlength="24" autocomplete="off" value=""><label for="codeOut">Game code</label><textarea id="codeOut" readonly spellcheck="false"></textarea>
-    <div class="row"><button class="btn main" id="codeCopy">Copy the code</button>${canLink ? '<button class="btn" id="linkCopy">Copy a link</button>' : ""}<button class="btn" id="popNo">Close</button><span role="status" id="codeSaid"></span></div>`;
-  const fill = () => { $("#codeOut").value = packGame(g, $("#by").value.trim()); $("#codeSaid").textContent = ""; }; fill(); $("#by").oninput = fill;
+    <label for="by">Made by (optional, and anyone with the code can see it)</label><input class="txt" id="by" maxlength="24" autocomplete="off" value=""><p class="note" id="codeLong" hidden></p><label for="codeOut">Game code</label><textarea id="codeOut" readonly spellcheck="false"></textarea>
+    <div class="row"><button class="btn main" id="codeCopy">Copy the code</button><button class="btn" id="codeSave">Save as a file</button>${canLink ? '<button class="btn" id="linkCopy">Copy a link</button>' : ""}<button class="btn" id="popNo">Close</button><span role="status" id="codeSaid"></span></div>`;
+  const fill = () => { const c = $("#codeOut").value = packGame(g, $("#by").value.trim()), long = c.length > 12000; $("#codeSaid").textContent = ""; $("#codeLong").hidden = !long; if (long) $("#codeLong").textContent = `This code is ${Math.round(c.length / 1000)} thousand letters long, because models and recorded sounds need a lot of numbers. A file is easier to send.`; if ($("#linkCopy")) $("#linkCopy").hidden = long; }; fill(); $("#by").oninput = fill;
+  $("#codeSave").onclick = () => { saveText((g.cfg.title.replace(/[^\w -]/g, "").trim() || "my game") + ".txt", $("#codeOut").value); $("#codeSaid").textContent = "Saved. It is in your Downloads folder."; };
   $("#popNo").onclick = () => d.close(); $("#codeCopy").onclick = async () => { const ok = await copyFrom($("#codeOut")); $("#codeSaid").textContent = ok ? "Copied. Paste it into a message." : "Your browser blocked copying. The code is selected, so press Ctrl+C (Cmd+C on a Mac)."; };
   if ($("#linkCopy")) $("#linkCopy").onclick = async () => $("#codeSaid").textContent = await copyText(linkTo("play=" + $("#codeOut").value)) ? "Copied. The link is long, so if an app cuts it short, send the code." : "Your browser blocked copying. Send the code instead.";
   d.showModal();
 }
+function saveText(name, text) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type:"text/plain"})); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
 async function copyText(text) { const a = document.createElement("textarea"); a.value = text; a.style.cssText = "position:fixed;opacity:0"; ($("dialog[open]") || document.body).append(a); const ok = await copyFrom(a); a.remove(); return ok; }
 async function copyFrom(t) {
   try { await navigator.clipboard.writeText(t.value); return true; }
   catch (e) { t.focus(); t.select(); try { return document.execCommand("copy"); } catch (x) { return false; } }
 }
 
+const SURE = ["", "Just guessing", "Fairly sure", "Certain"];
 function renderPredict() {
   const p = L.predict;
   $("#stage").innerHTML = `<section class="focus"><h2>${esc(p.q)}</h2><p class="note">A guess is fine. You will find out by building it.</p>
-    <div class="opts">${mixed(p.q, p.opts.length).map(i => `<button aria-pressed="${D.guess === i}" data-o="${i}">${esc(p.opts[i])}</button>`).join("")}</div></section>`;
-  $$("[data-o]").forEach(b => b.onclick = () => { D.guess = +b.dataset.o; go(S.level, "build"); });
+    <div class="opts">${mixed(p.q, p.opts.length).map(i => `<button aria-pressed="${D.guess === i}" data-o="${i}">${esc(p.opts[i])}</button>`).join("")}</div>
+    <div class="sure" id="sure" ${D.guess == null ? "hidden" : ""}><h3 id="sureH">How sure are you?</h3><div class="row" role="group" aria-labelledby="sureH">${[1, 2, 3].map(i => `<button class="btn" aria-pressed="${D.sure === i}" data-su="${i}">${SURE[i]}</button>`).join("")}</div></div></section>`;
+  $$("[data-o]").forEach(b => b.onclick = () => { D.guess = +b.dataset.o; save(); $$("[data-o]").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#sure").hidden = false; $('[data-stage="build"]').disabled = false; $("#sure").scrollIntoView({block:"nearest"}); });
+  $$("[data-su]").forEach(b => b.onclick = () => { D.sure = +b.dataset.su; go(S.level, "build"); });
 }
 
 function renderReflect() {
@@ -256,17 +263,29 @@ function renderReflect() {
   if (last || half) S.openGame = true; if (end1) S.openTest = true; if (end2) S.openTest2 = true;
   const f = (id, q, v) => `<div class="field"><label for="${id}">${esc(q[0])}</label><p class="note" id="${id}N">${esc(q[1])}</p><textarea id="${id}" aria-describedby="${id}N">${esc(v)}</textarea></div>`;
   $("#stage").innerHTML = `<section class="focus"><h2>Put it in your own words</h2><p class="note">One or two sentences each. They go into your summary, ready for your coursework or blog.</p>
-    ${f("just", L.just, D.just)}${f("refl", L.reflect, D.refl)}
+    ${f("just", L.just, D.just)}<div id="other"></div>${f("refl", L.reflect, D.refl)}
     ${gameOpen() ? `<div class="mine"><h3>Use it in your own game</h3><p>${esc(MINE[i][1])}</p><button class="btn" id="mineBtn">Try it in My Game</button></div>` : ""}
     <div class="bar"><button class="btn main" id="nextBtn">${end1 ? "Take the test" : end2 ? "Take the chapter 2 test" : end3 ? "Back to the main menu" : "Go to level " + (i + 2)}</button>${last ? `<button class="btn" id="chapNow">Start chapter ${end1 ? 2 : 3}: ${CHAPTERS[end1 ? 1 : 2].name}</button>` : ""}${half ? `<button class="btn" id="extNow">See chapter 3: ${CHAPTERS[2].name}</button><span class="note">My Game is open now, and so is chapter 3, which is full of ideas for it. Two more levels open the test.</span>` : ""}</div>${(() => { const w = WORKS.find(x => x.lv === i), d = DUELS.findIndex(x => x.lv === i); return w || d > -1 ? `<p class="note">Want more on this? ${w ? `<button class="link" id="toWork">Build it in ${ENG[S.eng]}: ${esc(w.title.toLowerCase())}</button>` : ""} ${d > -1 ? `<button class="link" id="toDuel">Two ways to build it: ${esc(DUELS[d].title)}</button>` : ""}</p>` : ""; })()}</section>`;
   if ($("#toWork")) $("#toWork").onclick = () => openWork(WORKS.find(x => x.lv === i).id); if ($("#toDuel")) $("#toDuel").onclick = () => openDuel(DUELS.findIndex(x => x.lv === i));
-  $("#just").oninput = e => { D.just = e.target.value; save(); };
+  $("#just").oninput = e => { D.just = e.target.value; save(); drawOther(); }; drawOther();
   $("#refl").oninput = e => { D.refl = e.target.value; save(); };
   $("#nextBtn").onclick = () => last ? openTest(end2 ? 2 : 1) : end3 ? go("home") : go(i + 1); if (last) $("#chapNow").onclick = () => go(i + 1);
   if (last || half) renderTop(); if (half) $("#extNow").onclick = () => { S.chap = 2; go(CH2); };
   if ($("#mineBtn")) $("#mineBtn").onclick = () => { S.idea = i; go("game"); openTab(MINE[i][0]); };
 }
 
+/* Learners write first. Then they can read another answer, and check their own against the two points that it makes. */
+function drawOther() {
+  const el = $("#other"), [text, pts] = MODEL[S.level], n = D.just.trim().length;
+  if (D.got) {
+    if (el.dataset.open) return; el.dataset.open = 1;
+    el.innerHTML = `<section class="other" aria-labelledby="otH"><h3 id="otH">Another good answer</h3><p>${esc(text)}</p><fieldset><legend>Which of these does your answer say?</legend>${pts.map((t, i) => `<label><input type="checkbox" data-got="${i}" ${D.got[i] ? "checked" : ""}> ${esc(t[0].toUpperCase() + t.slice(1))}</label>`).join("")}</fieldset><p class="note" id="otSay" role="status"></p></section>`;
+    const tell = () => $("#otSay").textContent = D.got.every(Boolean) ? "Yours covers both. Does it say anything that this one misses?" : "Add what is missing to your answer above, in your own words.";
+    $$("[data-got]", el).forEach(c => c.onchange = () => { D.got[+c.dataset.got] = c.checked; save(); tell(); }); return tell();
+  }
+  if (!$("#otBtn")) { el.innerHTML = '<div class="bar"><button class="btn" id="otBtn">Compare with another answer</button><span class="note" id="otWhy"></span></div>'; $("#otBtn").onclick = () => { D.got = [false, false]; save(); drawOther(); const h = $("#otH"); h.tabIndex = -1; h.focus({preventScroll:true}); }; }
+  $("#otBtn").disabled = n < 25; $("#otWhy").textContent = n < 25 ? "Write your own first." : "";
+}
 /* ---------- Bug lab: screens ----------
    Three steps, in the order a programmer works: make the bug happen, find the block to blame, fix it. Until the
    block is found, a failed test says only that something is wrong, never where. */
@@ -579,7 +598,7 @@ function follow() {
   let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch (e) { return false; }
   const les = /^lesson-(\d+)$/.exec(h), less = les ? SESSIONS[les[1] - 1] && ofSession(les[1] - 1) : h.startsWith("lesson=") ? unpackLesson(h.slice(7)) : null;
   const [, part, num] = /^(level|bug)-(\d+)$/.exec(h) || [], i = num - 1, game = h.startsWith("play=") ? unpackGame(h.slice(5)) : null;
-  if (!(part === "level" ? LEVELS[i] : part === "bug" ? BUGS[i] : ["arcade","bug-lab","game","mechanics","test","test-2","workshop","two-ways","jam"].includes(h) || h.startsWith("play=") || less)) return false;
+  if (!(part === "level" ? LEVELS[i] : part === "bug" ? BUGS[i] : ["arcade","bug-lab","game","mechanics","test","test-2","workshop","two-ways","jam","ideas"].includes(h) || h.startsWith("play=") || less)) return false;
   try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* some embeds do not allow this */ }
   $$("dialog[open]").forEach(d => d.close());
   if (part === "level") { unlock(i); go(i); }
@@ -589,6 +608,7 @@ function follow() {
   else if (h === "workshop") openWork(null);
   else if (h === "two-ways") openDuel(null);
   else if (h === "jam") go("jam");
+  else if (h === "ideas") go("map");
   else if (h === "bug-lab") openBug(null);
   else if (h === "game") { S.openGame = true; go("game"); }
   else if (h === "mechanics") { S.openGame = S.gameIntro = true; go("game"); openMech(); }
@@ -598,6 +618,73 @@ function follow() {
   return true;
 }
 addEventListener("hashchange", follow);
+
+/* ---------- Links between ideas ---------- */
+const chip = (k, extra) => `<button class="idea ${LESSONS[k].type ? "t-" + LESSONS[k].type : ""}" data-idea="${k}" ${extra || ""}>${LESSONS[k].type ? glyph(LESSONS[k].type) : ""}${esc(LESSONS[k].name)}</button>`;
+const metIdea = k => taughtAt(k).some(i => S.l[i].learnt || S.l[i].solved) || !!S.asks[k], usedIdea = k => taughtAt(k).some(i => S.l[i].solved);
+/* In a level, only what the idea builds on. In the Block guide, where it leads as well, and where to practise it. */
+function linksHtml(k, full) {
+  const back = NEEDS[k] || [], on = leadsTo(k), use = full ? placesFor(k) : [];
+  const line = (t, l) => l.length ? `<p class="ideas"><span>${t}</span>${l.map(x => chip(x)).join("")}</p>` : "";
+  return `<div class="linked">${line("Builds on", back)}${full ? line("Leads to", on) + (use.length ? `<p class="ideas"><span>Practise it in</span>${use.map(([, t], i) => `<button class="idea" data-place="${i}">${esc(t)}</button>`).join("")}</p>` : "") : ""}</div>`;
+}
+/* Everywhere an idea is put to work that this learner can open now. */
+function placesFor(k) {
+  const l = LEVELS.flatMap((x, i) => LEARN[i].includes(k) && levelOpen(i) ? [[() => go(i), `Level ${i + 1}: ${x.title}`]] : []), lv = taughtAt(k), b = BUGS.flatMap((x, i) => lv.includes(x.lv) && bugOpen(i) ? [[() => openBug(i), `Bug: ${x.title}`]] : []);
+  return l.concat(b, gameOpen() ? RECIPES.filter(r => r.need.includes(k)).map(r => [() => { S.gameIntro = true; go("game"); openMech(r.id); }, `Mechanic: ${r.name}`]) : [], WORKS.filter(w => lv.includes(w.lv)).map(w => [() => openWork(w.id), `Project: ${w.title}`]));
+}
+function bindLinks(k, el) {
+  $$("[data-idea]", el).forEach(b => b.onclick = () => openGuide(b.dataset.idea));
+  const use = placesFor(k); $$("[data-place]", el).forEach(b => b.onclick = () => { $$("dialog[open]").forEach(d => d.close()); use[+b.dataset.place][0](); });
+}
+/* An idea from an earlier level comes back as one line and a question, not as the whole lesson again. */
+const metBefore = k => taughtAt(k).find(i => i !== S.level && (S.l[i].learnt || S.l[i].solved));
+function recapHtml(k) {
+  const x = LESSONS[k];
+  return `<div class="recap"><h2 class="lh ${x.type ? "t-" + x.type : ""}">${x.type ? glyph(x.type) : ""}${esc(x.name)}</h2><p class="is">${esc(x.is)}</p><p>You met this in level ${metBefore(k) + 1}, so here is a quick check in place of the whole lesson.</p>${askHtml(k)}<button class="link" id="recapAll">Show me the whole lesson again</button></div>`;
+}
+
+/* ---------- The idea map ----------
+   Every idea in one place, in the same groups as the Block guide. Choosing one shows what it rests on, what it leads to and where to use it. */
+function renderMap() {
+  document.title = "Idea map | State & Pins";
+  const all = Object.keys(LESSONS), k = LESSONS[S.mapAt] ? S.mapAt : LEARN[nextLevel()][0], x = LESSONS[k], under = restsOn(k), over = leadsTo(k), how = i => usedIdea(i) ? "used" : metIdea(i) ? "met" : "new", say = {used:"used in a level you solved", met:"met", new:"not met yet"};
+  main.innerHTML = `<div class="imap"><div class="lvl"><div><div class="ttl"><h1>Idea map</h1><p class="concept">${all.filter(usedIdea).length} of ${all.length} ideas used</p></div><p class="brief">Nothing here stands alone. Choose an idea to see what it is built from, what it leads to, and where you can use it.</p></div></div>
+    <div class="mapgrid"><div class="strands" id="strands"><svg id="mapWires" aria-hidden="true"></svg>${GROUPS.map(g => `<section aria-label="${g}"><h2>${g}</h2><div>${all.filter(i => LESSONS[i].group === g).map(i => `<button class="idea ${how(i)} ${LESSONS[i].type ? "t-" + LESSONS[i].type : ""} ${i === k ? "at" : under.has(i) ? "under" : over.includes(i) ? "over" : ""}" data-mi="${i}" ${i === k ? 'aria-current="true"' : ""}>${LESSONS[i].type ? glyph(LESSONS[i].type) : ""}${esc(LESSONS[i].name)}<span class="vh">, ${say[how(i)]}${under.has(i) ? `, ${x.name} rests on this` : over.includes(i) ? `, builds on ${x.name}` : ""}</span></button>`).join("")}</div></section>`).join("")}
+      <p class="note mapkey"><span><i class="idea used"></i>Used in a level you solved</span><span><i class="idea met"></i>Met</span><span><i class="idea new"></i>Not met yet</span></p></div>
+    <aside class="mapside" aria-live="polite"><h2>${esc(x.name)}</h2><p class="is">${esc(x.is)}</p>${linksHtml(k, true)}<div class="bar"><button class="btn main" id="mapOpen">Open the lesson</button><button class="btn" id="mapHome">Back to the levels</button></div></aside></div></div>`;
+  const pickIdea = i => { S.mapAt = i; save(); const y = scrollY; renderMap(); window.scrollTo({top:y, behavior:"instant"}); $(`[data-mi="${i}"]`).focus({preventScroll:true}); };
+  $$("[data-mi]").forEach(b => b.onclick = () => pickIdea(b.dataset.mi));
+  bindLinks(k, $(".mapside")); $$(".mapside [data-idea]").forEach(b => b.onclick = () => pickIdea(b.dataset.idea));
+  $("#mapOpen").onclick = () => openGuide(k); $("#mapHome").onclick = () => { go("home"); $("#levH").scrollIntoView({block:"start"}); $("#levH").focus({preventScroll:true}); };
+  const box = $("#strands"), lines = () => {
+    if (!box.isConnected) return; const o = box.getBoundingClientRect(), at = i => { const r = $(`[data-mi="${i}"]`).getBoundingClientRect(); return {x:r.left + r.width / 2 - o.left, y:r.top - o.top, h:r.height}; }, me = at(k);
+    const line = (a, b, c) => { const down = b.y > a.y + 4, up = b.y < a.y - 4, y1 = down ? a.y + a.h : a.y, y2 = down ? b.y : up ? b.y + b.h : b.y, m = down || up ? (y1 + y2) / 2 : a.y - 22; return `<path class="${c}" d="M${a.x} ${y1}C${a.x} ${m} ${b.x} ${m} ${b.x} ${y2}"/>`; };
+    $("#mapWires").innerHTML = (NEEDS[k] || []).map(i => line(at(i), me, "under")).join("") + over.map(i => line(me, at(i), "over")).join("");
+  };
+  lines(); if (watcher) watcher.disconnect(); watcher = new ResizeObserver(lines); watcher.observe(box);
+}
+
+/* ---------- Read aloud ----------
+   Uses the voices that come with the browser, and picks one that is on this computer if there is one. Nothing is recorded. */
+const canTalk = "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function"; let talking = null;
+if (canTalk) speechSynthesis.getVoices();   // some browsers only load the list once it has been asked for
+const aVoice = () => { const l = speechSynthesis.getVoices(), en = l.filter(v => /^en/i.test(v.lang)); return en.find(v => v.localService && /GB/i.test(v.lang)) || en.find(v => v.localService) || en[0] || null; };
+function speak(text, done) {   // done is told false when the browser has no voice that works
+ 
+  const u = new SpeechSynthesisUtterance(text.replace(/\u2026/g, ". ").replace(/\u00f7/g, " divided by ").replace(/\u00d7/g, " times ").replace(/\u2212/g, " minus ").replace(/\u03c0/g, " pi ")), v = aVoice(); if (v) u.voice = v; u.lang = v ? v.lang : "en-GB"; u.rate = 1; let began = 0; u.onstart = () => began = 1; u.onend = e => done(began > 0 || e.elapsedTime > 0); u.onerror = e => done(e.error === "canceled" || e.error === "interrupted"); speechSynthesis.speak(u); return u;
+}
+function stopTalk() { if (!talking) return; const t = talking; talking = null; speechSynthesis.cancel(); $$(".spoken").forEach(e => e.classList.remove("spoken")); if (t.btn) t.btn.textContent = t.label; }
+/* Reads a list of elements, one after another, and marks the one that is being read. */
+function readOut(list, btn) {
+  if (talking) { const same = talking.btn === btn; stopTalk(); if (same) return; }
+  const me = talking = {btn, label:btn.textContent}; btn.textContent = "Stop reading"; quietAll();
+  const next = i => {
+    $$(".spoken").forEach(e => e.classList.remove("spoken")); if (talking !== me) return; const e = list[i]; if (!e || !e.isConnected) return stopTalk();
+    e.classList.add("spoken"); me.u = speak(e.innerText, ok => { if (ok) return next(i + 1); stopTalk(); btn.disabled = true; btn.textContent = "No voice in this browser"; });
+  }; next(0);
+}
+const talkBtn = id => canTalk ? `<button class="btn talk" id="${id}">Read aloud</button>` : "";
 
 /* ---------- Learn screen and block guide ---------- */
 /* Answers are listed in a mixed order, so the right one is not always in the same place. The order is the same for
@@ -621,34 +708,46 @@ function bindAsk(k, el, done) {
 }
 function lessonHtml(k, head) {
   const x = LESSONS[k], known = S.l[x.lv].solved;
-  return `<div class="learn ${x.demo ? "" : "solo"}"><div class="tx"><${head} class="lh ${x.type ? "t-" + x.type : ""}">${x.type ? glyph(x.type) : ""}${esc(x.name)}</${head}><p class="is">${esc(x.is)}</p><h3>What it is for</h3><ul>${x.use.map(u => `<li>${esc(u)}</li>`).join("")}</ul>
-    ${head === "h2" ? "" : known ? `<p class="eng"><b>In Unreal:</b> ${esc(x.ue)}<br><b>In Unity:</b> ${esc(x.cs)}</p>` : `<p class="note">Solve level ${x.lv + 1} to see what Unreal and Unity call it.</p>`}</div>
+  return `<div class="learn ${x.demo ? "" : "solo"}"><div class="tx"><${head} class="lh ${x.type ? "t-" + x.type : ""}">${x.type ? glyph(x.type) : ""}${esc(x.name)}</${head}>${talkBtn("talk" + head)}<p class="is">${esc(x.is)}</p><h3>What it is for</h3><ul>${x.use.map(u => `<li>${esc(u)}</li>`).join("")}</ul>
+    ${head === "h2" ? "" : known ? `<p class="eng"><b>In Unreal:</b> ${esc(x.ue)}<br><b>In Unity:</b> ${esc(x.cs)}</p>` : `<p class="note">Solve level ${x.lv + 1} to see what Unreal and Unity call it.</p>`}${linksHtml(k, head !== "h2")}</div>
     ${x.demo ? `<section class="demo" aria-label="${FILMS[k] || CLIPS[k] ? "Watch, then try it" : "Try it"}">${FILMS[k] || CLIPS[k] ? `<div class="views" role="group" aria-label="Show"><button data-dv="film" aria-pressed="true">Watch</button><button data-dv="try" aria-pressed="false">Try it</button></div>${filmHtml(k)}<div class="try" hidden>` : '<h3>Try it</h3><div class="try">'}<div class="ctl"></div><div class="out" aria-live="polite"></div></div></section>` : ""}${x.ask ? askHtml(k) : ""}</div>`;
 }
-const filmHtml = k => `<div class="film">${CLIPS[k] ? `<video src="clips/${k}.mp4" muted playsinline preload="${/^chapter/.test(k) ? "auto" : "metadata"}" width="960" height="540" aria-hidden="true"></video>` : '<svg class="scene" viewBox="0 0 300 128" aria-hidden="true"></svg>'}<p class="cap" aria-live="polite"></p><div class="fbar"><button class="btn main" data-fp>Play</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Move through the animation">${sndBtn()}<button class="btn" data-ft hidden>Try it yourself</button></div></div>`;
+const filmHtml = k => `<div class="film">${CLIPS[k] ? `<video src="clips/${k}.mp4" muted playsinline preload="${/^chapter/.test(k) ? "auto" : "metadata"}" width="960" height="540" aria-hidden="true"></video>` : '<svg class="scene" viewBox="0 0 300 128" aria-hidden="true"></svg>'}<p class="cap" aria-live="polite"></p><div class="fbar"><button class="btn main" data-fp>Play</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Move through the animation">${sndBtn()}${canTalk ? `<button class="btn" data-vo aria-pressed="${!!S.voice}" title="Read the captions aloud">Voice</button>` : ""}<button class="btn" data-ft hidden>Try it yourself</button></div></div>`;
+/* Reads each caption as it appears. The picture waits if the voice is still talking when the next caption is due. */
+function narrator(el, stopFilm) {
+  const b = $("[data-vo]", el); let u = null;
+  if (b) b.onclick = () => { S.voice = !S.voice; save(); b.setAttribute("aria-pressed", S.voice); if (!S.voice) hushed(); };
+  const hushed = () => { if (u) { u = null; speechSynthesis.cancel(); } };
+  return {say:t => { if (!S.voice || !canTalk) return; stopTalk(); hushed(); const me = u = speak(t, () => { if (u === me) u = null; }); }, busy:() => !!u, stop:hushed};
+}
 /* The same controls for a 3D film. gone runs if the file is not there. Returns a function that stops it. */
 function bindClip(k, el, gone) {
-  const f = CLIPS[k], box = $(".film .film", el) || $(".film", el); let heard = -.01, want = false;
+  const f = CLIPS[k], box = $(".film .film", el) || $(".film", el), voice = narrator(el); let heard = -.01, want = false, held = false;
   const v = $("video", el), cap = $(".cap", el), btn = $("[data-fp]", el), bar = $(".fbar input", el), more = $("[data-ft]", el), stops = f.say.map((_, i) => (f.say[i + 1] ? f.say[i + 1][0] : f.len) - .1); let said = -1;
   const over = () => v.ended || v.currentTime >= f.len - .2;
   const draw = () => {
-    const t = v.currentTime, i = f.say.filter(c => t >= c[0]).length - 1; if (i !== said) { said = i; cap.textContent = f.say[i][1]; }
+    const t = v.currentTime, i = f.say.filter(c => t >= c[0]).length - 1; if (i !== said) { if (voice.busy() && !v.paused && i === said + 1) { held = true; v.pause(); return; } said = i; cap.textContent = f.say[i][1]; if (!v.paused && !v.ended) voice.say(f.say[i][1]); }
     bar.value = Math.round(t / f.len * 100); bar.setAttribute("aria-valuetext", `${i + 1} of ${f.say.length}: ${f.say[i][1]}`);
     btn.textContent = !v.paused && !v.ended ? "Pause" : over() ? "Watch again" : calm.matches ? t > .1 ? "Next" : "Start" : t > .1 ? "Carry on" : "Play"; if (more) more.hidden = !over();
   };
   const busy = () => box.classList.toggle("loading", want && !v.error && v.readyState < 3);   // the picture stays empty until enough of the file has arrived, so say so
   const tick = () => { if (!v.isConnected || !el.isConnected) { v.pause(); return quietAll(); } draw(); if (v.currentTime !== heard) { playCues(k, heard, v.currentTime); heard = v.currentTime; } if (!v.paused && !v.ended) requestAnimationFrame(tick); };
   btn.onclick = () => {
+    if (held) { held = false; return rest(); }
     if (!v.paused && !v.ended) return v.pause();
     if (calm.matches) { v.currentTime = over() ? 0 : stops.find(q => q > v.currentTime + .05) || stops[stops.length - 1]; return; }
     if (over()) v.currentTime = 0;
     want = true; busy(); v.play().catch(() => { want = false; busy(); draw(); });
   };
-  const rest = () => { quietAll(); draw(); };
+  const rest = () => {
+    quietAll();
+    if (held) { const go = () => { if (!held || !v.isConnected) return voice.stop(); if (voice.busy()) return setTimeout(go, 60); held = false; v.play().catch(() => {}); }; btn.textContent = "Pause"; return go(); }   // waiting for the voice to finish the caption
+    voice.stop(); draw();
+  };
   v.onplay = () => { heard = v.currentTime || -.01; tick(); }; v.onpause = v.onended = rest; v.onseeked = () => { heard = v.currentTime || -.01; draw(); }; v.onclick = () => btn.click(); v.onerror = () => { want = false; busy(); gone(); };
   v.onwaiting = v.onplaying = v.oncanplay = v.onloadeddata = busy;
-  bar.oninput = () => { v.pause(); v.currentTime = Math.min(f.len - .05, bar.value / 100 * f.len); };
-  draw(); drawMute(); return () => { v.pause(); quietAll(); };
+  bar.oninput = () => { held = false; v.pause(); v.currentTime = Math.min(f.len - .05, bar.value / 100 * f.len); };
+  draw(); drawMute(); return () => { held = false; v.pause(); voice.stop(); quietAll(); };
 }
 /* The trailer for a chapter, from the main menu. */
 function openTrailer(ci) {
@@ -665,13 +764,13 @@ function openTrailer(ci) {
 }
 /* Plays a film inside el. With reduced motion switched on, each press shows the next still picture instead. */
 function bindFilm(k, el) {
-  const f = FILMS[k], svg = $(".film .scene", el), cap = $(".cap", el), btn = $("[data-fp]", el), bar = $(".film input", el), stops = f.say.map((_, i) => (f.say[i + 1] ? f.say[i + 1][0] : f.len) - .05); const read = f.say.map(c => c[1].split(" ").length / 2.8 + .4); let t = 0, last = 0, on = false, said = -1, seen = 0;
+  const f = FILMS[k], svg = $(".film .scene", el), cap = $(".cap", el), btn = $("[data-fp]", el), bar = $(".film input", el), stops = f.say.map((_, i) => (f.say[i + 1] ? f.say[i + 1][0] : f.len) - .05); const read = f.say.map(c => c[1].split(" ").length / 2.8 + .4); let t = 0, last = 0, on = false, said = -1, seen = 0; const voice = narrator(el);
   const draw = () => {
     svg.innerHTML = f.at(t); bar.value = Math.round(t / f.len * 100);
-    const i = f.say.filter(c => t >= c[0]).length - 1; if (i !== said) { said = i; seen = 0; cap.textContent = f.say[i][1]; } bar.setAttribute("aria-valuetext", `${i + 1} of ${f.say.length}: ${f.say[i][1]}`);
+    const i = f.say.filter(c => t >= c[0]).length - 1; if (i !== said) { said = i; seen = 0; cap.textContent = f.say[i][1]; if (on) voice.say(f.say[i][1]); } if (!on) voice.stop(); bar.setAttribute("aria-valuetext", `${i + 1} of ${f.say.length}: ${f.say[i][1]}`);
     const end = t >= f.len - .06; btn.textContent = on ? "Pause" : end ? "Watch again" : calm.matches ? t ? "Next" : "Start" : t ? "Carry on" : "Play"; $("[data-ft]", el).hidden = !end;
   };
-  const tick = now => { if (!on) return; if (!svg.isConnected) { on = false; return quietAll(); } const was = t || -.01; const d = Math.max(0, Math.min(.1, (now - last) / 1000)), end = f.say[said + 1] ? f.say[said + 1][0] : f.len; last = now; seen += d; t = t + d < end || seen >= read[said] ? Math.min(f.len, t + d) : end - .001;   // wait on the last picture until the caption can be read
+  const tick = now => { if (!on) return; if (!svg.isConnected) { on = false; voice.stop(); return quietAll(); } const was = t || -.01; const d = Math.max(0, Math.min(.1, (now - last) / 1000)), end = f.say[said + 1] ? f.say[said + 1][0] : f.len; last = now; seen += d; t = t + d < end || (seen >= read[said] && !voice.busy()) ? Math.min(f.len, t + d) : end - .001;   // wait on the last picture until the caption can be read
     playCues(k, was, t); if (t >= f.len) { on = false; quietAll(); } draw(); if (on) requestAnimationFrame(tick); };
   btn.onclick = () => {
     if (on) { on = false; quietAll(); return draw(); }
@@ -687,7 +786,7 @@ function bindFilm(k, el) {
 const showView = (el, v) => { $$("[data-dv]", el).forEach(b => b.setAttribute("aria-pressed", b.dataset.dv === v)); $(".film", el).hidden = v !== "film"; $(".try", el).hidden = v === "film"; };
 const bindViews = (el, view) => { $$("[data-dv]", el).forEach(b => b.onclick = () => view(b.dataset.dv)); $("[data-ft]", el).onclick = () => { view("try"); $('[data-dv="try"]', el).focus(); }; };
 function bindLesson(k, el) {
-  const x = LESSONS[k]; if (x.ask) bindAsk(k, el);
+  const x = LESSONS[k]; if (x.ask) bindAsk(k, el); bindLinks(k, el); const tb = $(".talk", el); if (tb) tb.onclick = () => readOut($$(".tx .is, .tx > ul li, .tx .eng", el), tb);
   if (!x.demo) return;
   if (FILMS[k]) bindFilm(k, el);
   else if (CLIPS[k]) { const stop = bindClip(k, el, () => { showView(el, "try"); $(".views", el).remove(); }); bindViews(el, v => { stop(); showView(el, v); }); }
@@ -709,11 +808,11 @@ function bindLesson(k, el) {
   });
   draw();
 }
-function renderLearn() {
-  const list = LEARN[S.level], i = Math.min(D.card || 0, list.length - 1), end = i === list.length - 1;
-  $("#stage").innerHTML = `<section class="card" id="card"><p class="note">New idea ${i + 1} of ${list.length}</p>${lessonHtml(list[i], "h2")}
+function renderLearn(whole) {
+  const list = LEARN[S.level], i = Math.min(D.card || 0, list.length - 1), end = i === list.length - 1, again = metBefore(list[i]) != null && !whole; stopTalk();
+  $("#stage").innerHTML = `<section class="card" id="card"><p class="note">${metBefore(list[i]) == null ? "New idea" : "Idea"} ${i + 1} of ${list.length}</p>${again ? recapHtml(list[i]) : lessonHtml(list[i], "h2")}
     <div class="bar">${i ? '<button class="btn" id="back">Back</button>' : ""}<button class="btn main" id="next">${end ? "Go to the prediction" : "Next: " + esc(LESSONS[list[i + 1]].name)}</button></div></section>`;
-  bindLesson(list[i], $("#card"));
+  if (again) { bindAsk(list[i], $("#card")); $("#recapAll").onclick = () => { renderLearn(true); const h = $("#card h2"); h.tabIndex = -1; h.focus({preventScroll:true}); }; } else bindLesson(list[i], $("#card"));
   const move = j => { D.card = j; save(); renderLearn(); const h = $("#card h2"); h.tabIndex = -1; h.focus({preventScroll:true}); window.scrollTo({top:0, behavior:"instant"}); };
   if (i) $("#back").onclick = () => move(i - 1);
   $("#next").onclick = () => { if (!end) return move(i + 1); D.learnt = true; D.card = 0; go(S.level, "predict"); };
@@ -722,11 +821,11 @@ function openGuide(k, block) {
   if (timer) pause();
   if (playing) { stopGame(); refresh(); }
   const d = $("#guide"); k = LESSONS[k] ? k : k in ELEM ? "list" : "variable";
-  d.innerHTML = `<div class="gtop"><h2 id="guideH">Block guide</h2><button class="btn" id="gClose">Close</button></div><div class="gwrap"><nav aria-label="Guide topics">${GROUPS.map(g => `<h3>${g}</h3>${Object.entries(LESSONS).filter(([, x]) => x.group === g).map(([id, x]) => `<button data-k="${id}" class="${x.type ? "t-" + x.type : ""}" ${id === k ? 'aria-current="true"' : ""}>${x.type ? glyph(x.type) : ""}${esc(x.name)}</button>`).join("")}`).join("")}
+  d.innerHTML = `<div class="gtop"><h2 id="guideH">Block guide</h2><button class="btn" id="gMap">Idea map</button><button class="btn" id="gClose">Close</button></div><div class="gwrap"><nav aria-label="Guide topics">${GROUPS.map(g => `<h3>${g}</h3>${Object.entries(LESSONS).filter(([, x]) => x.group === g).map(([id, x]) => `<button data-k="${id}" class="${x.type ? "t-" + x.type : ""}" ${id === k ? 'aria-current="true"' : ""}>${x.type ? glyph(x.type) : ""}${esc(x.name)}</button>`).join("")}`).join("")}
       <h3>Header colours</h3><p class="note swatches">${[["event","starts a chain"],["flow","decides or repeats"],["act","changes something"],["data","gives a value"]].map(([c, t]) => `<span><i class="c-${c}"></i>${t}</span>`).join("")}</p></nav>
     <div id="gBody" tabindex="-1">${block ? `<p class="this"><b>${esc(block.title)}</b>${block.does || block.info ? `: ${esc(block.does || block.info)}` : ""}. It works like this:</p>` : ""}${lessonHtml(k, "h3")}</div></div>`;
-  bindLesson(k, $("#gBody"));
-  $("#gClose").onclick = () => d.close();
+  stopTalk(); bindLesson(k, $("#gBody")); d.addEventListener("close", stopTalk, {once:true});
+  $("#gClose").onclick = () => d.close(); $("#gMap").onclick = () => { d.close(); S.mapAt = k; go("map"); };
   $$("[data-k]", d).forEach(b => b.onclick = () => { const y = $(".gwrap nav").scrollTop; openGuide(b.dataset.k); $(".gwrap nav").scrollTop = y; $("#gBody").focus(); });
   if (!d.open) { d.showModal(); const nv = $(".gwrap nav"), cu = $("[aria-current]", nv); if (cu) nv.scrollTop = cu.offsetTop - nv.offsetTop - 40; } else d.scrollTop = 0;
 }
@@ -740,7 +839,7 @@ function boardHtml(mode) {
   const rowHtml = (n, p) => p.typed != null && !off ? typedHtml(n, p) : !p.num || off ? pinHtml(n, p) : `<div class="pn">${pinHtml(n, p)}<input type="number" data-pin="${n.id}.${p.id}" aria-label="${esc(p.label)} on ${esc(n.title)}" value="${pinNum(n, p.id, D.ops)}" min="${p.num.min}" max="${p.num.max}" step="${p.num.step || 1}"></div>`;
   const opHtml = n => {
     if (still) { const t = settingOf(n, D.wires, D.ops); return t ? `<p class="does"><b>${esc(t)}</b></p>` : ""; }
-    const sel = n.ops ? `<select data-op="${n.id}" aria-label="${esc(n.title)} choice"><option value="">Choose…</option>${Object.entries(n.ops).map(([k, t]) => `<option value="${esc(k)}" ${D.ops[n.id] === k ? "selected" : ""}>${n.plain ? "" : esc(sign(k)) + " "}${t}</option>`).join("")}</select>` : "";
+    const sel = n.ops ? `<select data-op="${n.id}" aria-label="${esc(n.title)} choice"><option value="">Choose…</option>${Object.entries(n.ops).map(([k, t]) => `<option value="${esc(k)}" ${D.ops[n.id] === k ? "selected" : ""}>${n.plain ? "" : esc(sign(k)) + " "}${esc(t)}</option>`).join("")}</select>` : "";
     const num = n.num ? `<input type="number" data-num="${n.id}" aria-label="${esc(n.title)} number" value="${numOf(n, D.ops)}" min="${n.num.min ?? -1000}" max="${n.num.max ?? 1000}" step="${n.num.step || 1}">` : n.ops && n.lit != null ? `<span>${n.lit}</span>` : "";
     const text = n.text != null ? `<input type="text" data-text="${n.id}" aria-label="${esc(n.title)} text" maxlength="40" value="${esc(textOf(n, D.ops))}">` : "";
     return sel || num || text ? `<div class="op">${sel}${num}${text}</div>` : "";
@@ -952,7 +1051,7 @@ function workHtml(board, parts, more) {
     <aside class="state" aria-label="Live game state"><h2>${parts ? "Check the objects" : "Live game state"}</h2>
       <ol class="tests" id="tests" aria-label="Tests"></ol>${parts ? "" : `<svg class="scene" id="scene" viewBox="0 0 300 128" aria-hidden="true"></svg>
       <table class="vars"><caption class="vh">Current values</caption><tbody id="vars"></tbody></table>`}
-      <h3 id="logH">What happened</h3><ol class="log" id="log" tabindex="0" aria-labelledby="logH"></ol></aside>
+      <div class="lhead"><h3 id="logH">What happened</h3>${parts ? "" : `<div class="views" role="group" aria-label="Show it as"><button data-tv="" aria-pressed="${!S.trace}">Steps</button><button data-tv="1" aria-pressed="${!!S.trace}">Trace table</button></div>`}</div><ol class="log" id="log" tabindex="0" aria-labelledby="logH"></ol><div class="trace" id="trace" tabindex="0" role="region" aria-labelledby="logH" hidden></div></aside>
     ${more ? `<div class="more">${more}</div>` : ""}</div>`;
 }
 function bindRun() {
@@ -960,13 +1059,25 @@ function bindRun() {
   $("#play").onclick = () => timer ? pause() : play();
   $("#step").onclick = () => { pause(); advance(); };
   $("#stop").onclick = () => { stopRun(); refresh(); };
+  $$("[data-tv]").forEach(b => b.onclick = () => { S.trace = !!b.dataset.tv; save(); $$("[data-tv]").forEach(x => x.setAttribute("aria-pressed", x === b)); refresh(); });
+}
+/* A trace table: one row for each block that ran, and a value only where it changed. Programmers fill these in by hand to find a bug. */
+function traceHtml(done) {
+  const cell = (v, t) => v === "" ? "none" : v == null ? "not set" : esc(show(v)), rows = [], cols = L.vars; let was = null, ci = -1;
+  done.forEach((s, i) => {
+    if (s.ci !== ci) { ci = s.ci; was = sim.cases[ci].init; rows.push(`<tr class="start"><th scope="row">Test ${ci + 1} starts</th>${cols.map(([k]) => `<td>${cell(was[k])}</td>`).join("")}</tr>`); }
+    const ch = cols.map(([k]) => JSON.stringify(s.st[k]) !== JSON.stringify(was[k])), name = s.node && nodeIn(L, s.node) ? nodeIn(L, s.node).title : ch.some(Boolean) ? "Something happens" : ""; const last = i === done.length - 1;
+    if (name && !(rows.length && s.node && done[i - 1] && done[i - 1].node === s.node && !ch.some(Boolean))) rows.push(`<tr class="${last ? "now" : ""}"><th scope="row">${esc(name)}</th>${cols.map(([k], j) => `<td class="${ch[j] ? "chg" : ""}">${ch[j] ? cell(s.st[k]) : ""}</td>`).join("")}</tr>`);
+    was = s.st;
+  });
+  return `<table><thead><tr><th scope="col">Block</th>${cols.map(([, n, t]) => `<th scope="col" class="t-${t}">${esc(n)}</th>`).join("")}</tr></thead><tbody>${rows.join("") || `<tr><td colspan="${cols.length + 1}">Press Play, and each block adds a row.</td></tr>`}</tbody></table>`;
 }
 function renderBuild() {
   const parts = L.type === "parts";
   const partsHtml = () => `<div class="parts">${L.nodes.map(n => `<section class="node" data-n="${n.id}" aria-label="${esc(n.title)}"><h3>${esc(n.title)}</h3><p>${esc(n.does)}</p><svg class="pre" viewBox="0 0 220 110" data-pre="${n.id}" aria-hidden="true"></svg><div>${Object.entries(L.comps).map(([c, t]) =>
     `<button class="sw" role="switch" data-sw="${n.id}.${c}"><span>${c}<small>${esc(t)}</small></span></button>`).join("")}</div></section>`).join("")}</div>`;
   $("#stage").innerHTML = workHtml(parts ? partsHtml() : boardHtml("play"), parts, `<div id="exp"></div>
-    <section class="hints" aria-label="Hints"><div class="row"><span>Stuck?</span>${["Nudge","Concept","Specific fix"].map((t, i) => `<button class="btn" data-h="${i}">${t}</button>`).join("")}</div><ol id="hintList" aria-live="polite"></ol></section>`) + '<section class="drawer" id="drawer"></section>';
+    <section class="hints" aria-label="Hints"><div class="row"><span>Stuck?</span>${["Nudge","Concept","Specific fix"].map((t, i) => `${i === 2 && WAY[S.level + 1] ? '<button class="btn" id="oneStep">One step with me</button>' : ""}<button class="btn" data-h="${i}">${t}</button>`).join("")}</div><ol id="hintList" aria-live="polite"></ol></section>`) + '<section class="drawer" id="drawer"></section>';
   if (parts) $$("[data-sw]").forEach(b => b.onclick = () => {
     const [o, c] = b.dataset.sw.split("."), h = D.parts[o];
     D.parts[o] = h.includes(c) ? h.filter(x => x !== c) : h.concat(c); edited();
@@ -975,28 +1086,40 @@ function renderBuild() {
   bindRun();
   $("#resetBoard").onclick = () => { D.wires = L.start.slice(); D.ops = {}; if (parts) D.parts = clone(L.startParts); $$("[data-op]").forEach(s => s.value = ""); picked = null; edited(); };
   $$("[data-h]").forEach(b => b.onclick = () => { D.hints = Math.max(D.hints, +b.dataset.h + 1); save(); drawHints(); });
+  if ($("#oneStep")) $("#oneStep").onclick = () => { stopRun(); picked = null; assist = nextStep(L, D.wires, D.ops) || {done:true}; refresh(); $("#strip").scrollIntoView({block:"nearest"}); };
   drawHints(); drawExp(); drawDrawer(false); refresh();
 }
 
 function drawHints() {
   const names = ["Nudge","Concept","Specific fix"];
-  $$("[data-h]").forEach((b, i) => b.disabled = i !== D.hints);
+  $$("[data-h]").forEach((b, i) => b.disabled = i !== D.hints); if ($("#oneStep")) { $("#oneStep").disabled = D.hints < 2; $("#oneStep").title = D.hints < 2 ? "Read the first two hints before this one" : ""; }
   $("#hintList").innerHTML = L.hints.slice(0, D.hints).map((h, i) => `<li><b>${names[i]}:</b> ${esc(h)}</li>`).join("");
 }
 
-/* After solving, learners can run their own starting values through their own logic. */
+/* After solving, every level has a stretch task. An experiment runs the learner's own starting values through their own logic.
+   A twist changes what the designer wants, so learners change the board. Their solution is kept, and one button puts it back. */
+const expHit = () => sim.twist ? sim.ok : sim.ok && L.exp.hit(sim.steps[pos].st, sim.exp, sim.steps);
 function drawExp() {
   const x = L.exp, el = $("#exp"); if (!x || !D.solved) { el.innerHTML = ""; return; }
-  el.innerHTML = `<section class="exp" aria-labelledby="expH"><h2 id="expH">Experiment</h2><p>${esc(x.q)}</p><form class="row">${x.fields.map(([k, t, a, b, by]) => {
-    const v = L.cases[0].init[k];
-    return `<label for="x-${k}">${esc(t)}</label><input class="txt" id="x-${k}" ${a == null ? `type="text" maxlength="90" value="${esc(v.join(", "))}"` : `type="number" min="${a}" max="${b}" step="${by || 1}" value="${v}" required`}>`; }).join("")}<button class="btn">Run my values</button></form></section>`;
+  const twist = !x.fields;
+  el.innerHTML = `<section class="exp" aria-labelledby="expH"><h2 id="expH">${twist ? "Stretch: a change of plan" : "Stretch: an experiment"}</h2><p>${esc(x.q)}</p><form class="row">${twist ? "" : x.fields.map(([k, t, a, b, by]) => {
+    const v = x.start || (x.from ? x.from[k] : L.cases[0].init[k]);
+    return `<label for="x-${k}">${esc(t)}</label><input class="txt" id="x-${k}" ${a == null ? `type="text" maxlength="90" value="${esc(Array.isArray(v) ? v.join(", ") : v)}"` : `type="number" min="${a}" max="${b}" step="${by || 1}" value="${v}" required`}>`; }).join("")}<button class="btn">${twist ? "Test the new design" : "Run my values"}</button>${twist ? '<button type="button" class="btn" id="expBack">Put my solution back</button>' : ""}</form></section>`;
+  if (twist) $("#expBack").onclick = () => { const b = D.built; if (b) { D.wires = b.wires.slice(); D.ops = clone(b.ops); if (b.parts) D.parts = clone(b.parts); } stopRun(); save(); renderBuild(); $("#expBack").focus({preventScroll:true}); };
   $("form", el).onsubmit = e => {
-    e.preventDefault(); stopRun(); picked = null;
-    const init = clone(L.cases[0].init);
-    x.fields.forEach(([k, , a]) => { const v = $("#x-" + k).value; const l = a == null && v.split(",").map(t => t.trim()).filter(Boolean).slice(0, 8); init[k] = !l ? +v : typeof init[k][0] === "number" ? l.map(Number).filter(Number.isInteger) : l; });
-    if ("bar" in init) init.bar = init.hp;
-    sim = simulate(Object.assign({}, L, {cases:[{label:"My own values", init, events:x.events || L.cases[0].events}]}), D.wires, D.ops);
-    sim.exp = init; pos = -1; play();
+    e.preventDefault(); stopRun(); picked = null; assist = null;
+    if (twist) {
+      sim = x.need ? simulateParts(Object.assign({}, L, {nodes:L.nodes.map(n => Object.assign({}, n, {need:x.need[n.id], why:Object.assign({}, n.why, x.why[n.id])}))}), D.parts) : simulate(Object.assign({}, L, {cases:x.cases}), D.wires, D.ops);
+      sim.exp = sim.twist = true;
+    } else {
+      const init = Object.assign(clone(L.cases[0].init), x.from ? clone(x.from) : null), vals = Object.fromEntries(x.fields.map(([k]) => [k, $("#x-" + k).value]));
+      if (x.set) x.set(init, vals);
+      else x.fields.forEach(([k, , a]) => { const v = vals[k], l = a == null && v.split(",").map(t => t.trim()).filter(Boolean).slice(0, 8); init[k] = !l ? +v : typeof init[k][0] === "number" ? l.map(Number).filter(Number.isInteger) : l; });
+      if ("bar" in init) init.bar = init.hp;
+      sim = simulate(Object.assign({}, L, {cases:[{label:"My own values", init, events:typeof x.events === "function" ? x.events(init) : x.events || L.cases[0].events}]}), D.wires, D.ops);
+      sim.exp = init;
+    }
+    pos = -1; play();
     $("#strip").scrollIntoView({block:"nearest"});
   };
 }
@@ -1049,27 +1172,33 @@ function partPreview(o, have) {
   return `<path d="M0 86h220" stroke="var(--muted)" stroke-width="2"/><g class="${has("Collider") ? "" : "sink"}"><g class="${has("Movement") ? "sway" : ""}">${shape}${has("Health") ? bar(80, 14, 60, 100) : ""}</g></g><text x="110" y="104" text-anchor="middle">${note}</text>`;
 }
 
-const guideStep = () => (L.guide || []).findIndex(g => g.done ? !g.done(D.wires) : g.from ? !D.wires.includes(g.from + ">" + g.to) : !D.wires.some(w => w.endsWith(">" + g.to)));
+const guideStep = () => (L.guide || []).findIndex(g => g.done ? !g.done(D.wires, D.ops) : g.from ? !D.wires.includes(g.from + ">" + g.to) : !D.wires.some(w => w.endsWith(">" + g.to)));
 
 function refreshLevel() {
-  const cur = curStep(), gi = guideStep(), g = !sim && gi >= 0 ? L.guide[gi] : null;
+  const cur = curStep(), gi = guideStep(), g0 = !sim && gi >= 0 ? L.guide[gi] : null;
+  if (assist && !assist.done && (assist.op ? D.ops[assist.op] === assist.want : assist.cut ? !D.wires.includes(assist.cut) : D.wires.includes(assist.from + ">" + assist.to))) assist = {good:true};   // done, so hand the board back
+  const g = !sim && assist && assist.text ? assist : g0;
   refreshPins(cur, !g ? null : picked ? (picked === g.from ? g.to : null) : g.from || g.to);
+  $$("[data-op]").forEach(x => x.classList.toggle("look", !!g && g.op === x.dataset.op));
   if (L.type === "parts") {
     $$("[data-sw]").forEach(b => { const [o, c] = b.dataset.sw.split("."); b.setAttribute("aria-checked", D.parts[o].includes(c)); });
     $$("[data-pre]").forEach(v => { const h = partPreview(v.dataset.pre, D.parts[v.dataset.pre]); if (v.dataset.h !== h) { v.innerHTML = h; v.dataset.h = h; } });
   }
   drawState(cur);
   const end = sim && pos === sim.steps.length - 1;
-  if (cur && cur.fail) say("stop", `${nodeIn(L, cur.node).title}: this is where it went off course`, cur.fail.why);
-  else if (end && sim.exp) { const hit = L.exp.hit(cur.st, sim.exp); say(hit ? "win" : "", hit ? "You found it." : L.exp.tell(cur.st), hit ? L.exp.yes : "Not the one yet. Change the value and run it again."); }
+  if (cur && cur.fail) say("stop", `${nodeIn(L, cur.node).title}: this is where it went off course`, cur.fail.why, sim.exp || S.l[S.level].solved || D.fails < 2 || D.hints > 2 ? null : [["Give me a nudge","Explain the idea","Show me the fix"][D.hints], () => { D.hints++; save(); drawHints(); const h = $("#hintList li:last-child"); h.tabIndex = -1; h.focus({preventScroll:true}); h.scrollIntoView({block:"center"}); }]);
+  else if (end && sim.exp) { const hit = expHit(); say(hit ? "win" : "", hit ? (sim.twist ? "The new design works." : "You found it.") : L.exp.tell(cur.st, sim.exp, sim.steps), hit ? L.exp.yes : "Not the one yet. Change the value and run it again."); }
   else if (end && sim.ok) {
-    const p = L.predict, gs = D.guess == null ? "" : `You predicted "${p.opts[D.guess]}". ${D.guess === p.right ? "That was right." : "It turns out differently."} `;
+    const p = L.predict, ok = D.guess === p.right, gs = D.guess == null ? "" : `You predicted "${p.opts[D.guess]}". ${ok ? D.sure === 1 ? "You called that a guess, and it was right." : "That was right." : D.sure === 3 ? "You were certain, so this one is worth remembering." : "It turns out differently."} `;
     say("win", "It works. Every test passed.", gs + p.after, ["See it in Unreal and Unity", () => { drawDrawer(true); $("#drawer").scrollIntoView({block:"start"}); $("#drawBtn").focus({preventScroll:true}); }]);
   }
-  else if (cur) say("", sim.exp ? "Your own values" : `Test ${cur.ci + 1} of ${L.cases.length}`, cur.msg);
+  else if (cur) say("", sim.twist ? `The twist, test ${cur.ci + 1} of ${sim.cases.length}` : sim.exp ? "Your own values" : `Test ${cur.ci + 1} of ${L.cases.length}`, cur.msg);
   else if (picked) g && picked === g.from ? sayPicked("guide", g.next) : sayPicked("");
-  else if (g) say("guide", `Step ${gi + 1} of ${L.guide.length + 1}`, g.text);
-  else if (L.guide) say("guide", `Step ${L.guide.length + 1} of ${L.guide.length + 1}`, "Everything is wired. Press Play to test it, or Step to go one block at a time.");
+  else if (g && g === assist) say("guide", "One step with me", g.text);
+  else if (!sim && assist) say("guide", assist.good ? "Good. Carry on from there" : "Everything is in place", assist.good ? "Try the next step by yourself. If you are still stuck, ask for another." : "Press Play to test it.");
+  else if (g) say("guide", L.after ? (L.guide.length > 1 ? `Step ${gi + 1} of ${L.guide.length}, and then it is your turn` : "The first step, and then it is your turn") : `Step ${gi + 1} of ${L.guide.length + 1}`, g.text);
+  else if (L.after && !D.solved) say("guide", "Your turn", L.after);
+  else if (L.guide && !L.after) say("guide", `Step ${L.guide.length + 1} of ${L.guide.length + 1}`, "Everything is wired. Press Play to test it, or Step to go one block at a time.");
   else say("", L.task, L.type === "parts" ? "" : "Select a pin, then select the pin to join it to. You can also drag between them.");
 }
 
@@ -1090,6 +1219,7 @@ function drawState(cur) {
   log.className = "log" + (done.length ? "" : " empty");
   log.innerHTML = done.length ? done.map(s => `<li>${esc(s.msg)}</li>`).join("") : "<li>Press Play and each step appears here.</li>";
   log.scrollTop = log.scrollHeight;
+  const tr = $("#trace"), on = S.trace && !!L.vars && L.type !== "parts"; log.hidden = on; tr.hidden = !on; if (on) { tr.innerHTML = traceHtml(done); tr.scrollTop = tr.scrollHeight; }
   $("#play").textContent = timer ? "Pause" : "Play";
   $("#stop").disabled = !sim;
 }
@@ -1104,13 +1234,14 @@ function advance() {
       if (!D.found) { D.played = true; blamed = null; } else if (sim.ok && !D.solved) { D.solved = true; setTimeout(() => { if (S.at === "bug" && firstBugs()) celebrate("Seven bugs fixed", "sleuth"); }, 900); }
       save();
     }
-    else if (sim.exp) { if (sim.ok && L.exp.hit(sim.steps[pos].st, sim.exp)) { D.exp = true; save(); } }
+    else if (sim.exp) { if (expHit() && !D.exp) { D.exp = true; save(); sfx("tada"); } }
     else if (sim.ok) {
       const first = !D.solved;
       D.solved = true; D.built = {wires:D.wires.slice(), ops:clone(D.ops), parts:D.parts && clone(D.parts)};
       save();
       if (first) { renderTop(); drawDrawer(false); drawExp(); $('[data-stage="reflect"]').disabled = false; const at = S.level; setTimeout(() => { if (S.at === "level" && S.level === at) celebrate(`Level ${at + 1} solved`, HATS.find(h => h.lv === at).id); }, 900); }
     }
+    else if (!D.solved) { D.fails = (D.fails || 0) + 1; save(); }
   }
   refresh();
 }

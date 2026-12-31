@@ -2,6 +2,7 @@
 // Every sound, loop and tune, and when they play in the films (SFX, LOOPS, TUNES).
 /* ---------- Sound ----------
    The page works out every sound as it plays it, so there are no sound files to load and it all works offline.
+   Only a sound that a learner records or brings in is kept as samples (see cleanFile).
    A sound is a list of layers, and each layer is [wave, start pitch, end pitch, delay, length, loudness]. Pitch is in Hz and time is in seconds.
    The wave "n" is noise, like a hiss, and its two pitches say which part of the hiss is heard. */
 const SFX = {
@@ -45,9 +46,11 @@ function speakers() {
     if (audio.state === "suspended") audio.resume(); return audio;
   } catch (e) { noSound = true; return null; }
 }
+const clipBox = new WeakMap(), clipBuffer = (ctx, d) => { let b = clipBox.get(d); if (!b) { b = ctx.createBuffer(1, Math.max(1, d.length), FILE_RATE); b.getChannelData(0).set(d); clipBox.set(d, b); } return b; };   // a recorded sound, ready for the speakers
 /* Writes one sound into ctx, starting at the time t. rate: 2 is twice as high. loud: 1 is as written. */
 function ring(ctx, out, layers, t, rate, loud) {
   layers.forEach(([wave, f0, f1, wait, len, v]) => {
+    if (wave === "file") { const g = ctx.createGain(), src = ctx.createBufferSource(); src.buffer = clipBuffer(ctx, f0); src.playbackRate.value = f1 * rate; g.gain.value = v * loud; src.connect(g).connect(out); src.start(t + wait); src.onended = () => g.disconnect(); return; }
     const g = ctx.createGain(), a = t + wait, b = a + len, hz = f => Math.max(20, Math.min(16000, f * rate)); let src, last;
     if (wave === "n") { src = ctx.createBufferSource(); src.buffer = hissOf(ctx); src.loop = true; last = ctx.createBiquadFilter(); last.type = "bandpass"; last.Q.value = .9; last.frequency.setValueAtTime(hz(f0), a); last.frequency.exponentialRampToValueAtTime(hz(f1), b); src.connect(last); }
     else { src = last = ctx.createOscillator(); src.type = wave; src.frequency.setValueAtTime(hz(f0), a); src.frequency.exponentialRampToValueAtTime(hz(f1), b); }
@@ -56,7 +59,7 @@ function ring(ctx, out, layers, t, rate, loud) {
   });
 }
 /* A sound that a learner made, as layers. */
-const ownLayers = s => Array.from({length:s.times}, (_, i) => [s.wave, s.from, s.to, i * (s.len + .04), s.len, s.wave === "n" ? 1.3 : s.wave === "sine" || s.wave === "triangle" ? .4 : .26]);
+const ownLayers = s => s.wave === "file" ? [["file", samplesOf(s), s.rate, 0, fileSecs(s), s.vol]] : Array.from({length:s.times}, (_, i) => [s.wave, s.from, s.to, i * (s.len + .04), s.len, s.wave === "n" ? 1.3 : s.wave === "sine" || s.wave === "triangle" ? .4 : .26]);
 const layersOf = (name, cfg) => { const own = soundsOf(cfg).find(s => s.id === name); return own ? ownLayers(own) : has(SFX, name) ? SFX[name] : null; };
 /* Plays a sound by name, such as sfx("coin"). pan: \u22121 is left and 1 is right. wait: seconds from now. cfg: the game whose own sounds may be meant. */
 function sfx(name, {rate = 1, loud = 1, pan = 0, wait = 0, cfg} = {}) {

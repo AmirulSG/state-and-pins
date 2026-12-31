@@ -10,7 +10,7 @@ class Shape {
   tri(a, b, c, col, mid) {   // mid: a point inside the solid, so the face can be turned outwards
     [a, b, c] = [a, b, c].map(this.at); let n = vec.unit(vec.cross(vec.sub(b, a), vec.sub(c, a)));
     if (mid && vec.dot(n, vec.sub(a, this.at(mid))) < 0) n = n.map(v => -v);
-    if (col.glow) n = [0, 0, 0];
+    if (col.glow) n = [0, 0, 0]; else if (col.shiny) n = n.map(v => v * 2);   // a face with no normal is not shaded, and a long one shines
     [a, b, c].forEach(p => this.d.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2]));
   }
   quad(a, b, c, d, col, mid) { this.tri(a, b, c, col, mid); this.tri(a, c, d, col, mid); }
@@ -33,7 +33,7 @@ class Shape {
 const ball = (y, r, n = 5) => Array.from({length:n + 1}, (_, i) => [y - Math.cos(i / n * Math.PI) * r, i % n ? Math.sin(i / n * Math.PI) * r : 0]);
 
 function models(k) {
-  const c = Object.fromEntries(["bg","grid","ink","player","eye","enemy","coin","sky","land","wall"].map(n => [n, rgb(k[n])])), white = [1, 1, 1], out = {}, make = (n, f) => { const s = new Shape(); f(s); out[n] = s.d; }, lift = (a, t) => blend(a, white, t), dim = (a, t) => blend(a, [0, 0, 0], t);
+  const c = Object.fromEntries(["bg","grid","ink","player","eye","enemy","coin","sky","land","wall"].map(n => [n, finish(rgb(k[n]), k.fx && k.fx[n])])), white = [1, 1, 1], out = {}, make = (n, f) => { const s = new Shape(); f(s); out[n] = s.d; }, lift = (a, t) => blend(a, white, t), dim = (a, t) => blend(a, [0, 0, 0], t);
   const suit = Math.max(...c.player) < .35 ? lift(c.player, .22) : c.player, pack = c.enemy;
   make("body", s => {
     s.turned([[9, 0], [9, 8], [12, 10.5], [22, 10.5], [28, 9.5], [33, 6], [35, 0]], 10, suit);
@@ -104,7 +104,7 @@ function models(k) {
   make("floor", s => {
     s.box(W / 2, -14, H / 2, W + 16, 12, H + 16, dim(c.grid, .25)); s.quad([-1500, -14, -1500], [2000, -14, -1500], [2000, -14, 1500], [-1500, -14, 1500], c.land, [0, -99, 0]);
     for (let x = 0; x < W; x += 40) for (let z = 0; z < H; z += 40) { const t = (x + z) / 40 % 2 ? c.bg : blend(c.bg, c.grid, .8); s.quad([x, 0, z], [x + 40, 0, z], [x + 40, 0, z + 40], [x, 0, z + 40], t, [x, -9, z]); }
-    const e = blend(c.grid, c.ink, .28); s.box(W / 2, -3, -4, W + 16, 11, 8, e); s.box(W / 2, -3, H + 4, W + 16, 8, 8, e); s.box(-4, -3, H / 2, 8, 9, H, e); s.box(W + 4, -3, H / 2, 8, 9, H, e);
+    const e = k.fx && k.fx.wall ? c.wall : blend(c.grid, c.ink, .28); s.box(W / 2, -3, -4, W + 16, 11, 8, e); s.box(W / 2, -3, H + 4, W + 16, 8, 8, e); s.box(-4, -3, H / 2, 8, 9, H, e); s.box(W + 4, -3, H / 2, 8, 9, H, e);
   });
   make("props", s => {
     const place = [];   // behind and beside the level, never in front of it
@@ -134,8 +134,8 @@ function models(k) {
 
 /* The shapes that only learners' objects use, about 36 wide so that a solid one fills its square. The other shapes share the figures above. */
 const SHARED = {coin:"coin", enemy:"enemy", medkit:"medkit", key:"key", door:"lock", wall:"wall"}, FLOATS = ["bolt","gem","orb","coin","key","medkit"];
-function obModel(shape, tint) {
-  const s = new Shape(), c = colourOf(shape, tint), white = [1, 1, 1], lift = (a, t) => blend(a, white, t), dim = (a, t) => blend(a, [0, 0, 0], t), gold = [1, .77, .2], steel = [.3, .34, .42];
+function obModel(shape, tint, cfg) {
+  const s = new Shape(), c = colourOf(shape, tint, cfg), white = [1, 1, 1], lift = (a, t) => blend(a, white, t), dim = (a, t) => blend(a, [0, 0, 0], t), gold = [1, .77, .2], steel = [.3, .34, .42];
   ({
     crate() { s.box(0, 1, 0, 31, 30, 31, c); [0, 27].forEach(y => [-1, 1].forEach(e => { s.box(e * 15, y, 0, 5, 5, 35, dim(c, .28)); s.box(0, y, e * 15, 35, 5, 5, dim(c, .28)); })); [-1, 1].forEach(e => [-1, 1].forEach(f => s.box(e * 15, 0, f * 15, 5, 32, 5, dim(c, .28)))); s.box(0, 30, 0, 38, 1.6, 4, dim(c, .28), .785); s.box(0, 30, 0, 38, 1.6, 4, dim(c, .28), -.785); },
     barrel() { s.turned([[0, 0], [0, 12], [8, 15], [16, 16], [24, 15], [33, 12], [33, 0]], 14, c); [[5, 14.6, 16], [24, 15.8, 14.6]].forEach(([y, a, b]) => s.turned([[y, 0], [y, a], [y + 4, b], [y + 4, 0]], 14, steel)); s.turned([[33, 0], [33, 10], [33.6, 10], [33.6, 0]], 14, dim(c, .3)); },
@@ -150,6 +150,83 @@ function obModel(shape, tint) {
   })[shape](); return s.d;
 }
 
+/* ---------- Models that learners build from parts ----------
+   partGeo() makes the triangles of one part, placed() works out where each part goes, and softPicture() draws the result without a graphics card.
+   The 3D view uses the first two as well, so a model looks the same in the model maker, on a button and in the game. */
+const finish = (c, fx) => fx === "glow" ? glow(c) : fx === "shiny" ? Object.assign(c.slice(), {shiny:true}) : c;
+/* A colour as three numbers from 0 to 1. tint is one of the seven names, one of the learner's own colours, or a hex code. */
+const hueOf = (cfg, tint) => { if (!tint) return null; if (has(TINTS, tint)) return TINTS[tint]; const m = isHex(tint) ? {hex:tint} : matOf(cfg, tint); return m ? finish(rgb(m.hex), m.fx) : null; };
+const PLAIN = [.62, .68, .76], partHue = (p, cfg) => hueOf(cfg, p.tint) || PLAIN;
+const over = (cfg, tint, much) => { const c = hueOf(cfg, tint) || [1, 1, 1]; return [c[0], c[1], c[2], much, c.glow ? 1 : c.shiny ? 2 : 0]; };   // laid over a figure that already has its own colours
+const RAD = Math.PI / 180, SAME = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+const joinM = (a, b) => { const o = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) o.push(a[j] * b[i * 4] + a[4 + j] * b[i * 4 + 1] + a[8 + j] * b[i * 4 + 2] + a[12 + j] * b[i * 4 + 3]); return o; };
+/* Moved to at, turned by three angles in degrees (Z first, then X, then Y, as Unity does it), and stretched by s. */
+function poseM(at, [a, b, c], s = [1, 1, 1]) {
+  const [sx, cx, sy, cy, sz, cz] = [a, b, c].flatMap(v => [Math.sin(v * RAD), Math.cos(v * RAD)]);
+  return [(cy * cz + sy * sx * sz) * s[0], cx * sz * s[0], (-sy * cz + cy * sx * sz) * s[0], 0, (-cy * sz + sy * sx * cz) * s[1], cx * cz * s[1], (sy * sz + cy * sx * cz) * s[1], 0, sy * cx * s[2], -sx * s[2], cy * cx * s[2], 0, at[0], at[1], at[2], 1];
+}
+const throughM = (m, [x, y, z]) => [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+const meshRead = new WeakMap(), geoBox = new Map();
+/* The triangles of one part, with its middle at 0, 0, 0. It is kept until its size or colour changes. */
+function partGeo(p, cfg) {
+  const mesh = p.kind === "mesh" ? ((cfg && cfg.meshes) || []).find(m => m.id === p.mesh) : null, c = partHue(p, cfg), key = [mesh ? mesh.v.length + mesh.v.slice(0, 60) + mesh.f.slice(0, 60) : p.kind, p.size, c, c.glow || "", c.shiny || ""].join("|"), had = geoBox.get(key); if (had) return had;
+  const s = new Shape(), [w, h, d] = p.size; s.at = ([x, y, z]) => [x * w, y * h, z * d];
+  if (mesh) { let m = meshRead.get(mesh); if (!m) meshRead.set(mesh, m = readMesh(mesh) || {v:[], f:[]}); const v = i => [0, 1, 2].map(j => m.v[i * 3 + j] / 255 - .5); for (let i = 0; i < m.f.length; i += 3) s.tri(v(m.f[i]), v(m.f[i + 1]), v(m.f[i + 2]), c); }
+  else if (p.kind === "ball") s.turned(ball(0, .5, 9), 16, c); else if (p.kind === "cyl") s.turned([[-.5, 0], [-.5, .5], [.5, .5], [.5, 0]], 18, c); else if (p.kind === "cone") s.turned([[-.5, 0], [-.5, .5], [.5, 0]], 18, c);
+  else if (p.kind === "wedge") { const mid = [0, -.2, -.2], q = (x, y, z) => [x / 2, y / 2, z / 2]; s.quad(q(-1, -1, -1), q(1, -1, -1), q(1, -1, 1), q(-1, -1, 1), c, mid); s.quad(q(-1, -1, -1), q(1, -1, -1), q(1, 1, -1), q(-1, 1, -1), c, mid); s.quad(q(-1, -1, 1), q(1, -1, 1), q(1, 1, -1), q(-1, 1, -1), c, mid); [-1, 1].forEach(e => s.tri(q(e, -1, -1), q(e, -1, 1), q(e, 1, -1), c, mid)); }
+  else s.box(0, -.5, 0, 1, 1, 1, c);
+  if (geoBox.size > 300) geoBox.clear(); const out = {key, d:s.d}; geoBox.set(key, out); return out;
+}
+/* Where every part of a model stands, as {id, p, m, at}. pose comes from an animation. at is the pivot. */
+function placed(model, pose) {
+  const by = {}, whole = pose && pose.all ? poseM(pose.all.m, pose.all.r, pose.all.s) : SAME;
+  const frame = p => { if (by[p.id]) return by[p.id]; const up = p.on && model.parts.find(x => x.id === p.on), k = pose && pose[p.id]; let m = joinM(up ? frame(up) : whole, poseM(k ? p.at.map((v, i) => v + k.m[i]) : p.at, p.turn)); if (k) m = joinM(m, poseM([0, 0, 0], k.r, k.s)); return by[p.id] = m; };
+  return model.parts.map(p => { const f = frame(p), pin = PINS[p.pin] || PINS.mid; return {id:p.id, p, m:joinM(f, poseM(p.size.map((v, i) => -pin[i + 1] * v / 2), [0, 0, 0])), at:[f[12], f[13], f[14]]}; });
+}
+let figures = null;   // the figures that ready-made shapes share with the built-in objects
+const shapeGeo = (shape, tint, cfg) => { const key = "s" + shape + (hueOf(cfg, tint) || ""), had = geoBox.get(key); if (had) return had; const d = SHARED[shape] && !tint ? (figures = figures || models(LOOKS.night))[SHARED[shape]] : obModel(has(SHARED, shape) ? "crate" : shape, tint, cfg), o = {key, d}; geoBox.set(key, o); return o; };
+/* Every piece of an object: its triangles, and the matrix that puts them in place. */
+const piecesOf = (o, cfg, pose) => o.shape === "own" && o.model ? placed(o.model, pose).map(q => ({...q, geo:partGeo(q.p, cfg)})) : [{id:"all", m:pose && pose.all ? poseM(pose.all.m, pose.all.r, pose.all.s) : SAME, at:[0, 0, 0], geo:shapeGeo(o.shape, o.tint, cfg)}];
+/* Looking at something from a side. yaw goes round it and pitch goes over it, in degrees. s is how many pixels one unit takes. */
+function eyeOf(yaw, pitch, s, cx, cy) {
+  const a = Math.sin(yaw * RAD), b = Math.cos(yaw * RAD), c = Math.sin(pitch * RAD), d = Math.cos(pitch * RAD), right = [b, 0, -a], up = [-a * c, d, -b * c], to = [a * d, c, b * d];
+  return {right, up, to, s, at:p => [cx + s * vec.dot(p, right), cy - s * vec.dot(p, up), vec.dot(p, to)]};
+}
+const rasters = new Map(), SUN = vec.unit([.36, .8, .48]), GLINT = vec.unit([.2, .76, .62]);
+/* Fills in a picture one triangle at a time. deep remembers how near each dot is, so a nearer part always covers a further one, and who says which part it belongs to. */
+function softPicture(pieces, W, H, eye, chosen) {
+  const key = W + "x" + H; let r = rasters.get(key); if (!r) { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const x = cv.getContext("2d"), img = x.createImageData(W, H); r = {cv, x, img, ink:new Uint32Array(img.data.buffer), deep:new Float32Array(W * H), who:new Uint8Array(W * H)}; if (rasters.size > 12) rasters.clear(); rasters.set(key, r); }
+  const {ink, deep, who} = r; ink.fill(0); deep.fill(-1e9); who.fill(0);
+  pieces.forEach(({m, geo:{d}}, no) => {
+    for (let i = 0; i < d.length; i += 27) {
+      const [A, B, C] = [0, 9, 18].map(j => eye.at(throughM(m, [d[i + j], d[i + j + 1], d[i + j + 2]]))), size = (B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1]); if (Math.abs(size) < 1e-6) continue;
+      const n = [d[i + 3], d[i + 4], d[i + 5]], long = Math.hypot(...n); let l = 1, shine = 0;
+      if (long > .1) { const N = vec.unit([m[0] * n[0] + m[4] * n[1] + m[8] * n[2], m[1] * n[0] + m[5] * n[1] + m[9] * n[2], m[2] * n[0] + m[6] * n[1] + m[10] * n[2]]); l = .56 + .5 * Math.max(vec.dot(N, SUN), 0) + .08 * N[1]; if (long > 1.5) shine = .8 * Math.max(vec.dot(N, GLINT), 0) ** 14; }
+      const q = j => Math.max(0, Math.min(255, Math.round(255 * (Math.min(1, d[i + 6 + j] * l) * (1 - shine) + shine)))), dot = (255 << 24 | q(2) << 16 | q(1) << 8 | q(0)) >>> 0;
+      const x0 = Math.max(0, Math.floor(Math.min(A[0], B[0], C[0]))), x1 = Math.min(W - 1, Math.ceil(Math.max(A[0], B[0], C[0]))), y0 = Math.max(0, Math.floor(Math.min(A[1], B[1], C[1]))), y1 = Math.min(H - 1, Math.ceil(Math.max(A[1], B[1], C[1])));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const u = ((x + .5 - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (y + .5 - A[1])) / size, v = ((B[0] - A[0]) * (y + .5 - A[1]) - (x + .5 - A[0]) * (B[1] - A[1])) / size; if (u < 0 || v < 0 || u + v > 1) continue;
+        const z = A[2] + u * (B[2] - A[2]) + v * (C[2] - A[2]), k = y * W + x; if (z > deep[k]) { deep[k] = z; ink[k] = dot; who[k] = no + 1; }
+      }
+    }
+  });
+  if (chosen >= 0) { const me = chosen + 1, edge = [], in2 = (x, y) => x >= 0 && y >= 0 && x < W && y < H && who[y * W + x] === me; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!in2(x, y) && (in2(x - 3, y) || in2(x + 3, y) || in2(x, y - 3) || in2(x, y + 3) || in2(x - 2, y - 2) || in2(x + 2, y + 2) || in2(x - 2, y + 2) || in2(x + 2, y - 2))) edge.push(y * W + x); edge.forEach(k => ink[k] = 0xff2ec4ff); }
+  r.x.putImageData(r.img, 0, 0); return r;
+}
+/* How far a model reaches, so that a picture of it can be made to fit. */
+function reachOf(pieces) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; pieces.forEach(({m, geo:{d}}) => { for (let i = 0; i < d.length; i += 9) throughM(m, [d[i], d[i + 1], d[i + 2]]).forEach((v, j) => { lo[j] = Math.min(lo[j], v); hi[j] = Math.max(hi[j], v); }); }); return lo[0] > hi[0] ? [[-10, 0, -10], [10, 20, 10]] : [lo, hi]; }
+/* A small picture of a model, for buttons and menus. */
+const iconBox = new Map();
+function modelIcon(o, cfg) {
+  const key = JSON.stringify([o.model, matsOf(cfg)]), had = iconBox.get(key); if (had) return had;
+  const l = piecesOf(o, cfg), [a, b] = reachOf(l), big = Math.max(12, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])), N = 168, s = N / big, e = eyeOf(28, 20, s, 0, 0), mid = e.at([0, 1, 2].map(i => (a[i] + b[i]) / 2)), r = softPicture(l, N, N, eyeOf(28, 20, s, N / 2 - mid[0], N / 2 - mid[1]));
+  const cv = document.createElement("canvas"); cv.width = cv.height = 84; const x = cv.getContext("2d"); x.imageSmoothingQuality = "high"; x.drawImage(r.cv, 0, 0, 84, 84); const url = cv.toDataURL(); if (iconBox.size > 120) iconBox.clear(); iconBox.set(key, url); return url;
+}
+/* A model in the flat view, seen from the front and a little above. */
+function flatModel(x, o, cfg, pose, at, y, u) {
+  const N = 144, e = eyeOf(0, 28, 1.8, N / 2, N * .74), r = softPicture(piecesOf(o, cfg, pose), N, N, e), wide = N / 1.8 * u; x.drawImage(r.cv, at - wide / 2, y + 12 * u - wide * .74, wide, wide);
+}
+
 let renderer;   // one canvas for the whole app, moved to whichever screen needs it. null when the computer cannot do 3D
 function get3D() {
   if (renderer !== undefined) return renderer;
@@ -160,23 +237,25 @@ function get3D() {
     cv.setAttribute("aria-hidden", "true");
     const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s)); return s; };
     const pr = gl.createProgram();
-    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p,n,c; uniform mat4 V,M; uniform vec4 tint; uniform vec3 sky; uniform float shade, thin; varying vec4 col;
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p,n,c; uniform mat4 V,M; uniform vec4 tint; uniform vec3 sky; uniform float shade, thin, fx; varying vec4 col;
       const vec3 L = vec3(.36,.80,.48);
       void main(){ vec4 w = M*vec4(p,1.); if(shade > -99.){ w.xz -= L.xz*(w.y-shade)/L.y; w.y = shade; } gl_Position = V*w;
         if(shade > -99.){ col = vec4(0.,0.,0.,.24); return; }
-        vec3 N = (M*vec4(n,0.)).xyz; float l = length(n) < .1 ? 1. : .56 + .5*max(dot(normalize(N),L),0.) + .08*normalize(N).y;
-        col = vec4(mix(mix(c,tint.rgb,tint.a)*l, sky, smoothstep(620.,1500.,gl_Position.w)), 1. - thin); }`));
+        vec3 N = (M*vec4(n,0.)).xyz; float l = length(n) < .1 || fx == 1. ? 1. : .56 + .5*max(dot(normalize(N),L),0.) + .08*normalize(N).y;
+        vec3 lit = min(mix(c,tint.rgb,tint.a)*l, 1.); if(length(n) > 1.5 || fx == 2.) lit = mix(lit, vec3(1.), .8*pow(max(dot(normalize(N),vec3(.2,.76,.62)),0.),14.));
+        col = vec4(mix(lit, sky, smoothstep(620.,1500.,gl_Position.w)), 1. - thin); }`));
     gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, "precision mediump float; varying vec4 col; void main(){ gl_FragColor = col; }"));
     gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw Error("link"); gl.useProgram(pr);
-    const at = ["p","n","c"].map(a => gl.getAttribLocation(pr, a)), un = Object.fromEntries(["V","M","tint","sky","shade","thin"].map(u => [u, gl.getUniformLocation(pr, u)]));
+    const at = ["p","n","c"].map(a => gl.getAttribLocation(pr, a)), un = Object.fromEntries(["V","M","tint","sky","shade","thin","fx"].map(u => [u, gl.getUniformLocation(pr, u)]));
     at.forEach(a => gl.enableVertexAttribArray(a)); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     let kit = {}, kitName = "", cam = null, V = null, face = new WeakMap(), born = new WeakMap();
-    const own = (shape, tint) => { const name = `ob-${shape}-${tint || ""}`; if (!kit[name]) { const d = obModel(shape, tint), b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); kit[name] = {b, n:d.length / 9}; } return name; };   // made the first time it is needed
-    const load = name => { Object.values(kit).forEach(m => gl.deleteBuffer(m.b)); kit = Object.fromEntries(Object.entries(models(LOOKS[name])).map(([k, d]) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); return [k, {b, n:d.length / 9}]; })); kitName = name; };
+    let made = 0;   // how many pieces of learners' models are on the graphics card
+    const own = geo => { const name = "ob-" + geo.key; if (!kit[name]) { if (++made > 240) { Object.keys(kit).filter(k => /^ob-/.test(k)).forEach(k => { gl.deleteBuffer(kit[k].b); delete kit[k]; }); made = 1; } const d = geo.d, b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); kit[name] = {b, n:d.length / 9}; } return name; };   // made the first time it is needed
+    const load = look => { Object.values(kit).forEach(m => gl.deleteBuffer(m.b)); made = 0; kit = Object.fromEntries(Object.entries(models(look)).map(([k, d]) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); return [k, {b, n:d.length / 9}]; })); kitName = look.key; };
     const mat = (x, y, z, turn = 0, size = 1, tilt = 0) => { const s = Math.sin(turn), c = Math.cos(turn), a = Math.sin(tilt), b = Math.cos(tilt), k = size; return [c*k, 0, -s*k, 0, s*a*k, b*k, c*a*k, 0, s*b*k, -a*k, c*b*k, 0, x, y, z, 1]; };
     const lens = (eye, to, deg, asp) => { const f = 1 / Math.tan(deg * Math.PI / 360), z = vec.unit(vec.sub(eye, to)), x = vec.unit(vec.cross([0, 1, 0], z)), y = vec.cross(z, x), n = 20, r = 3000, A = (r + n) / (n - r), B = 2 * r * n / (n - r), t = [x, y, z].map(v => -vec.dot(v, eye)), o = [];
       for (let i = 0; i < 4; i++) { const v = i < 3 ? [x[i], y[i], z[i]] : t; o.push(v[0] * f / asp, v[1] * f, v[2] * A + (i === 3 ? B : 0), -v[2]); } return o; };
-    const put = (name, m, tint, shade) => { const k = kit[name]; gl.bindBuffer(gl.ARRAY_BUFFER, k.b); at.forEach((a, i) => gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 36, i * 12)); gl.uniformMatrix4fv(un.M, false, m); gl.uniform4fv(un.tint, tint || [0, 0, 0, 0]); gl.uniform1f(un.shade, shade == null ? -100 : shade); gl.drawArrays(gl.TRIANGLES, 0, k.n); };
+    const put = (name, m, tint, shade) => { const k = kit[name]; gl.bindBuffer(gl.ARRAY_BUFFER, k.b); at.forEach((a, i) => gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 36, i * 12)); gl.uniformMatrix4fv(un.M, false, m); gl.uniform4fv(un.tint, tint ? tint.slice(0, 4) : [0, 0, 0, 0]); gl.uniform1f(un.fx, tint && tint[4] || 0); gl.uniform1f(un.shade, shade == null ? -100 : shade); gl.drawArrays(gl.TRIANGLES, 0, k.n); };
     cv.addEventListener("webglcontextlost", () => { renderer = null; cv.remove(); if (S.at === "game") drawGame(); });
     const turnTo = (t, dt) => {   // figures look where they are going
       const f = face.get(t) || {x:t.x, y:t.y, a:t.k === "player" ? .9 : 0, step:0, go:0}, dx = t.x - f.x, dy = t.y - f.y, d = Math.hypot(dx, dy);
@@ -189,9 +268,9 @@ function get3D() {
       reset() { cam = null; },
       draw(w, o) {   // o: look, view, live (time is running), rings (show colliders), shake, flash
         const now = performance.now(), dt = Math.min(.05, (now - was) / 1000); was = now;
-        const look = LOOKS[o.look] || LOOKS.ink, wide = o.size || Math.max(2, Math.min(1440, Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)))), tall = Math.round(wide / 1.5);
+        const look = lookOf(o.look, w.cfg), wide = o.size || Math.max(2, Math.min(1440, Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)))), tall = Math.round(wide / 1.5);
         if (cv.width !== wide || cv.height !== tall) { cv.width = wide; cv.height = tall; }
-        if (kitName !== o.look) load(LOOKS[o.look] ? o.look : "ink");
+        if (kitName !== look.key) load(look);
         const p = o.follow || w.player, sky = rgb(look.sky), near = o.view === "follow", want = near ? [p.x, p.y + 185, 150, p.x, p.y - 34, 10] : [240, 606, 446, 240, 116, 0];
         const hat = o.hat === undefined ? S.hat : o.hat;
         cam = o.cam ? Object.assign(o.cam.slice(), {near:"own"}) : cam && cam.near === near && o.live ? Object.assign(cam.map((v, i) => v + (want[i] - v) * Math.min(1, dt * 6)), {near}) : Object.assign(want, {near});
@@ -200,11 +279,12 @@ function get3D() {
         [...w.things, w.player].forEach((t, i) => {
           if (!born.has(t)) born.set(t, o.live && !calm.matches && t !== w.player ? now : -1e4);
           if (!on(t, "Mesh") || t.k === "zone") return;
-          const age = Math.min(1, (now - born.get(t)) / 320), size = (age < 1 ? Math.max(.01, Math.sin(age * 2.2) * 1.237) : 1) * (t.own ? {coin:1.25, enemy:1.25, medkit:1.25, key:1.25, person:1.1}[t.shape] || (t.block ? 1 : .82) : ["exit","wall","door"].includes(t.k) ? 1 : 1.25) * t.size, f = turnTo(t, dt), live = o.live && !calm.matches, hover = live ? Math.sin(t0 * 3 + i) * 1.6 : 0;
-          const tint = o.dim ? [.42, .5, .68, .94] : t === w.player && o.flash ? [1, 1, 1, .6] : t.tint ? [...TINTS[t.tint], .8] : t.comps.Collider && !on(t, "Collider") ? [...rgb(look.grid), .6] : t.k === "enemy" && !on(t, "Movement") ? [.55, .85, 1, .62] : null;
+          const age = Math.min(1, (now - born.get(t)) / 320), size = (age < 1 ? Math.max(.01, Math.sin(age * 2.2) * 1.237) : 1) * (t.own ? {coin:1.25, enemy:1.25, medkit:1.25, key:1.25, person:1.1, own:1}[t.shape] || (t.block ? 1 : .82) : ["exit","wall","door"].includes(t.k) ? 1 : 1.25) * t.size, f = turnTo(t, dt), live = o.live && !calm.matches, hover = live ? Math.sin(t0 * 3 + i) * 1.6 : 0;
+          const tint = o.dim ? [.42, .5, .68, .94] : t === w.player && o.flash ? [1, 1, 1, .6] : t.tint ? over(w.cfg, t.tint, .8) : t.comps.Collider && !on(t, "Collider") ? [...rgb(look.grid), .6] : t.k === "enemy" && !on(t, "Movement") ? [.55, .85, 1, .62] : null;
           if (t.own) {   // painted in its own colour, and turned to face the way it goes or fires
-            const built = SHARED[t.shape], floats = FLOATS.includes(t.shape) && !t.block, faint = t.comps.Collider && !on(t, "Collider");
-            add(built || own(t.shape, t.tint), mat(t.x, t.z + (floats ? hover : t.shape === "enemy" && live && on(t, "Movement") ? Math.abs(Math.sin(t0 * 7 + i)) * 4 : 0), t.y, t.shape === "coin" ? live ? t0 * 2.4 + i : .5 : floats ? live ? Math.sin(t0 + i) * .4 : .25 : t.comps.Movement ? f.a : Math.atan2(t.fx, t.fy), size), built || o.dim ? tint : faint ? [...rgb(look.grid), .6] : null);
+            const built = SHARED[t.shape], floats = FLOATS.includes(t.shape) && !t.block && !t.anims, faint = t.comps.Collider && !on(t, "Collider"), pose = t.anims ? poseNow(w, t, calm.matches) : null, grey = o.dim ? tint : faint ? [...rgb(look.grid), .6] : null, up = pose && pose.all ? m => joinM(m, poseM(pose.all.m, pose.all.r, pose.all.s)) : m => m;
+            if (t.model) { const base = mat(t.x, t.z, t.y, t.comps.Movement ? f.a : Math.atan2(t.fx, t.fy), size); placed(t.model, pose).forEach(q => add(own(partGeo(q.p, w.cfg)), joinM(base, q.m), t.tint ? tint : grey)); return; }
+            add(built || own(shapeGeo(t.shape, t.tint, w.cfg)), up(mat(t.x, t.z + (floats ? hover : t.shape === "enemy" && live && on(t, "Movement") && !t.anims ? Math.abs(Math.sin(t0 * 7 + i)) * 4 : 0), t.y, t.shape === "coin" ? live && !t.anims ? t0 * 2.4 + i : .5 : floats ? live ? Math.sin(t0 + i) * .4 : .25 : t.comps.Movement ? f.a : Math.atan2(t.fx, t.fy), size)), built ? tint : grey);
           } else if (t.k === "player") {
             const y = t.z, sw = Math.sin(f.step) * f.go * .9, m = (dx, dy, r) => { const c = Math.cos(f.a), q = Math.sin(f.a); return mat(t.x + dx * c * size, y + dy * size, t.y - dx * q * size, f.a, size, r); }, air = t.z > 0;
             const top = mat(t.x, y + Math.abs(Math.cos(f.step)) * f.go * 1.6, t.y, f.a, size); add("body", top, tint); add(hat && kit["hat-" + hat] ? "hat-" + hat : "aerial", top, tint);
@@ -267,7 +347,7 @@ function showRan() {
   $$(".node").forEach(el => {
     const id = el.dataset.n, n = nodeIn(L, id), p = $(".does", el);
     if (p && n.kind === "action") { const t = r[id] || n.does; p.classList.toggle("now", !!r[id]); if (p.textContent !== t) { const h = el.offsetHeight; p.textContent = t; if (el.offsetHeight !== h) moved = true; } }
-    n.outs.forEach(q => { if (q.type === "exec") return; const ref = id + "." + q.id, b = $(`[data-p="${ref}"]`, el), t = ref in r ? show(r[ref]) : ""; if (t) b.dataset.now = t.length > 16 ? t.slice(0, 15) + "\u2026" : t; else delete b.dataset.now; });
+    n.outs.forEach(q => { if (q.type === "exec") return; const ref = id + "." + q.id, b = $(`[data-p="${ref}"]`, el), t = ref in r ? q.type === "enum" ? r[ref] : show(r[ref]) : ""; if (t) b.dataset.now = t.length > 16 ? t.slice(0, 15) + "\u2026" : t; else delete b.dataset.now; });
   });
   if (moved) drawWires(); else drawVals();
 }
@@ -290,7 +370,7 @@ function fireRules(events) {
     }
     const tell = !quiet || performance.now() - saidAt > 300; if (quiet && tell) saidAt = performance.now();
     if (tell) { flash(ev, res.r.visited); world.inside.forEach(x => flash(x.key, x.res.r.visited)); }
-    if (ev === "shot" && e[1]) dust(e[1].x, e[1].y, LOOKS[G().cfg.look].coin, 6);
+    if (ev === "shot" && e[1]) dust(e[1].x, e[1].y, lookOf(G().cfg.look, G().cfg).coin, 6);
     react(before, world, quiet); keepRan(ev, res); world.inside.forEach(x => keepRan(x.key, x.res)); if (tell) showRan(); if (ev === "tick") checkTip();
     if (world.wroteSave) { world.wroteSave = false; save(); } if (world.asking && $("#askBox").hidden) showAsk();
     if (world.over) { overAt = performance.now(); keepBest(); drawGame(); drawHud(); stopGame(true); refresh(); last = performance.now(); requestAnimationFrame(settle); }
@@ -308,11 +388,11 @@ function keepBest() {
 function setPause(v, quiet) {
   if (!$("#tweak")) return; paused = v && playing; $("#gPause").textContent = paused ? "Carry on" : "Pause"; $("#tweak").hidden = !paused; $("#gStage").classList.toggle("paused", paused);
   if (paused) {
-    const own = G().cfg.vars, p = world.player.comps, rows = [["score","int","Score",() => world.score,v => world.score = v],["hp","int","HP",() => world.hp,v => world.hp = v],["speed","float","Player speed",() => p.Movement.speed,v => p.Movement.speed = Math.max(0, Math.min(12, v))],
+    const own = G().cfg.vars.filter(v => !v.each), p = world.player.comps, rows = [["score","int","Score",() => world.score,v => world.score = v],["hp","int","HP",() => world.hp,v => world.hp = v],["speed","float","Player speed",() => p.Movement.speed,v => p.Movement.speed = Math.max(0, Math.min(12, v))],
       ...own.map(o => [o.id, o.type, o.name, () => varOf(world, o.id), v => world.vars[o.id] = v])];
-    $("#tweak").innerHTML = `<h2>Paused</h2><p class="note">These are the values right now. Change one, then carry on and see what your rules do.</p><div class="twk">${rows.map(([k, t, n, get]) => `<label class="t-${t}">${glyph(t)}<span>${esc(n)}</span>${t === "ref" || isList(t) ? `<b>${esc(spell(get()))}</b>` : t === "bool" ? `<input type="checkbox" data-tw="${k}" ${get() ? "checked" : ""}>` : `<input class="txt" data-tw="${k}" ${t === "string" ? 'type="text" maxlength="40"' : `type="number" step="${t === "float" ? .1 : 1}"`} value="${esc(get())}">`}</label>`).join("")}</div><div class="bar"><button class="btn main" id="twGo">Carry on</button></div>`;
+    $("#tweak").innerHTML = `<h2>Paused</h2><p class="note">These are the values right now. Change one, then carry on and see what your rules do.</p><div class="twk">${rows.map(([k, t, n, get]) => `<label class="t-${t}">${glyph(t)}<span>${esc(n)}</span>${t === "ref" || isList(t) ? `<b>${esc(spell(get()))}</b>` : t === "enum" ? `<select class="txt" data-tw="${k}">${own.find(v => v.id === k).names.map(x => `<option ${x.name === get() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : t === "bool" ? `<input type="checkbox" data-tw="${k}" ${get() ? "checked" : ""}>` : `<input class="txt" data-tw="${k}" ${t === "string" ? 'type="text" maxlength="40"' : `type="number" step="${t === "float" ? .1 : 1}"`} value="${esc(get())}">`}</label>`).join("")}</div><div class="bar"><button class="btn main" id="twGo">Carry on</button></div>`;
     $("#twGo").onclick = () => setPause(false);
-    $$("[data-tw]").forEach(i => i.onchange = () => { const [, t, , get, set] = rows.find(x => x[0] === i.dataset.tw); set(t === "bool" ? i.checked : t === "string" ? i.value : i.value === "" ? get() : convert(+i.value, t)); if (t !== "bool") i.value = get(); drawGame(); drawHud(); });
+    $$("[data-tw]").forEach(i => i.onchange = () => { const [, t, , get, set] = rows.find(x => x[0] === i.dataset.tw); set(t === "bool" ? i.checked : t === "string" || t === "enum" ? i.value : i.value === "" ? get() : convert(+i.value, t)); if (t !== "bool") i.value = get(); drawGame(); drawHud(); });
     drawGame(); drawHud(); ($("[data-tw]") || $("#gPause")).focus({preventScroll:true});
   } else if (!quiet && playing) { last = performance.now(); $("#cv").focus({preventScroll:true}); requestAnimationFrame(frame); }
 }
@@ -327,7 +407,7 @@ function gameTick(dt) {
   const dir = Object.values(held).reduce((a, [x, y]) => ({x:a.x + x, y:a.y + y}), {x:0, y:0});
   const hit = (pressed ? [["action", null]] : []).concat(fired ? [["fire", null]] : [], keyTaps.splice(0).flatMap(([k, up]) => G().cfg.funcs.filter(f => f.key === k && f.up === up && ownKey(f)).flatMap(f => f.of ? world.things.filter(t => t.k === f.of).map(t => [f.id, t]) : [[f.id, null]]))); pressed = fired = false;
   fireRules(hit.concat(moveWorld(world, dt, {x:Math.sign(dir.x), y:Math.sign(dir.y)})));
-  world.marks.splice(0).forEach(([x, y]) => dust(x, y, LOOKS[G().cfg.look].coin, 4));
+  world.marks.splice(0).forEach(([x, y]) => dust(x, y, lookOf(G().cfg.look, G().cfg).coin, 4));
 }
 function frame(t) {
   if (!playing || paused || S.at !== "game") return quietAll();
@@ -343,8 +423,8 @@ addEventListener("keyup", e => { const k = e.key.length === 1 ? e.key.toLowerCas
 
 function drawHud() {
   const h = $("#hud"); if (!h || !world) return;
-  const own = G().cfg.vars.filter(v => v.show).map(v => v.name.toLowerCase()), game = n => own.includes(n.toLowerCase()) ? "Game " + n.toLowerCase() : n;   // a learner's own Seconds must not look like the built-in one
-  const now = performance.now(), b = G().best, list = [[game("Score"), world.score, "int"], [game("HP"), world.hp, "int"], [game("Coins left"), world.left, "int"], [game("Seconds"), world.time, "int"], ...(G().cfg.rooms.length > 1 ? [[game("Room"), world.room, "int"]] : []), ...G().cfg.vars.filter(v => v.show).map(v => [v.name, varOf(world, v.id), v.type])].concat(b ? [[game("Best"), b.score, "int"]] : []);
+  const own = G().cfg.vars.filter(v => v.show && !v.each).map(v => v.name.toLowerCase()), game = n => own.includes(n.toLowerCase()) ? "Game " + n.toLowerCase() : n;   // a learner's own Seconds must not look like the built-in one
+  const now = performance.now(), b = G().best, list = [[game("Score"), world.score, "int"], [game("HP"), world.hp, "int"], [game("Coins left"), world.left, "int"], [game("Seconds"), world.time, "int"], ...(G().cfg.rooms.length > 1 ? [[game("Room"), world.room, "int"]] : []), ...G().cfg.vars.filter(v => v.show && !v.each).map(v => [v.name, varOf(world, v.id), v.type])].concat(b ? [[game("Best"), b.score, "int"]] : []);
   list.forEach(([t, v]) => { const w = hudWas[t]; if (!w) hudWas[t] = {v, at:-1e4}; else if (w.v !== v) hudWas[t] = {v, at:now}; });
   const html = list.map(([t, v, k]) => `<span class="t-${k} ${playing && t !== game("Seconds") && now - hudWas[t].at < 400 ? "hit" : ""}">${esc(t)} <span style="color:var(--c)">${esc(typeof v === "string" ? v || '""' : show(v))}</span></span>`).join("");
   if (h._h !== html) h.innerHTML = h._h = html;
@@ -360,16 +440,22 @@ function drawGame() {
   drawBars(x, w, font); if (w.over) banner(w.over === "win" ? "You win" : "KO", 150, 34 * (calm.matches ? 1 : 1 + Math.sin(FX.pop / .35 * Math.PI) * .25), w.record ? "A new best" : `Score ${show(w.score)}, ${w.time} s`);
   else if (w.msgT > 0 && w.msg) banner(w.msg, 34, 15); else if (FX.room > 0) banner(`Room ${w.room}`, 150, 24); else if (!playing) banner("Press Play", 160, 20); else if (paused) banner("Paused", 160, 20);
 }
-const TINTS = {red:[.93,.2,.18], orange:[1,.55,.1], yellow:[1,.84,.15], green:[.22,.76,.36], blue:[.22,.5,1], purple:[.62,.35,.95], white:[1,1,1]}, tintCss = t => t.tint ? `rgb(${TINTS[t.tint].map(v => Math.round(v * 255))})` : null;
+const TINTS = {red:[.93,.2,.18], orange:[1,.55,.1], yellow:[1,.84,.15], green:[.22,.76,.36], blue:[.22,.5,1], purple:[.62,.35,.95], white:[1,1,1]}, tintCss = (t, cfg) => t.tint ? `rgb(${(hueOf(cfg, t.tint) || [1, 1, 1]).map(v => Math.round(v * 255))})` : null;
 /* Speech above an object, on up to three lines. */
 function bubble(x, text, a, b, font) {
   x.font = `600 12px ${font}`; const lines = [""]; String(text).split(" ").forEach(q => { const t = (lines[lines.length - 1] + " " + q).trim(); if (x.measureText(t).width > 130 && lines[lines.length - 1]) lines.push(q); else lines[lines.length - 1] = t; }); lines.length = Math.min(3, lines.length);
   const l = Math.min(200, Math.max(...lines.map(t => x.measureText(t).width)) + 16), h = lines.length * 15 + 8, c = Math.max(l / 2 + 4, Math.min(ARENA.w - l / 2 - 4, a)), top = Math.max(4, b - h - 8);
   x.fillStyle = "#16202e"; x.fillRect(c - l / 2 - 2, top - 2, l + 4, h + 4); x.fillStyle = "#fff"; x.fillRect(c - l / 2, top, l, h); x.beginPath(); x.moveTo(a - 6, top + h); x.lineTo(a + 6, top + h); x.lineTo(a, top + h + 7); x.fill(); x.fillStyle = "#16202e"; lines.forEach((t, i) => x.fillText(t, c, top + 12 + i * 15, l - 8));
 }
+/* What to write above an object: every Enum that it keeps for itself and that is shown on the screen. */
+function tagOf(w, t) {
+  const vs = w.cfg.vars && w.cfg.vars.filter(v => v.each && v.show); if (!vs || !vs.length || !w.game) return "";
+  if (!w.tags) w.tags = Object.fromEntries(vs.map(v => [v.id, new Set(ruleKeys(w.cfg).filter(k => w.game.rules[k].nodes.some(n => n.b && n.b.endsWith(":" + v.id))).map(k => ownerOf(w.cfg, k)))]));
+  return vs.filter(v => t.states && t.states[v.id] || t.own && w.tags[v.id].has(t.k)).map(v => stateOf(w, v, t)).join(", ");
+}
 /* Draws one frame of a world on a canvas: 3D underneath with labels on top, or everything flat. */
 function paint(cv, w, o) {
-  const x = cv.getContext("2d"), k = LOOKS[o.look] || LOOKS.ink, r3 = o.view === "2d" ? null : get3D(), font = getComputedStyle(document.body).fontFamily, box = cv.parentNode;
+  const x = cv.getContext("2d"), k = lookOf(o.look, w.cfg), r3 = o.view === "2d" ? null : get3D(), font = getComputedStyle(document.body).fontFamily, box = cv.parentNode;
   x.setTransform(3, 0, 0, 3, 0, 0); x.clearRect(0, 0, ARENA.w, ARENA.h); x.textAlign = "center"; x.textBaseline = "middle";
   let at = (px, py) => [px, py, 1];
   if (r3) {
@@ -388,7 +474,8 @@ function paint(cv, w, o) {
   [...w.things, w.player].forEach(t => {   // HP bars and speech sit on top of everything
     if (!isOn(t, "Mesh") || o.dim) return; if (w.light === "torch" && t !== w.player && Math.hypot(t.x - w.player.x, t.y - w.player.y) > 100) return; const [a, b, z] = r3 ? at(t.x, t.y, 44 * t.size + t.z) : [t.x, t.y - t.z - 24 * t.size, 1], hp = (t.k === "enemy" || t.own) && t.comps.Health ? t.comps.Health.hp : null, hurt = hp !== null && hp < t.top;
     if (hurt) { const l = 30 * z, v = Math.max(0, hp / t.top); x.fillStyle = "#16202e"; x.fillRect(a - l / 2 - 1.5, b - 4, l + 3, 8); x.fillStyle = v > .5 ? "#49d17d" : v > .25 ? "#ffc42e" : "#ff5a3c"; x.fillRect(a - l / 2, b - 2.5, l * v, 5); }
-    if (t.sayT > 0 && t.say) bubble(x, t.say, a, b - (hurt ? 6 : 0), font);
+    const tag = tagOf(w, t); if (tag) label(x, tag, Math.max(30, Math.min(ARENA.w - 30, a)), Math.max(10, b - (hurt ? 14 : 6)), 12, font);
+    if (t.sayT > 0 && t.say) bubble(x, t.say, a, b - (hurt ? 6 : 0) - (tag ? 14 : 0), font);
   });
   FX.bits.forEach(b => { const [a, c, z] = r3 ? at(b.x, b.y0, Math.max(2, 14 + b.y0 - b.y)) : [b.x, b.y, 1]; x.globalAlpha = Math.min(1, b.t * 3); x.fillStyle = b.c; drawBit(x, b, a, c, z); }); x.globalAlpha = 1;
   FX.rings.forEach(b => { const q = 1 - b.t / .45, r = b.r * (.25 + .75 * q); x.globalAlpha = 1 - q; x.strokeStyle = b.c; x.lineWidth = 7 * (1 - q) + 1; x.beginPath(); for (let i = 0; i <= 24; i++) x.lineTo(...at(b.x + Math.cos(i * .2618) * r, b.y + Math.sin(i * .2618) * r, 3).slice(0, 2)); x.stroke(); });
@@ -406,20 +493,20 @@ function flat(x, w, k, font, o) {
   const lift = t => { if (t.z > 0) { x.fillStyle = "#0004"; x.beginPath(); x.ellipse(t.x, t.y + 12, 11, 5, 0, 0, 7); x.fill(); } return t.y - t.z; };
   w.things.forEach(t => {
     if (!seen(t) || t.k === "zone") return; const y = lift(t); grow(t, y);
-    x.fillStyle = tintCss(t) || k[t.k] || "#fff"; x.strokeStyle = k.ink; x.lineWidth = 2.5; x.beginPath();
-    if (t.own) drawShape(x, t, y);
+    x.fillStyle = tintCss(t, w.cfg) || k[t.k] || "#fff"; x.strokeStyle = k.ink; x.lineWidth = 2.5; x.beginPath();
+    if (t.own) drawShape(x, t, y, w);
     else if (t.k === "coin") { x.arc(t.x, y, 8, 0, 7); x.fill(); x.stroke(); }
     else if (t.k === "enemy") { for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = i % 2 ? 9 : 15; x.lineTo(t.x + Math.cos(a) * r, y + Math.sin(a) * r); } x.closePath(); x.fill(); x.stroke(); }
     else if (t.k === "wall") { x.globalAlpha = solid(t) ? 1 : .35; x.fillRect(t.x - 20, y - 20, 40, 40); x.lineWidth = 1.5; x.strokeStyle = k.bg; x.strokeRect(t.x - 19, y - 19, 38, 38); x.globalAlpha = 1; }
-    else if (t.k === "door") { x.globalAlpha = solid(t) ? 1 : .35; x.fillStyle = tintCss(t) || "#8a5a2f"; x.fillRect(t.x - 20, y - 20, 40, 40); x.lineWidth = 2; x.strokeStyle = "#16202e"; x.strokeRect(t.x - 19, y - 19, 38, 38); x.fillStyle = "#ffc42e"; x.arc(t.x, y - 2, 5, 0, 7); x.fill(); x.fillRect(t.x - 2, y, 4, 10); x.globalAlpha = 1; }
-    else if (t.k === "key") { [["#16202e", 7], [tintCss(t) || "#ffc42e", 3.5]].forEach(([c, l]) => { x.strokeStyle = c; x.lineWidth = l; x.beginPath(); x.arc(t.x - 6, y, 5, 0, 7); x.moveTo(t.x - 1, y); x.lineTo(t.x + 11, y); x.moveTo(t.x + 6, y); x.lineTo(t.x + 6, y + 5); x.moveTo(t.x + 11, y); x.lineTo(t.x + 11, y + 5); x.stroke(); }); }
-    else if (t.k === "shot") { x.fillStyle = tintCss(t) || (t.from && t.from.k === "enemy" ? k.enemy : k.coin); x.lineWidth = 1.5; x.arc(t.x, y, 5, 0, 7); x.fill(); x.stroke(); }
-    else if (t.k === "medkit") { x.fillStyle = tintCss(t) || "#fff"; x.strokeStyle = "#16202e"; x.rect(t.x - 13, y - 10, 26, 20); x.fill(); x.stroke(); x.beginPath(); x.lineWidth = 4; x.moveTo(t.x, y - 6); x.lineTo(t.x, y + 6); x.moveTo(t.x - 6, y); x.lineTo(t.x + 6, y); x.stroke(); }
+    else if (t.k === "door") { x.globalAlpha = solid(t) ? 1 : .35; x.fillStyle = tintCss(t, w.cfg) || "#8a5a2f"; x.fillRect(t.x - 20, y - 20, 40, 40); x.lineWidth = 2; x.strokeStyle = "#16202e"; x.strokeRect(t.x - 19, y - 19, 38, 38); x.fillStyle = "#ffc42e"; x.arc(t.x, y - 2, 5, 0, 7); x.fill(); x.fillRect(t.x - 2, y, 4, 10); x.globalAlpha = 1; }
+    else if (t.k === "key") { [["#16202e", 7], [tintCss(t, w.cfg) || "#ffc42e", 3.5]].forEach(([c, l]) => { x.strokeStyle = c; x.lineWidth = l; x.beginPath(); x.arc(t.x - 6, y, 5, 0, 7); x.moveTo(t.x - 1, y); x.lineTo(t.x + 11, y); x.moveTo(t.x + 6, y); x.lineTo(t.x + 6, y + 5); x.moveTo(t.x + 11, y); x.lineTo(t.x + 11, y + 5); x.stroke(); }); }
+    else if (t.k === "shot") { x.fillStyle = tintCss(t, w.cfg) || (t.from && t.from.k === "enemy" ? k.enemy : k.coin); x.lineWidth = 1.5; x.arc(t.x, y, 5, 0, 7); x.fill(); x.stroke(); }
+    else if (t.k === "medkit") { x.fillStyle = tintCss(t, w.cfg) || "#fff"; x.strokeStyle = "#16202e"; x.rect(t.x - 13, y - 10, 26, 20); x.fill(); x.stroke(); x.beginPath(); x.lineWidth = 4; x.moveTo(t.x, y - 6); x.lineTo(t.x, y + 6); x.moveTo(t.x - 6, y); x.lineTo(t.x + 6, y); x.stroke(); }
     else { x.fillStyle = k.bg; x.rect(t.x - 15, y - 24, 30, 48); x.fill(); x.stroke(); x.fillStyle = k.ink; x.beginPath(); x.arc(t.x + 8, y + 2, 2.5, 0, 7); x.fill(); x.font = `600 11px ${font}`; x.fillText("Exit", t.x, y - 34); }
     x.restore();
   });
   const p = w.player;
-  if (seen(p)) { const y = lift(p); grow(p, y); x.fillStyle = FX.flash ? k.coin : tintCss(p) || k.player; x.beginPath(); x.arc(p.x, y - 5, 10, Math.PI, 0); x.arc(p.x, y + 6, 10, 0, Math.PI); x.closePath(); x.fill(); x.fillStyle = k.eye; x.fillRect(p.x - 1, y - 8, 10, 6); x.restore(); }
+  if (seen(p)) { const y = lift(p); grow(p, y); x.fillStyle = FX.flash ? k.coin : tintCss(p, w.cfg) || k.player; x.beginPath(); x.arc(p.x, y - 5, 10, Math.PI, 0); x.arc(p.x, y + 6, 10, 0, Math.PI); x.closePath(); x.fill(); x.fillStyle = k.eye; x.fillRect(p.x - 1, y - 8, 10, 6); x.restore(); }
   if (o.rings) [p, ...w.things].forEach(t => { if (!isOn(t, "Collider") || t.k === "zone") return; x.strokeStyle = isOn(t, "Mesh") ? "#1c9b57" : "#e0218a"; x.lineWidth = 1.5; x.beginPath(); if (solid(t)) { x.lineWidth = 2.5; x.strokeRect(t.x - 20 * t.size, t.y - 20 * t.size, 40 * t.size, 40 * t.size); return; } x.arc(t.x, t.y - t.z, (t.k === "player" ? 12 : sizeOf(t)) * t.size, 0, 7); x.stroke(); });
   x.restore();
 }
@@ -615,24 +702,27 @@ function summaryText() {
   const out = ["State & Pins: session summary", ...(S.name.trim() ? ["Name: " + S.name.trim()] : []), "Date: " + new Date().toLocaleDateString("en-GB", {day:"numeric", month:"long", year:"numeric"}), `Levels solved: ${solvedCount()} of ${LEVELS.length}`, ...CHAPTERS.map((c, i) => `  - Chapter ${i + 1}, ${c.name}: ${chapterDone(i)} of ${chapterSize(i)}`)];
   const g = S.game;
   if (g.played) { const m = goalsMet(g), more = m.slice(MAIN_GOALS).filter(Boolean).length; out.push(`Game goals met: ${m.slice(0, MAIN_GOALS).filter(Boolean).length} of ${MAIN_GOALS}`); if (more) out.push(`Game challenges met: ${more} of ${GOALS.length - MAIN_GOALS}`); }
+  const said = S.l.map((d, i) => d.solved && d.guess != null ? [d.guess === LEVELS[i].predict.right, d.sure] : null).filter(Boolean), sure = said.filter(x => x[1] === 3);
+  if (said.length) out.push(`Predictions that were right: ${said.filter(x => x[0]).length} of ${said.length}${sure.length ? `. When I was certain: ${sure.filter(x => x[0]).length} of ${sure.length}` : ""}`);
+  if (S.l.some(d => d.exp)) out.push(`Stretch tasks solved: ${S.l.filter(d => d.exp).length} of ${LEVELS.length}`);
   if (builtMechs().length) out.push(`Mechanics built: ${builtMechs().map(r => r.name).join(", ")}`);
   if (bugsFixed()) out.push(`Bugs fixed: ${bugsFixed()} of ${BUGS.length}`);
   [1, 2].forEach(k => { const t = T(k); if (t.done) out.push(`Chapter ${k} test: ${t.done.marks.filter(Boolean).length} of ${t.done.marks.filter(x => x != null).length}${t.tries ? ` (best ${t.done.best}, attempt ${t.tries + (t.i ? 1 : 0)})` : ""}`); });
   LEVELS.forEach((lv, i) => {
     const d = S.l[i]; if (!d.solved && d.guess == null) return;
     out.push("", `LEVEL ${i + 1}: ${lv.title} (${lv.concept})`, `Goal: ${lv.brief}`);
-    if (d.guess != null) out.push(`My prediction: ${lv.predict.opts[d.guess]}`);
+    if (d.guess != null) out.push(`My prediction: ${lv.predict.opts[d.guess]}${d.sure ? ` (${SURE[d.sure].toLowerCase()})` : ""}`);
     if (!d.solved) { out.push("Status: in progress"); return; }
     const b = d.built || {wires:[], ops:{}};
     out.push(`What I found out: ${lv.predict.after}`, "My working logic:");
     if (b.parts) lv.nodes.forEach(n => out.push(`  - ${n.title}: ${b.parts[n.id].join(", ")}`));
     out.push(...describe(lv, b.wires, b.ops));
-    if (d.exp) out.push(`Experiment solved: ${lv.exp.q}`);
+    if (d.exp) out.push(`Stretch task solved: ${lv.exp.q}`);
     out.push(lv.just[0], `  ${d.just.trim() || "(not answered yet)"}`, lv.reflect[0], `  ${d.refl.trim() || "(not answered yet)"}`);
   });
   if (g.played) {
     const c = g.cfg, ok = goalsMet(g);
-    out.push("", `MY GAME: ${c.title}`, `Settings: speed ${c.speed}, HP ${c.hp}, coins ${c.coins}, enemies ${c.enemies}, medkits ${c.medkits}, enemies ${c.chase ? "chase the player" : "wander"}`, ...c.rooms.map((r, i) => `Room ${i + 1}: ${Object.entries(MARKS).filter(([m]) => m !== "p" && m !== "x").map(([m, k]) => [r.split(m).length - 1, k]).filter(([n]) => n).map(([n, k]) => `${n} ${n === 1 ? k : MANY[k]}`).concat(objsOf(c).map(o => [r.split(markOf(o.id)).length - 1, o]).filter(([n]) => n).map(([n, o]) => `${n} ${o.name}`)).join(", ") || "empty"}`), ...(objsOf(c).length ? ["Objects I made:", ...c.objs.map(o => `  - ${o.name}: ${["Transform", ...o.comps].join(", ")}`)] : []), ...(c.vars.length ? ["My variables:", ...c.vars.map(v => `  - ${v.name}: ${TYPES[v.type].name}${v.type === "ref" ? "" : ", starts at " + show(v.start)}`)] : []), ...(c.boxes.length ? ["Trigger boxes:", ...c.boxes.map((b, i) => `  - Box ${i + 1}: X ${b.x}, Y ${b.y}, ${b.w} wide, ${b.d} deep, ${b.show ? "visible" : "hidden"}`)] : []), "Goals:");
+    out.push("", `MY GAME: ${c.title}`, `Settings: speed ${c.speed}, HP ${c.hp}, coins ${c.coins}, enemies ${c.enemies}, medkits ${c.medkits}, enemies ${c.chase ? "chase the player" : "wander"}`, ...c.rooms.map((r, i) => `Room ${i + 1}: ${Object.entries(MARKS).filter(([m]) => m !== "p" && m !== "x").map(([m, k]) => [r.split(m).length - 1, k]).filter(([n]) => n).map(([n, k]) => `${n} ${n === 1 ? k : MANY[k]}`).concat(objsOf(c).map(o => [r.split(markOf(o.id)).length - 1, o]).filter(([n]) => n).map(([n, o]) => `${n} ${o.name}`)).join(", ") || "empty"}`), ...(objsOf(c).length ? ["Objects I made:", ...c.objs.map(o => `  - ${o.name}: ${["Transform", ...o.comps].join(", ")}`)] : []), ...(c.vars.length ? ["My variables:", ...c.vars.map(v => `  - ${v.name}: ${TYPES[v.type].name}${v.type === "ref" ? "" : v.type === "enum" ? ` with ${listed(v.names.map(n => n.name))}, starts at ${startOf(v)}${v.each ? ", and each object has its own" : ""}` : ", starts at " + show(v.start)}`)] : []), ...(c.boxes.length ? ["Trigger boxes:", ...c.boxes.map((b, i) => `  - Box ${i + 1}: X ${b.x}, Y ${b.y}, ${b.w} wide, ${b.d} deep, ${b.show ? "visible" : "hidden"}`)] : []), "Goals:");
     GOALS.forEach((o, i) => { if (!o.more || ok[i]) out.push(`  - ${o.title}${o.more ? " (challenge)" : ""}: ${ok[i] ? "met" : "not met yet"}`); });
     ruleKeys(c).forEach(k => { const r = g.rules[k]; if (r.wires.length) out.push(isFn(k) ? `Function, ${ruleName(c, k)}. ${startsOn(c, k)}:` : `Rule, ${ruleName(c, k)}:`, ...describe(ruleLevel(k, r, c), r.wires, r.ops)); });
     out.push("What did I improve, and why?", `  ${g.note.trim() || "(not answered yet)"}`);

@@ -14,10 +14,11 @@ Learners do not type code to begin with. They join blocks together, press Play, 
 
 | Part | What it does |
 | --- | --- |
-| **28 levels** | Each one is a game rule that is broken or missing. Learners read a short lesson, predict what will happen, build it, and then match it to Unreal and Unity. |
-| **My Game** | An editor with 98 kinds of block. Learners write the rules for a small 3D game, draw its rooms, and make their own objects, functions, variables, sounds and music. |
+| **28 levels** | Each one is a game rule that is broken or missing. Learners read a short lesson, predict what will happen, build it, and then match it to Unreal and Unity. Early levels show each step, help fades as they go on, and every level ends with a harder question. |
+| **My Game** | An editor with over 100 kinds of block. Learners write the rules for a small 3D game, draw its rooms, and make their own objects, functions and variables. An Enum gives them a simple state machine. |
+| **Models, colours and sounds** | Optional tools inside My Game. Learners build a model from parts or bring in a `.glb`, `.obj` or `.stl` file, animate it with keys, mix their own colours, and make, record or bring in sounds. |
 | **Mechanics** | 16 things to build in My Game, such as a dash, a shop, a boss fight, and guards that can see or hear. Each has hints that open one at a time. |
-| **Block guide** | 72 short lessons on data types and blocks. Most have a film with sound, and something to try. |
+| **Block guide** | 75 short lessons on data types and blocks. Most have a film with sound, and something to try. An idea map shows how they connect. |
 | **Bug lab** | 10 broken games. Learners make the bug happen, find the block to blame, and fix it. |
 | **Arcade** | 10 finished games to play, then open up and change. |
 | **Tests** | One for each of the first two chapters. Learners predict, repair and wire things, as well as answering questions. |
@@ -27,6 +28,8 @@ Learners do not type code to begin with. They join blocks together, press Play, 
 
 ![My Game: the rule for "An enemy hears a noise"](images/my-game.jpg)
 
+![The animation editor, with a robot that waves its arm](images/making.jpg)
+
 ![Playing a game made in My Game, where taking a coin makes a noise that a guard hears](images/playing.jpg)
 
 ## Ideas it covers
@@ -35,6 +38,7 @@ Learners do not type code to begin with. They join blocks together, press Play, 
 - **Flow:** events, Branch, loops, Switch, functions with inputs and return values, timers and cooldowns
 - **Working with objects:** variables, components, references, Is Valid, interfaces and event dispatchers
 - **Game ideas:** state machines, line of sight, area effects, waves, trigger boxes, dialogue choices, sound and game feel
+- **How things look and move:** models and parts, materials, animation and keys
 
 ## Use it in a lesson
 
@@ -44,13 +48,13 @@ Learners do not type code to begin with. They join blocks together, press Play, 
 
 There are ten ready-made lesson plans. The notes at the top of `index.html` are written for lecturers. They explain how to find the plans, link straight to one level, embed the site, and more.
 
-**Privacy:** progress is saved in the learner's own browser. The site has no accounts, no cookies and no tracking, and it sends nothing anywhere. A game is only shared if a learner copies its code or link.
+**Privacy:** progress is saved in the learner's own browser. The site has no accounts, no cookies and no tracking, and it does not send a learner's work anywhere. A game is only shared if a learner copies its code or link, or saves it as a file. That includes any sound they recorded for it.
 
-**Accessibility:** everything can be done with a keyboard. There is a dark mode and a Sound button, and films have captions. If a computer asks for less motion, films become still pictures.
+**Accessibility:** everything can be done with a keyboard. There is a dark mode and a Sound button, and films have captions. Lessons and captions can be read aloud if the browser has a voice. If a computer asks for less motion, films become still pictures.
 
 ## How it is built
 
-Plain HTML, CSS and JavaScript, with no libraries, no build step and no server. The 3D views use a small WebGL renderer that is part of the project. The page makes every sound itself, so there are no sound files.
+Plain HTML, CSS and JavaScript, with no libraries, no build step and no server. The 3D views use a small WebGL renderer that is part of the project. The page makes every sound of its own, so there are no sound files.
 
 | File | What it holds |
 | --- | --- |
@@ -62,9 +66,10 @@ Plain HTML, CSS and JavaScript, with no libraries, no build step and no server. 
 | `lessons.js` | Lessons, films, test questions, bugs, engine projects and lesson plans |
 | `screens.js` | Saving, moving around, and most of the screens |
 | `my-game.js` | The My Game editor |
+| `making.js` | Making sounds, colours, models and animations for My Game |
 | `sound.js` | Every sound, loop and tune |
 | `play.js` | Drawing and playing the game, the tests and the summary |
-| `clips/` | 48 short 3D films |
+| `clips/` | 54 short 3D films |
 | `images/` | The pictures on this page |
 
 To change something, edit its file and reload the page. The notes at the top of `index.html` say which list holds which content. If the site is online, change the `?v=` numbers at the bottom of `index.html` too, so that browsers fetch the new copy.

@@ -45,6 +45,18 @@ function argNames(cfg, f) {
   });
   return out;
 }
+/* An Enum in C#: the name of its type, and each of its names. They must not match a script, a function or a type that Unity has already. */
+function enumName(cfg, v) {
+  const had = [...objsOf(cfg).map(o => className(cfg, o.id)), ...funcsOf(cfg).map(f => fnName(cfg, f.id)), ...Object.values(LABEL).map(pascal)], no = n => had.includes(n) || FN_TAKEN.has(n) || OB_TAKEN.has(n) || has(SCRIPTS, n);
+  for (const o of (cfg.vars || []).filter(x => x.type === "enum")) {
+    const w = pascal(o.name), base = !/^[A-Z]/.test(w) ? "State" + w : w; let n = base, i = 2; if (no(n) || no(n + "Holder")) n = base + "Kind"; while (no(n) || no(n + "Holder")) n = base + "Kind" + i++; if (o.id === v.id) return n; had.push(n, n + "Holder");
+  }
+  return "State";
+}
+const enumNames = v => { const had = []; return Object.fromEntries(v.names.map((x, i) => { const w = pascal(x.name), base = !w ? "Name" + (i + 1) : /^[A-Z]/.test(w) ? w : "N" + w; let n = base, k = 2; while (had.includes(n)) n = base + "_" + k++; had.push(n); return [x.id, n]; })); };
+const enumType = (cfg, v) => `public enum ${enumName(cfg, v)} { ${Object.values(enumNames(v)).join(", ")} }`, enumField = (cfg, v) => `public ${enumName(cfg, v)} ${csName(v.name)} = ${enumName(cfg, v)}.${enumNames(v)[v.start]};`;
+/* The scripts that a rule might need. An Enum that every object keeps for itself has a small script of its own, for objects that have no other. */
+const scriptsOf = cfg => Object.assign({}, SCRIPTS, Object.fromEntries((cfg.vars || []).filter(v => v.type === "enum" && v.each).map(v => { const n = enumName(cfg, v); return [n + "Holder", `${enumType(cfg, v)}\npublic class ${n}Holder : MonoBehaviour\n{\n    ${enumField(cfg, v)}   // every object has its own\n}`]; })));
 /* A value that was typed rather than wired, in each engine. */
 const typedAs = (type, v) => ({cs:type === "string" ? JSON.stringify(v) : type === "float" ? v + "f" : String(v), ue:show(v)});
 /* A function with a Wait in it has to be a custom event in Unreal and a coroutine in Unity. Waiting only counts if a signal can reach it. */
@@ -57,7 +69,7 @@ const SCRIPTS = {
 {
     public int hp = 100;
     public void TakeDamage(int amount) { hp -= amount; }
-}`, Enemy:`public enum EnemyState { Chase, Wander, Still, Flee, Patrol, Guard, Follow, Search }
+}`, Enemy:`public enum EnemyState { Chase, Wander, Still, Flee, Patrol, Guard, Follow, Search, Ahead }
 public class Enemy : MonoBehaviour
 {
     public int damage = 25;
@@ -72,7 +84,7 @@ public class Enemy : MonoBehaviour
             transform.position = Vector3.MoveTowards(transform.position, player, -speed * Time.deltaTime);
         // Can you write the other states?
     }
-}`, Movement:`public enum MoveState { Chase, Wander, Still, Flee, Patrol, Guard, Follow, Search }
+}`, Movement:`public enum MoveState { Chase, Wander, Still, Flee, Patrol, Guard, Follow, Search, Ahead }
 public class Movement : MonoBehaviour
 {
     public float speed = 4.5f;
@@ -223,6 +235,13 @@ function translate(g, ev) {
   const beside = (n, pid, deep) => { const v = pinNum(n, pid, r.ops); return val(n, pid, deep) || {cs:lit(v, n.ins.find(p => p.id === pid).type === "float"), ue:show(v)}; };   // a number typed beside its pin
   const partOf = (t, C) => `${t.on != null ? t.on : t.cs + "."}GetComponent<${C}>()`, boxes = new Set();
   const two = (a, sym, b, ueSym) => ({cs:`${wrap(a)} ${sym} ${wrap(b)}`, ue:`${wrapU(a)} ${ueSym || sign(sym)} ${wrapU(b)}`, op:true});
+  const nameIn = (v, k) => nameOf(v, k) ? {cs:`${enumName(g.cfg, v)}.${enumNames(v)[k]}`, ue:nameOf(v, k)} : {cs:"/* choose a name from the menu */", ue:"not finished yet"};
+  /* Where an Enum is kept: on the player's script, on this object's own script, or on another object. */
+  const keptAt = (n, v, deep) => {
+    const x = csName(v.name); if (!v.each) return {cs:ours(x), ue:v.name, on:[]};
+    const t = val(n, "t", deep), C = enumName(g.cfg, v) + "Holder"; if (owner && (!t || t.cs === "gameObject")) return {cs:x, ue:v.name, on:[["ref", "Target: Self"]]}; if (!t) return {...none, on:[]};
+    if (!isOb(t.thing)) yours.add(C); return {cs:`${partOf(t, isOb(t.thing) ? bp(t.thing) : C)}.${x}`, ue:`${v.name} from ${t.ue}`, on:[["ref", "Target: " + t.ue]]};
+  };
   function out(id, pid, deep) {
     const n = node(id), b = kindOf(id), get = p => val(n, p, deep) || none;
     if (id === "ev" && mine) { const p = mine.ins.find(x => x.id === pid), cs = args[pid]; return p.type === "ref" ? {cs, ue:p.name, whose:p.name === "Object" ? "the object" : p.name, type:"GameObject", name:cs} : {cs, ue:p.name}; }
@@ -234,7 +253,7 @@ function translate(g, ev) {
     if (id === "ev" && pid === "touched" && ["shot", "defeat", "hear"].includes(ev)) { const cs = {shot:"hitEnemy", defeat:"lostEnemy", hear:"hearer"}[ev]; return {cs, ue:"Enemy", whose:"the enemy", type:"GameObject", name:cs}; }
     if (id === "ev" && ev === "newroom") return {cs:"scene.buildIndex", ue:"Get Current Level Name"};
     if (id === "ev") return pid === "no" ? (yours.add("TriggerBox"), {cs:"touched.GetComponent<TriggerBox>().number", ue:"Box Number from Other Actor"}) : pid === "touched" ? {cs:"touched.gameObject", on:ev === "door" ? null : "touched.", ue:"Other Actor", whose:`the ${ev === "ouch" ? "shot" : LABEL[ev].toLowerCase()}`, type:"GameObject", name:"touched", thing:ev === "ouch" ? "shot" : ev} : none;
-    if (n.vid) { const v = g.cfg.vars.find(x => x.id === n.vid); vars.add(v); return {cs:ours(csName(v.name)), ue:v.name, whose:v.name, type:v.type === "ref" ? refKind(g, v.id) : null}; }
+    if (n.vid) { const v = g.cfg.vars.find(x => x.id === n.vid); vars.add(v); if (v.type === "enum") { const at = keptAt(n, v, deep), to = nameIn(v, r.ops[id]); return /^is:/.test(b) ? {cs:`${at.cs} == ${to.cs}`, ue:`Equal (Enum): ${at.ue} == ${to.ue}`, op:true} : at; } return {cs:ours(csName(v.name)), ue:v.name, whose:v.name, type:v.type === "ref" ? refKind(g, v.id) : null}; }
     if (b === "rooms") { const l = roomsOf(g).join(", "); uses.list = true; return {cs:`new List<int> { ${l} }`, ue:`Make Array: ${l}`, fresh:true}; }
     if (n.many && n.kind === "getp") {
       const l = get("l"), one = {whose:"the item", type:n.outs[0].type === "ref" ? "GameObject" : null, thing:l.each};
@@ -251,7 +270,7 @@ function translate(g, ev) {
     if (n.kind === "cmp") return two(get("a"), r.ops[id] || "?", n.text != null ? val(n, n.pin, deep) || {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))} : amount(n, n.dec, deep));
     if (n.kind === "logic") return n.ins.length < 2 ? {cs:"!" + wrap(get("a")), ue:"NOT " + wrapU(get("a"))} : two(get("a"), r.ops[id] === "and" ? "&&" : r.ops[id] === "or" ? "||" : "?", get("b"), r.ops[id] === "or" ? "OR" : "AND");
     if (n.kind === "rand") { const a = amount(n, false, deep); return {cs:`Random.Range(1, ${a.n != null ? a.n + 1 : wrap(a) + " + 1"})`, ue:`Random Integer in Range, 1 to ${a.ue}`}; }
-    if (n.kind === "join") { const t = val(n, "n", deep) || {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))}, a = get("a"); return {cs:`${wrap(t)} + ${wrap(a)}`, ue:`Append ${wrapU(t)} and ${wrapU(a)}`, op:true}; }
+    if (n.kind === "join") { const t = val(n, "n", deep) || {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))}, a = get("a"); return {cs:`${wrap(t)} + ${wrap(a)}`, ue:`Append ${wrapU(t)} and ${n.ins[0].type === "enum" ? "Enum to String of " : ""}${wrapU(a)}`, op:true}; }
     if (n.kind === "valid") { const a = get("a"); return {cs:`${a.cs} != null`, ue:`Is Valid: ${a.ue}`, op:true}; }
     if (n.kind === "loop") return pid === "i" ? named.get(id + ".i") || none : Object.assign({type:n.outs.find(p => p.id === "el").type === "ref" ? "GameObject" : null}, named.get(id) || none);
     if (n.kind === "getc") {
@@ -270,7 +289,8 @@ function translate(g, ev) {
     if (b === "inside") { const t = get("t"), k = r.ops[id]; if (!k) return {cs:"/* choose a trigger box */", ue:"not finished yet"}; boxes.add(+k); return {cs:`box${k}.bounds.Contains(${t.cs}.transform.position)`, ue:`Is Overlapping Actor: Box ${k}, ${t.ue}`}; }
     if (b === "round") { const k = r.ops[id], a = get("a"); return k ? {cs:`Mathf.${{near:"Round", down:"Floor", up:"Ceil"}[k]}ToInt(${a.cs})`, ue:`${{near:"Round", down:"Floor", up:"Ceil"}[k]}: ${a.ue}`} : {cs:"/* choose which way to round */", ue:"not finished yet"}; }
     if (b === "keep") { const a = get("a"), lo = beside(n, "lo", deep), hi = beside(n, "hi", deep); return {cs:`Mathf.Clamp(${a.cs}, ${lo.cs}, ${hi.cs})`, ue:`Clamp (${TYPES[n.outs[0].type].name}): ${a.ue}, ${lo.ue}, ${hi.ue}`}; }
-    if (b === "near") { const t = get("t"), k = r.ops[id]; if (!k) return {cs:"/* choose what to look for */", ue:"not finished yet"}; yours.add("Nearest"); return {cs:`${ours("Nearest")}("${tag(k)}", ${t.cs})`, ue:`Find Nearest Actor: BP_${bp(k)}, from ${t.ue}`, whose:"the nearest " + (isOb(k) ? tag(k) : k), type:"GameObject", thing:k}; }
+    if (b === "near") { const t = get("t"), k = r.ops[id]; if (!k) return {cs:"/* choose what to look for */", ue:"not finished yet"}; yours.add("Nearest"); return {cs:`${ours("Nearest")}("${tag(k)}", ${t.cs})`, ue:`Find Nearest Actor: BP_${bp(k)}, from ${t.ue}`, whose:"the nearest " + (isOb(k) ? tag(k) : kindWord(k)), type:"GameObject", thing:k}; }
+    if (b === "getob") { const k = r.ops[id]; return k ? {cs:`GameObject.FindWithTag("${tag(k)}")`, ue:`Get Actor Of Class: BP_${bp(k)}`, whose:"the " + (isOb(k) ? tag(k) : kindWord(k)), type:"GameObject", thing:k} : {cs:"/* choose what to look for */", ue:"not finished yet"}; }
     if (b === "count") { const k = r.ops[id]; return k ? {cs:`GameObject.FindGameObjectsWithTag("${tag(k)}").Length`, ue:`Length of Get All Actors of Class: BP_${bp(k)}`} : {cs:"/* choose what to count */", ue:"not finished yet"}; }
     if (b === "room") return {cs:"SceneManager.GetActiveScene().buildIndex", ue:"Get Current Level Name"};
     if (["coin","enemy","medkit","enemyat","shoot","spawnat"].includes(b)) { const k = {enemyat:"enemy", shoot:"shot", spawnat:r.ops[id]}[b] || b; return {cs:made.get(id) || none.cs, ue:"Return Value of Spawn Actor", whose:"the new " + (isOb(k) ? tag(k) : k), type:"GameObject", thing:k}; }
@@ -291,6 +311,7 @@ function translate(g, ev) {
   function step(n, b) {
     const t = n.ins.some(p => p.id === "t") ? val(n, "t") : {}, tp = t && t.ue ? [["ref", "Target: " + t.ue]] : [], kind = n.num ? n.ins.find(p => p.id === n.num.pin).type : "", a = n.num ? amount(n, kind === "float") : null;
     const more = (to, name) => a.n < 0 ? [`${name} \u2212 ${show(-a.n)}`, `${to} -= ${lit(-a.n, kind === "float")};`] : [`${name} + ${wrapU(a)}`, `${to} += ${a.cs};`], own = f => { yours.add(f); return f; };
+    if (/^set:/.test(b) && g.cfg.vars.some(v => v.id === n.vid && v.type === "enum")) { const v = g.cfg.vars.find(v => v.id === n.vid), at = keptAt(n, v), x = val(n, "n") || nameIn(v, r.ops[n.id]); vars.add(v); return at.cs === none.cs ? [n.title, [], `// ${n.title} does not know which object yet.`] : ["Set " + v.name, [...at.on, ["enum", x.ue]], `${at.cs} = ${x.cs};`]; }
     if (!t) return [n.title, [], `// ${n.title} has no target yet.`];
     if (n.fn) {
       const F = fnOf(g.cfg, n.fn), who = F.of && val(n, "self"), same = F.of && F.of === owner && (!who || who.cs === "gameObject"), all = F.ins.map(p => { const pid = callPin(p); return [p, val(n, pid) || (p.type === "ref" ? aPlayer : typedAs(p.type, pinVal(n, pid, r.ops)))]; }); if (F.of && !who && !same) return [F.name, [], `// ${F.name} has no target yet.`];
@@ -318,7 +339,8 @@ function translate(g, ev) {
     }
     if (b === "spawnat") {
       const k = r.ops[n.id]; if (!k) return pick(n); const x = beside(n, "x"), y = beside(n, "y"), name = Object.values(src).includes(n.id + ".made") ? keep(bp(k)) + " = " : "";
-      return ["Spawn Actor from Class: BP_" + bp(k), [["float", `Spawn Transform: X ${x.ue}, Y ${y.ue}`]], `${name}Instantiate(${ours(prefabOf(g.cfg, k) + "Prefab")}, new Vector3(${x.cs}, 0, ${y.cs}), Quaternion.identity);`];
+      const flies = k === "shot" || isOb(k) && objOf(g.cfg, k).mind === "ahead"; if (k === "shot") own("Shot");   // it needs to face the same way as whatever made it
+      return ["Spawn Actor from Class: BP_" + bp(k), [["float", `Spawn Transform: X ${x.ue}, Y ${y.ue}${flies ? ", with its own rotation" : ""}`]], `${name}Instantiate(${ours(prefabOf(g.cfg, k) + "Prefab")}, new Vector3(${x.cs}, 0, ${y.cs}), ${flies ? "transform.rotation" : "Quaternion.identity"});`];
     }
     if (n.kind === "action" && ["coin","enemy","medkit","enemyat"].includes(b)) {
       const mine = b === "enemyat", L = mine ? "Enemy" : LABEL[b], used = mine || Object.values(src).includes(n.id + ".made"); if (!mine) own("RandomSpot"); let name = "";
@@ -354,7 +376,10 @@ function translate(g, ev) {
       message:() => { const x = val(n, "n") || {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))}; return ["Print String", [["string", "In String: " + x.ue]], `${ours(own("ShowMessage"))}(${x.cs});`]; },
       push:() => { const k = r.ops[n.id], o = val(n, "b") || none; if (!k) return pick(n); const dir = k === "face" ? t.cs + ".transform.forward" : k === "away" ? away(t, o) : away(o, t); return ["Launch Character", [...tp, ["float", `Launch Velocity: ${k === "face" ? "Get Actor Forward Vector" : `Get Unit Direction, ${k === "away" ? `${o.ue} to ${t.ue}` : `${t.ue} to ${o.ue}`}`}, times ${wrapU(a)}`]], `${partOf(t, "Rigidbody")}.AddForce(${dir} * ${wrap(a)}, ForceMode.Impulse);`]; },
       goroom:() => ["Open Level (by Name)", [["string", a.n != null ? `Level Name: Room${a.n}` : `Level Name: Append "Room" and ${wrapU(a)}`]], `SceneManager.LoadScene(${a.cs});`],
-      tint:() => { const k = r.ops[n.id]; if (!k) return pick(n); return ["Set Vector Parameter Value on Materials", [...tp, ["string", `Parameter Name: Colour, value ${k === "none" ? "its own colour" : k}`]], `${partOf(t, "MeshRenderer")}.material.color = ${{orange:"new Color(1f, 0.5f, 0f)", purple:"new Color(0.6f, 0.3f, 1f)", none:k === "none" && own("startColour")}[k] || "Color." + k};`]; },
+      tint:() => { const k = r.ops[n.id]; if (!k) return pick(n); const m = matOf(g.cfg, k); if (/^m\d$/.test(k)) { if (!m) return pick(n); const f = field("Material", csName(m.name) + "Material", "ref", "a Material"); return ["Set Material", [...tp, ["int", "Element Index: 0"], ["ref", "Material: " + cap1(f)]], `${partOf(t, "MeshRenderer")}.material = ${f};`]; }
+        return ["Set Vector Parameter Value on Materials", [...tp, ["string", `Parameter Name: Colour, value ${k === "none" ? "its own colour" : k}`]], `${partOf(t, "MeshRenderer")}.material.color = ${{orange:"new Color(1f, 0.5f, 0f)", purple:"new Color(0.6f, 0.3f, 1f)", none:k === "none" && own("startColour")}[k] || "Color." + k};`]; },
+      anim:() => { if (!chosen) return pick(n); const a = animOf(g.cfg, chosen); if (!a) return pick(n); return ["Play Animation", [["ref", `Target: Mesh of ${t.ue}`], ["ref", `New Anim to Play: ${a.name}`], ["bool", `Looping: ${a.end === "loop"}`]], `${partOf(t, "Animator")}.Play(${JSON.stringify(a.name)});`]; },
+      animoff:() => ["Stop, on its Mesh", tp, `${partOf(t, "Animator")}.Play("Idle");`],
       say:() => { const x = val(n, "n") || {cs:JSON.stringify(textOf(n, r.ops)), ue:show(textOf(n, r.ops))}; own("SpeechBubble"); return ["Set Text, on the speech bubble widget", [...tp, ["string", "In Text: " + x.ue]], `${partOf(t, "SpeechBubble")}.Say(${x.cs});`]; },
       sound:() => { const k = r.ops[n.id]; if (!k) return pick(n); sounds.add(k); return ["Play Sound 2D", [["string", "Sound: " + n.ops[k]]], `AudioSource.PlayClipAtPoint(${clip(k)}, transform.position);`]; },
       soundat:() => { if (!chosen) return pick(n); sounds.add(chosen); return ["Play Sound at Location", [["string", "Sound: " + n.ops[chosen]], ["float", "Location of " + t.ue]], `AudioSource.PlayClipAtPoint(${clip(chosen)}, ${t.cs}.transform.position);`]; },
@@ -412,6 +437,11 @@ function translate(g, ev) {
         const name = "done" + (onces.length ? "Once" + (onces.length + 1) : "Once"); onces.push(name); emit("Do Once", pins, `if (!${name})\n{\n    ${name} = true;`, d);
         if (next[id + ".out"]) walk(next[id + ".out"], d + 1, "From Completed", seen); shut(d); return;
       }
+      if (/^switch:/.test(b)) {
+        const v = g.cfg.vars.find(x => x.id === n.vid), at = keptAt(n, v); vars.add(v); emit("Switch on E_" + enumName(g.cfg, v), pins.concat([["enum", "Selection: " + at.ue]]), `switch (${at.cs})\n{`, d);
+        n.outs.forEach(o => { const to = next[id + "." + o.id]; if (!to) return; pre = `${pad(d + 1)}case ${nameIn(v, o.id).cs}:\n`; walk(to, d + 2, "From " + o.label, seen); rows[rows.length - 1][1] += `\n${pad(d + 2)}break;`; });
+        shut(d); return;
+      }
       if (b === "switch") {
         const v = val(n, "v") || none; emit("Switch on Int", pins.concat([["int", "Selection: " + v.ue]]), `switch (${v.cs})\n{`, d);
         n.outs.forEach(o => { const to = next[id + "." + o.id]; if (!to) return; pre = `${pad(d + 1)}${o.id === "other" ? "default" : "case " + o.label}:\n`; walk(to, d + 2, o.id === "other" ? "From Default" : "From " + o.label, seen); rows[rows.length - 1][1] += `\n${pad(d + 2)}break;`; });
@@ -437,18 +467,18 @@ function translate(g, ev) {
   if (cools.length) head.unshift([["The cooldown keeps its own time", cools.map(k => ["float", `${k[0].toUpperCase() + k.slice(1)}: Float, default 0.0`])], cools.map(k => `float ${k} = 0f;`).join("\n")]);
   if (onces.length) head.unshift([["Do Once keeps its own memory", []], onces.map(k => `bool ${k} = false;`).join("\n")]);
   if (boxes.size) head.unshift([["Your trigger boxes", [...boxes].sort().map(b => ["ref", `Box ${b}: Box Collision`])], [...boxes].sort().map(b => `public Collider box${b};`).join("\n")]);
-  const own = owner ? [] : [...vars]; if (own.length) head.unshift([["Your variables", own.map(v => [v.type, ueLine(v, refKind(g, v.id))])], own.map(v => csLine(v, refKind(g, v.id))).join("\n")]);
+  const own = [...vars].filter(v => !!owner === !!v.each); if (own.length) head.unshift([["Your variables", own.map(v => [v.type, ueLine(v, refKind(g, v.id), g.cfg)])], own.map(v => csLine(v, refKind(g, v.id), g.cfg)).join("\n")]);
   const reach = main ? [[["Cast To BP_Player", [["ref", "Object: Get Player Character"], ["ref", "As BP Player: score, variables and shared functions are kept there"]]], '    Game game = GameObject.FindWithTag("Player").GetComponent<Game>();']] : [];
   return {rows:[...head, ...reach, ...parts.values(), ...rows], yours:[...yours].sort(), slow, main};
 }
 /* The scripts and functions that a rule uses, folded away under its code. */
-const helpersHtml = names => { const l = names.filter(n => has(SCRIPTS, n)); return l.length ? `<details class="helps"><summary>C# to go with it: ${esc(l.join(", "))}</summary>${l.map(n => `<h4>${esc(n)}</h4><p class="note">${IS_CLASS.test(SCRIPTS[n]) ? `A script of its own. Name the file ${esc(n)}.cs, and add it to the object.` : n === "startColour" ? "Goes inside the same script as the rule." : "Goes inside the script on the player, so every rule can use it."}</p><pre><code>${esc(SCRIPTS[n])}</code></pre>`).join("")}</details>` : ""; };
+const helpersHtml = (names, S = scriptsOf(G().cfg)) => { const l = names.filter(n => has(S, n)); return l.length ? `<details class="helps"><summary>C# to go with it: ${esc(l.join(", "))}</summary>${l.map(n => `<h4>${esc(n)}</h4><p class="note">${IS_CLASS.test(S[n]) ? `A script of its own. Name the file ${esc(n)}.cs, and add it to the object.` : n === "startColour" ? "Goes inside the same script as the rule." : "Goes inside the script on the player, so every rule can use it."}</p><pre><code>${esc(S[n])}</code></pre>`).join("")}</details>` : ""; };
 const pairHtml = ([bp, code]) => `<div class="pair">${bpHtml(bp)}<pre><code>${esc(code)}</code></pre></div>`;
 /* Fills the panel under the canvas, but only while it is open. */
 function drawCode() {
   const box = $("#ruleCode"); if (!box || !box.open) return;
   const t = translate(G(), G().tab), names = t && t.yours, list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
-  const gives = names ? names.filter(n => has(SCRIPTS, n)) : [], made = names ? names.filter(n => !has(SCRIPTS, n)) : [], fn = isFn(G().tab), at = fn ? fnOf(G().cfg, G().tab).on : G().tab, on = (obEvent(at) || {on:at}).on, of = ownerOf(G().cfg, G().tab), own = of && className(G().cfg, of);
+  const known = scriptsOf(G().cfg), gives = names ? names.filter(n => has(known, n)) : [], made = names ? names.filter(n => !has(known, n)) : [], fn = isFn(G().tab), at = fn ? fnOf(G().cfg, G().tab).on : G().tab, on = (obEvent(at) || {on:at}).on, of = ownerOf(G().cfg, G().tab), own = of && className(G().cfg, of);
   $("#ruleRows").innerHTML = !t ? '<p class="note">Wire a block to ' + (fn ? "the start of the function" : "the event") + ', and its code appears here.</p>'
     : `<p class="note">This is your ${fn ? "function" : "rule"}, in the order it runs. ${of ? `The C# would go in a script called ${esc(own)}, on the ${esc(own)} prefab.${t.main ? " It uses things that are kept on the player, such as the score, so it finds the player\'s script first and calls it game." : ""}` : "The C# would go in a script on the player."}${gives.length ? ` It also uses ${esc(list(gives))}, which Unity does not have. You can copy ${gives.length > 1 ? "them" : "it"} from below.` : ""}${made.length ? ` ${esc(list(made))} ${made.length > 1 ? "come" : "comes"} from another script of your own.` : ""}${["shot","defeat","hit","dead","hear"].includes(on) ? " Another script announces this event, as an event dispatcher does." : ""}${t.slow ? " If the event happens again during a Wait, Unity starts a second count, while the Wait block and Delay ignore it." : ""}${t.slow && fn ? " A rule that calls this function carries on without waiting for it." : ""}${["coin","enemy","medkit","key","exit","zone","ouch"].includes(on) || ["touch","foe"].includes(on) && !isHard(G().cfg, of) ? " A Unity script can hold only one OnTriggerEnter, so give each touch rule its own script, or put the rules together with one if for each tag." : ""}</p><div class="pair head"><div>Unreal Engine 5 Blueprint</div><div>Unity C#</div></div>${t.rows.map(x => pairHtml(x)).join("")}${helpersHtml(names)}<div class="bar"><button class="btn" id="copyCs">Copy the C#</button><span role="status" class="note" id="copyCsMsg"></span></div>`;
   if (t) $("#copyCs").onclick = async () => $("#copyCsMsg").textContent = await copyText(t.rows.map(x => x[1]).join("\n")) ? "Copied. Compare it with a script from your own project." : "Your browser blocked copying. Select the code and press Ctrl+C.";

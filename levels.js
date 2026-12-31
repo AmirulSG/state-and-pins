@@ -15,7 +15,7 @@ const TYPES = {
   enum:  {name:"Enum", is:"one choice from a fixed list", eg:"What is the guard doing? Patrol", svg:'<path d="M2 2h16v6H2zM2 12h16v6H2z"/>'}
 };
 /* What one item of each kind of list is, and the other way round. */
-const ELEM = {ints:"int", list:"string", refs:"ref"}, LISTOF = {int:"ints", string:"list", ref:"refs"}, isList = t => t in ELEM, anType = t => (/^[IO]/.test(TYPES[t].name) ? "an " : "a ") + TYPES[t].name;
+const ELEM = {ints:"int", list:"string", refs:"ref"}, LISTOF = {int:"ints", string:"list", ref:"refs"}, isList = t => t in ELEM, anType = t => (/^[IOE]/.test(TYPES[t].name) ? "an " : "a ") + TYPES[t].name;
 const glyph = t => `<span class="g" aria-hidden="true"><svg viewBox="0 0 20 20">${TYPES[t].svg}</svg></span>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1264,7 +1264,7 @@ const MINE = [
   ["tick", "Make something happen as time goes by, such as losing 1 HP every second. Standing still is then a risk."],
   ["set", "Make a String list of messages and an Integer called Index. Show the message at that index, then add 1 and use the remainder to go back to the start."],
   ["action", "Give Space a cooldown. After the action, set a Boolean to false, Wait for a second, and set it to true again."],
-  ["tick", "Every second, check how far away the player is with Get distance. Use Set behaviour to make an enemy chase when they are close, and wander when they are not."],
+  ["set", "Give your guards states. Add a variable, set its type to Enum, and write Patrol and Chase on its list. Then use its Switch in the Every second rule, so that each state has its own route."],
   ["action", "Use Get nearest to find the closest enemy, and push it away. You know now what that block does on the inside."],
   ["fire", "Use Fire a shot and choose where it goes. Then use Push object to knock back whatever it hits."],
   ["kit", "Make two objects, and give each its own rule for being hit by a shot. The shot never needs to know which is which."],

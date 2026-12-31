@@ -34,6 +34,7 @@ function runner(L, wires, ops, st, emit) {
       if (p.no && p.no[sp.type]) halt(n.id + "." + pid, p.no[sp.type]);
       halt(n.id + "." + pid, `${p.label} needs ${TYPES[p.type].is} (${TYPES[p.type].name}). ${sn.title} ${sn.kind === "value" ? "is" : "sends"} ${/^[IOE]/.test(TYPES[sp.type].name) ? "an" : "a"} ${TYPES[sp.type].name}. The data does not fit, so the game cannot use it.${p.fix || (L.edit && sp.type === "float" && p.type === "int" ? " Send it through Round first, which turns a Float into a whole number." : "")}`);
     }
+    if (p.of && sp.of && p.of !== sp.of) { used.push(w.id); halt(n.id + "." + pid, `This needs a name from the list of ${p.of}, but the wire brings one from ${sp.of}. Two Enums are two different types, even when the same name is on both lists.`); }
     if (++depth > 20) halt(n.id + "." + pid, "These data wires go round in a circle, so no block ever gets a value to start from. Trace them back and remove one.");
     const v = r.seen[w.f] = compute(sn, sp);
     depth--;
@@ -49,7 +50,7 @@ function runner(L, wires, ops, st, emit) {
   const compute = (n, p) => {
     if (n.kind === "value") return n.val;
     if (n.kind === "getp") {
-      const v = n.from(pid => read(n, pid), stop(n), st, {at:pid => numAt(n, pid), give:pid => wired(n, pid) ? read(n, pid) : pinVal(n, pid, ops), opt:ops[n.id], pid:p.id});
+      const v = n.from(pid => read(n, pid), stop(n), st, {at:pid => numAt(n, pid), give:pid => wired(n, pid) ? read(n, pid) : pinVal(n, pid, ops), opt:ops[n.id], pid:p.id, wired:pid => wired(n, pid), halt:stop(n)});
       if (n.say) { r.vals[n.id] = v; push(n.id, n.say(v)); } return v;
     }
     if (n.kind === "all") { if (!ops[n.id]) halt(n.id, "This block does not know what to collect. Choose one from its menu."); return st.things.filter(t => t.k === ops[n.id] && !t.spent); }
@@ -134,8 +135,8 @@ function runner(L, wires, ops, st, emit) {
       for (let i = 0; i < times; i++) { count = base; fire(n, "body"); }
       fire(n, "done");
     } else if (n.kind === "switch") {
-      const v = n.value ? n.value(st) : read(n, n.ins[1].id), to = n.which(v); r.vals[n.id] = v;
-      done(`${n.title} got ${show(v)}. The signal leaves through ${n.outs.find(p => p.id === to).label}.`);
+      const v = n.value ? n.value(st, {opt:ops[n.id], wired:pid => wired(n, pid), give:pid => read(n, pid), halt:stop(n)}) : read(n, n.ins[1].id), to = n.which(v); r.vals[n.id] = v;
+      done(`${n.title} got ${n.plain ? v : show(v)}. The signal leaves through ${n.outs.find(p => p.id === to).label}.`);
       fire(n, to);
     } else if (n.kind === "wait") {   // the signal is parked here until enough time has gone by, then resume() carries on from the same block
       const secs = Math.max(n.go ? .05 : 0, n.num ? numIn(n) : read(n, "n")), list = st.later || (st.later = []);
@@ -224,11 +225,11 @@ const LOOKS = {
   night: {sky:"#0a1230", land:"#0b1535", props:"city", name:"Night city", bg:"#0e1c40", grid:"#182a57", ink:"#dff6ff", player:"#7fe3ff", eye:"#0e1c40", enemy:"#ff6394", coin:"#ffe66d", wall:"#3f5fa8"}
 };
 /* ---------- My Game: objects that learners make ----------
-   They live in cfg.objs as {id, name, shape, tint, size, comps, solid, speed, mind, hp, damage, against, count}. The id is ob1 to ob8, and it is
+   They live in cfg.objs as {id, name, shape, tint, size, comps, solid, speed, mind, hp, damage, against, count}, and may have a model and anims as well. The id is ob1 to ob8, and it is
    also the kind (k) of every one in the level. So ob1 is the class, and each thing whose k is "ob1" is an instance of it.
    comps lists the components it starts with. count is how many land at random. In a drawn room, ob1 is the letter A, ob2 is B, and so on.
    The rules of an object are in rules as "ob1_touch" and so on (see OB_EVENTS), and its functions are in cfg.funcs with of:"ob1". */
-const MAX_OBJS = 8, PARTS = ["Mesh","Collider","Movement","Health","Damage"], MINDS = {chase:"chase the player", wander:"wander around", still:"stand still", flee:"run away", patrol:"walk back and forth", guard:"stand guard, and chase if the player comes near", follow:"follow the player, but keep a little way back", search:"go to the last noise it heard"};
+const MAX_OBJS = 8, PARTS = ["Mesh","Collider","Movement","Health","Damage"], MINDS = {chase:"chase the player", wander:"wander around", still:"stand still", flee:"run away", patrol:"walk back and forth", guard:"stand guard, and chase if the player comes near", follow:"follow the player, but keep a little way back", search:"go to the last noise it heard", ahead:"go straight ahead"};
 const SHAPES = {crate:"Crate", barrel:"Barrel", chest:"Chest", spikes:"Spikes", pad:"Pad", turret:"Turret", bolt:"Lightning bolt", person:"Person", gem:"Gem", orb:"Orb", coin:"Coin", enemy:"Spiky ball", medkit:"Medkit", key:"Key", door:"Door", wall:"Wall"};
 const COLOURS = ["red","orange","yellow","green","blue","purple","white"], has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isOb = k => /^ob[1-8]$/.test(k), objsOf = cfg => (cfg && cfg.objs) || [], objOf = (cfg, id) => objsOf(cfg).find(o => o.id === id);
@@ -237,9 +238,10 @@ const kindName = (cfg, k) => isOb(k) ? (objOf(cfg, k) || {name:"Object"}).name :
 function cleanOb(o, had) {
   if (!o || typeof o !== "object" || typeof o.id !== "string" || !isOb(o.id) || had.length >= MAX_OBJS || had.some(x => x.id === o.id)) return null;
   const num = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v / step) * step)) : def, one = (k, list, def) => typeof k === "string" && has(list, k) ? k : def;
-  return {id:o.id, name:obName(had, typeof o.name === "string" && o.name.trim() || "My object"), shape:one(o.shape, SHAPES, "orb"), tint:COLOURS.includes(o.tint) ? o.tint : "", size:num(o.size, .5, 4, 1, .5),
+  const model = o.model ? cleanModel(o.model) : null, anims = o.anims ? cleanAnims(o.anims, model) : [];
+  return {id:o.id, name:obName(had, typeof o.name === "string" && o.name.trim() || "My object"), shape:o.shape === "own" && model ? "own" : one(o.shape, SHAPES, "orb"), tint:COLOURS.includes(o.tint) || /^m[1-8]$/.test(o.tint) ? o.tint : "", size:num(o.size, .5, 4, 1, .5),
     comps:PARTS.filter(p => Array.isArray(o.comps) && o.comps.includes(p)), solid:o.solid === true, speed:num(o.speed, 0, 12, 2, .5), mind:one(o.mind, MINDS, "wander"), hp:num(o.hp, 1, 1000, 30, 1), damage:num(o.damage, 0, 1000, 10, 1),
-    against:o.against === "enemy" ? "enemy" : "player", count:num(o.count, 0, 10, 0, 1)};
+    against:o.against === "enemy" ? "enemy" : "player", count:num(o.count, 0, 10, 0, 1), ...(model ? {model} : {}), ...(anims.length ? {anims} : {})};
 }
 const cleanObs = list => (Array.isArray(list) ? list : []).reduce((all, o) => { const c = cleanOb(o, all); return c ? all.concat(c) : all; }, []);
 /* A name that no other object has. Coin, Enemy and so on are taken, because the menus list them too. */
@@ -264,11 +266,12 @@ function thing(k, x, y, cfg) {
     get damage() { const c = this.comps.Damage; return c ? c.on ? c.amount : 0 : null; }, set damage(v) { if (this.comps.Damage) this.comps.Damage.amount = v; }, say:"", sayT:0, top:20, w:80, d:80, no:1,   // w, d and no are for trigger boxes. fx and fy: the way it faces. kx and ky: a push that is still sliding
     comps:Object.fromEntries(names.map(n => [n, Object.assign({kind:"comp", name:n, label:`${n} component on the ${label}`, on:true}, n === "Movement" ? {speed:o ? o.speed : k === "shot" ? 9 : 2} : n === "Health" ? {hp:o ? o.hp : k === "enemy" ? 20 : 100} : n === "Damage" ? {amount:o ? o.damage : 10} : {})]))};
   /* side: whose shots it fires, and whose it ignores. paint: its colour in the design. block: the player cannot walk through it. */
-  if (o) Object.assign(t, {own:true, uid:++lastUid, shape:o.shape, tint:o.tint || null, paint:o.tint || null, size:o.size, mind:o.mind, top:o.hp, fx:0, fy:1, block:o.solid && names.includes("Collider"), side:!names.includes("Damage") ? "" : o.against === "player" ? "them" : "us"});
+  if (o) Object.assign(t, {own:true, uid:++lastUid, shape:o.shape, tint:o.shape === "own" ? null : o.tint || null, paint:o.shape === "own" ? null : o.tint || null, ...(o.shape === "own" ? {model:o.model} : {}), ...((o.anims || []).some(a => Object.keys(a.keys).length) ? {anims:o.anims, anim:null} : {}), size:o.size, mind:o.mind, top:o.hp, fx:0, fy:1, block:o.solid && names.includes("Collider"), side:!names.includes("Damage") ? "" : o.against === "player" ? "them" : "us"});
   Object.values(t.comps).forEach(c => Object.defineProperty(c, "owner", {value:t}));   // hidden, so saving and copying never go in circles
   return t;
 }
 const isOn = (t, c) => !!t.comps[c] && t.comps[c].on, low = t => t.own ? t.label : t.label.toLowerCase(), sizeOf = t => t.own ? 14 : SIZE[t.k];   // low: its name in the middle of a sentence. sizeOf: how close counts as touching
+const kindWord = k => k === "zone" ? "trigger box" : LABEL[k].toLowerCase();
 /* Walls and doors block the way for as long as their Collider is on, and so do solid objects that learners make. */
 const blocks = t => t.k === "wall" || t.k === "door" || !!t.block, solid = t => blocks(t) && isOn(t, "Collider") && !t.heldBy;
 /* An enemy, for the event An enemy touches it: a built-in one, or an object that moves and carries Damage against the player. */
@@ -304,7 +307,7 @@ const spawn = (w, k) => addThing(w, thing(k, ...spot(w), w.cfg));
 function makeWorld(cfg, room) {
   const w = {score:0, time:0, left:0, msg:"", msgT:0, over:null, touched:null, by:null, self:null, spawned:0, switched:0, fired:0, rate:1, tune:null, light:null, cam:null, asking:null, bars:{}, effects:[], cools:{}, saved:{}, keys:null, arrived:0, acc:0, clock:0, delta:0, later:[], once:{}, heard:[], noises:[], tuneLoud:1, tuneFast:1, marks:[], solid:[], unheard:{}, open:[], inside:[], num:0, obj:null, shook:0, room:1, cfg, chase:cfg.chase, things:[], player:thing("player", 44, 160),
     get no() { return this.touched ? this.touched.no : 0; }, get hp() { return this.player.comps.Health.hp; }, set hp(v) { this.player.comps.Health.hp = v; }};
-  w.vars = Object.fromEntries((cfg.vars || []).map(v => [v.id, Array.isArray(v.start) ? v.start.slice() : v.start]));
+  w.vars = Object.fromEntries((cfg.vars || []).map(v => [v.id, startOf(v)]));
   w.hp = cfg.hp; w.player.comps.Movement.speed = cfg.speed;
   enterRoom(w, room || 1); return w;
 }
@@ -377,6 +380,7 @@ const WAYS = {
   patrol(w, t) { const h = homeOf(t), x = Math.max(24, Math.min(ARENA.w - 24, h.x + (t.dir = t.dir || 1) * 2.5 * SQ)); if (Math.abs(x - t.x) < 5) t.dir = -t.dir; return {x, y:h.y, turn:true}; },
   guard(w, t) { const h = homeOf(t), p = w.player, d = Math.hypot(p.x - t.x, p.y - t.y) / SQ; t.awake = d < (t.awake ? 5.5 : 3.5) && (t.awake || clearWay(w, t, p, 1)); return t.awake ? chaseTo(w, t) || STAY : Math.hypot(h.x - t.x, h.y - t.y) < 5 ? STAY : headFor(w, t, h); },
   follow(w, t) { const p = w.player; if (Math.hypot(p.x - t.x, p.y - t.y) > 1.6 * SQ) return chaseTo(w, t) || STAY; t.fx = p.x - t.x; t.fy = p.y - t.y; return STAY; },
+  ahead(w, t) { const [a, b] = facing(t); return {x:t.x + a * 400, y:t.y + b * 400}; },
   search(w, t) { const g = t.heardAt; return !g || Math.hypot(g.x - t.x, g.y - t.y) < 9 ? STAY : headFor(w, t, g); }
 };
 /* Moves everything, then reports which events happened, each as [event, object, shot]. An event of a learner's object is [event, that object, whatever touched it]. */
@@ -431,6 +435,7 @@ function moveWorld(w, dt, dir) {
     if (t.comps.Health) { const hp = t.comps.Health.hp; t.top = Math.max(t.top, hp); if (hp <= 0 && !t.beaten) out.push(t.own ? [t.k + "_dead", t, null] : ["defeat", t]); t.beaten = hp <= 0; }
   });
   if (!p.heldBy && !p.gl && w.solid.some(s => s.own || s.gl)) travel(w, p, 0, 0, wide(p), edge(p));   // a solid object that moved may be standing on the player
+  if (w.things.some(t => t.anims)) stepAnims(w, dt);
   w.msgT = Math.max(0, w.msgT - dt);
   w.acc += dt;
   if (w.acc >= 1) { w.acc -= 1; w.time++; out.push(["tick", null]); w.things.forEach(t => { if (t.own && used(t.k + "_tick")) out.push([t.k + "_tick", t, null]); }); }
@@ -438,6 +443,116 @@ function moveWorld(w, dt, dir) {
   if (w.game && isUsed(w.game, "frame")) out.push(["frame", null]);
   return out;
 }
+
+/* ---------- My Game: colours, models and animations that learners make ----------
+   All of this is optional, and a game only has the parts that a learner made.
+   cfg.mats    up to eight colours, as {id, name, hex, fx}. fx is the finish. An engine would call each one a material.
+   cfg.wear    which of those colours the floor, walls, player, enemies and coins use.
+   cfg.meshes  shapes brought in from a 3D file, made small. v holds points and f holds triangles, both as base64.
+   ob.model    {parts}, the parts that a learner's own model is built from. Each is {id, name, kind, at, size, turn, tint, pin, on}.
+               at is where its pivot goes, pin says where on the part the pivot is, and on is the part that it is attached to.
+   ob.anims    up to four animations, as {id, name, len, end, auto, ease, keys}. keys has a list for each part that moves, or for "all".
+               A key is {t, m, r, s}: at t seconds it is moved by m, turned by r and stretched by s, compared with how the model stands. */
+const MAX_MATS = 8, FINISHES = {plain:"Matt", shiny:"Shiny", glow:"Glowing"}, WEAR = {floor:"Floor", wall:"Walls", player:"Player", enemy:"Enemies", coin:"Coins"};
+const matsOf = cfg => (cfg && cfg.mats) || [], matOf = (cfg, id) => matsOf(cfg).find(m => m.id === id), colourName = (cfg, k) => (matOf(cfg, k) || {name:k}).name, isHex = v => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const MAX_PARTS = 12, KINDS = {box:"Box", ball:"Ball", cyl:"Cylinder", cone:"Cone", wedge:"Ramp"}, PINS = {mid:["Its middle", 0, 0, 0], low:["The bottom", 0, -1, 0], top:["The top", 0, 1, 0], hinge:["The back edge, like a lid", 0, -1, -1], left:["The left side", -1, 0, 0], right:["The right side", 1, 0, 0], back:["The back", 0, 0, -1]};
+const MAX_ANIMS = 4, MAX_KEYS = 12, ENDS = {loop:"It starts again", stay:"It stays like that", back:"It goes back to how it was"}, AUTO = {"":"Only when a block plays it", always:"All the time", move:"While the object is moving"}, EASES = {smooth:"Smooth, slower at each key", steady:"Steady, the same all the way"};
+const MAX_MESHES = 6, MESH_TRIS = 700;
+const plainText = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, n) : "";
+const numIn = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(Math.round(v / step) * step * 100) / 100)) : def;
+const three = (v, lo, hi, def, step) => [0, 1, 2].map(i => numIn(Array.isArray(v) ? v[i] : null, lo, hi, Array.isArray(def) ? def[i] : def, step));
+function cleanModel(m) {
+  const had = [], seen = v => typeof v === "string" && /^p([1-9]|1[0-2])$/.test(v) && !had.some(p => p.id === v);
+  (m && Array.isArray(m.parts) ? m.parts : []).slice(0, MAX_PARTS).forEach(p => {
+    if (!p || typeof p !== "object" || !seen(p.id)) return; const mesh = p.kind === "mesh" && /^h[1-6]$/.test(p.mesh);
+    had.push({id:p.id, name:varName(had, plainText(p.name, 20) || "Part"), kind:mesh ? "mesh" : typeof p.kind === "string" && has(KINDS, p.kind) ? p.kind : "box", ...(mesh ? {mesh:p.mesh} : {}), at:three(p.at, -60, 60, 0, .5), size:three(p.size, .5, 60, 10, .5), turn:three(p.turn, -180, 180, 0, 1),
+      tint:COLOURS.includes(p.tint) || /^m[1-8]$/.test(p.tint) ? p.tint : isHex(p.tint) ? p.tint.toLowerCase() : "", pin:typeof p.pin === "string" && has(PINS, p.pin) ? p.pin : "mid", on:typeof p.on === "string" ? p.on : ""});
+  });
+  had.forEach(p => { const up = id => had.find(x => x.id === id); let q = p, n = 0; while (q && q.on && n++ < 20) q = up(q.on); if (n > 19 || p.on && !up(p.on)) p.on = ""; });   // a part cannot hang from itself, however long the chain is
+  return had.length ? {parts:had} : null;
+}
+const cleanKey = (k, len) => k && typeof k === "object" ? {t:numIn(k.t, 0, len, 0, .05), m:three(k.m, -60, 60, 0, .5), r:three(k.r, -720, 720, 0, 1), s:three(k.s, .1, 3, 1, .05)} : null;
+function cleanAnims(list, model) {
+  const out = [], ids = ["all"].concat(model ? model.parts.map(p => p.id) : []);
+  (Array.isArray(list) ? list : []).slice(0, MAX_ANIMS).forEach(a => {
+    if (!a || typeof a !== "object" || !/^a[1-4]$/.test(a.id) || out.some(x => x.id === a.id)) return; const len = numIn(a.len, .2, 6, 1, .1), keys = {}, one = (k, l, d) => typeof k === "string" && has(l, k) ? k : d;
+    ids.forEach(p => { const l = a.keys && typeof a.keys === "object" && has(a.keys, p) && Array.isArray(a.keys[p]) ? a.keys[p].slice(0, MAX_KEYS).map(k => cleanKey(k, len)).filter(Boolean).sort((x, y) => x.t - y.t).filter((k, i, all) => !i || k.t !== all[i - 1].t) : []; if (l.length) keys[p] = l; });
+    out.push({id:a.id, name:varName(out, plainText(a.name, 20) || "Animation"), len, end:one(a.end, ENDS, "back"), auto:one(a.auto, AUTO, ""), ease:one(a.ease, EASES, "smooth"), keys});
+  });
+  return out;
+}
+/* The points and triangles of a shape that came from a file, or null if they do not make sense. */
+const bytesOf = t => { try { return typeof t === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(t) ? Uint8Array.from(atob(t), c => c.charCodeAt(0)) : null; } catch (e) { return null; } };
+function readMesh(m) {
+  const v = m && bytesOf(m.v), b = m && bytesOf(m.f); if (!v || !b || !v.length || v.length % 3 || !b.length || b.length % 6 || b.length > MESH_TRIS * 6) return null;
+  const f = Array.from({length:b.length / 2}, (_, i) => b[i * 2] + b[i * 2 + 1] * 256); return f.some(i => i * 3 >= v.length) ? null : {v, f};
+}
+/* Puts all of this right in a game's cfg, and leaves out whatever is empty or not used. */
+function tidyArt(c) {
+  const mats = (Array.isArray(c.mats) ? c.mats : []).slice(0, MAX_MATS).reduce((all, m) => !m || typeof m !== "object" || !/^m[1-8]$/.test(m.id) || all.some(x => x.id === m.id) || !isHex(m.hex) ? all
+    : all.concat({id:m.id, name:varName(COLOURS.concat("its own colour").map(name => ({name})).concat(all), plainText(m.name, 20) || "My colour"), hex:m.hex.toLowerCase(), fx:typeof m.fx === "string" && has(FINISHES, m.fx) ? m.fx : "plain"}), []);
+  if (mats.length) c.mats = mats; else delete c.mats;
+  const w = c.wear && typeof c.wear === "object" ? c.wear : {}, wear = Object.fromEntries(Object.keys(WEAR).filter(k => has(w, k) && matOf(c, w[k])).map(k => [k, w[k]])); if (Object.keys(wear).length) c.wear = wear; else delete c.wear;
+  const parts = objsOf(c).flatMap(o => o.model ? o.model.parts : []), used = new Set(parts.map(p => p.mesh).filter(Boolean));
+  const meshes = (Array.isArray(c.meshes) ? c.meshes : []).slice(0, MAX_MESHES).filter((m, i, all) => m && typeof m === "object" && /^h[1-6]$/.test(m.id) && used.has(m.id) && all.findIndex(x => x && x.id === m.id) === i && readMesh(m)).map(m => ({id:m.id, v:m.v, f:m.f}));
+  if (meshes.length) c.meshes = meshes; else delete c.meshes;
+  const gone = t => /^m\d$/.test(t) && !matOf(c, t); objsOf(c).forEach(o => { if (gone(o.tint)) o.tint = ""; });
+  parts.forEach(p => { if (gone(p.tint)) p.tint = ""; if (p.mesh && !meshes.some(m => m.id === p.mesh)) { p.kind = "box"; delete p.mesh; } });
+}
+/* An animation, by the name that the Play animation menu uses for it: the object and then the animation, such as ob1a2. */
+const animKey = (o, a) => o.id + a.id, allAnims = cfg => objsOf(cfg).flatMap(o => (o.anims || []).map(a => [animKey(o, a), a, o])), animOf = (cfg, k) => (allAnims(cfg).find(x => x[0] === k) || [])[1];
+/* How a list of keys stands at u seconds. Between two keys, the computer works out every value in between. */
+function keyAt(l, u, how) {
+  const i = l.findIndex(k => k.t > u); if (i <= 0) return l[i ? l.length - 1 : 0];
+  const a = l[i - 1], b = l[i]; let q = (u - a.t) / (b.t - a.t); if (how !== "steady") q = q * q * (3 - 2 * q); const mix = k => a[k].map((v, j) => v + (b[k][j] - v) * q); return {t:u, m:mix("m"), r:mix("r"), s:mix("s")};
+}
+const poseAt = (a, time) => { const u = a.end === "loop" ? time % a.len : Math.min(time, a.len); return Object.fromEntries(Object.entries(a.keys).map(([p, l]) => [p, keyAt(l, u, a.ease)])); };
+/* How an object in the game stands now, or null if nothing is moving it. quiet leaves out the ones that run by themselves, for anyone who has asked for less movement. */
+function poseNow(w, t, quiet) {
+  if (!t.anims) return null; const at = w.clock || 0, own = t.anim && t.anims.find(a => a.id === t.anim.id); if (own) return poseAt(own, at - t.anim.at);
+  if (quiet) return null; const a = t.going > 0 && t.anims.find(x => x.auto === "move") || t.anims.find(x => x.auto === "always"); return a ? poseAt(a, at) : null;
+}
+/* Notes which objects are moving, and ends the animations that go back. */
+function stepAnims(w, dt) {
+  w.things.forEach(t => {
+    if (!t.anims) return; const d = t.was ? Math.hypot(t.x - t.was[0], t.y - t.was[1]) : 0; t.going = d > .02 ? .15 : Math.max(0, (t.going || 0) - dt); t.was = [t.x, t.y];
+    const a = t.anim && t.anims.find(x => x.id === t.anim.id); if (t.anim && (!a || a.end === "back" && w.clock - t.anim.at >= a.len)) t.anim = null;
+  });
+}
+/* The colours of a level, with the learner's own in place of the usual ones. */
+Object.keys(LOOKS).forEach(k => LOOKS[k].key = k);
+const lookBox = new Map(), nearHex = (h, to, q) => "#" + [1, 3, 5].map(i => Math.round(parseInt(h.slice(i, i + 2), 16) * (1 - q) + to * q).toString(16).padStart(2, "0")).join(""), lightOf = h => [.299, .587, .114].reduce((n, k, i) => n + k * parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) / 255, 0);
+function lookOf(name, cfg) {
+  const id = has(LOOKS, name || "") ? name : "ink", base = LOOKS[id], at = Object.entries((cfg && cfg.wear) || {}).map(([k, id]) => [k, matOf(cfg, id)]).filter(x => x[1]); if (!at.length) return base;
+  const key = id + at.map(([k, m]) => k + m.hex + m.fx).join(""), had = lookBox.get(key); if (had) return had; if (lookBox.size > 40) lookBox.clear();
+  const l = {...base, key, fx:{}}; at.forEach(([k, m]) => { if (k === "floor") { l.bg = m.hex; l.grid = nearHex(m.hex, lightOf(m.hex) > .5 ? 0 : 255, .09); l.fx.bg = m.fx; } else { l[k] = m.hex; l.fx[k] = m.fx; if (k === "player") l.eye = lightOf(m.hex) > .5 ? "#16202e" : "#ffffff"; } });
+  lookBox.set(key, l); return l;
+}
+/* Ready-made models. A learner can start from one and change every part of it. The ready-made objects use them too. */
+const partList = l => l.map(([name, kind, at, size, tint, x], i) => ({id:"p" + (i + 1), name, kind, at, size, turn:(x && x.turn) || [0, 0, 0], tint, pin:(x && x.pin) || "mid", on:x && x.on ? "p" + x.on : ""}));
+const stand = (t, r, m, s) => ({t, m:m || [0, 0, 0], r:r || [0, 0, 0], s:s || [1, 1, 1]});
+const swing = (len, a) => [stand(0), stand(len / 4, [a, 0, 0]), stand(Math.round(len * 15) / 20, [-a, 0, 0]), stand(len)];
+const STARTERS = {
+  block:{name:"One box", parts:partList([["Body", "box", [0, 0, 0], [24, 24, 24], "blue", {pin:"low"}]])},
+  chest:{name:"Chest with a lid", parts:partList([["Base", "box", [0, 0, 0], [34, 15, 24], "#a8672e", {pin:"low"}], ["Lid", "box", [0, 15, -12], [34, 9, 24], "#c07e3c", {pin:"hinge"}], ["Lock", "box", [0, 1, 25], [7, 9, 3], "#ffc42e", {on:2}], ["Left band", "box", [-12, 0, 0], [4, 15.5, 25], "#ffc42e", {pin:"low", on:1}], ["Right band", "box", [12, 0, 0], [4, 15.5, 25], "#ffc42e", {pin:"low", on:1}], ["Gold", "ball", [0, 12, 0], [26, 8, 17], "#ffd84a", {on:1}]]),
+    anims:[{id:"a1", name:"Open", len:.6, end:"stay", auto:"", ease:"smooth", keys:{p2:[stand(0), stand(.6, [-105, 0, 0])]}}]},
+  person:{name:"Robot that walks", parts:partList([["Body", "cyl", [0, 12, 0], [18, 17, 13], "#4a86e8", {pin:"low"}], ["Head", "box", [0, 18, 0], [15, 12, 12], "#dfe7f2", {pin:"low", on:1}], ["Eyes", "box", [0, 6, 6], [10, 4, 1.5], "#16202e", {on:2}], ["Left arm", "box", [-11.5, 15, 0], [4, 14, 5], "#2f62b8", {pin:"top", on:1}], ["Right arm", "box", [11.5, 15, 0], [4, 14, 5], "#2f62b8", {pin:"top", on:1}], ["Left leg", "box", [-4.5, 12, 0], [6, 12, 7], "#39465c", {pin:"top"}], ["Right leg", "box", [4.5, 12, 0], [6, 12, 7], "#39465c", {pin:"top"}]]),
+    anims:[{id:"a1", name:"Walk", len:.8, end:"loop", auto:"move", ease:"smooth", keys:{p4:swing(.8, 32), p5:swing(.8, -32), p6:swing(.8, -30), p7:swing(.8, 30)}}, {id:"a2", name:"Wave", len:1.2, end:"back", auto:"", ease:"smooth", keys:{p5:[stand(0), stand(.3, [0, 0, 150]), stand(.6, [0, 0, 120]), stand(.9, [0, 0, 150]), stand(1.2)]}}]},
+  slime:{name:"Slime", parts:partList([["Blob", "ball", [0, 0, 0], [32, 23, 30], "#4cc46a", {pin:"low"}], ["Left eye", "ball", [-6, 14, 12.5], [7, 8, 4], "#ffffff", {on:1}], ["Right eye", "ball", [6, 14, 12.5], [7, 8, 4], "#ffffff", {on:1}], ["Left pupil", "ball", [0, 0, 1.5], [3, 4, 2.5], "#16202e", {on:2}], ["Right pupil", "ball", [0, 0, 1.5], [3, 4, 2.5], "#16202e", {on:3}]]),
+    anims:[{id:"a1", name:"Squash", len:.8, end:"loop", auto:"always", ease:"smooth", keys:{all:[stand(0), stand(.2, null, null, [1.2, .7, 1.2]), stand(.5, null, [0, 7, 0], [.85, 1.25, .85]), stand(.8)]}}]},
+  windmill:{name:"Windmill", parts:partList([["Tower", "cone", [0, 0, 0], [30, 50, 30], "#efe3cc", {pin:"low"}], ["Roof", "ball", [0, 35, 0], [16, 13, 16], "#c04a38"], ["Hub", "ball", [0, 35, 10], [6, 6, 6], "#39465c"], ["Sail 1", "box", [0, 0, 2], [6, 21, 1.5], "#ffffff", {pin:"low", on:3}], ["Sail 2", "box", [0, 0, 2], [6, 21, 1.5], "#ffffff", {pin:"low", on:3, turn:[0, 0, 90]}], ["Sail 3", "box", [0, 0, 2], [6, 21, 1.5], "#ffffff", {pin:"low", on:3, turn:[0, 0, 180]}], ["Sail 4", "box", [0, 0, 2], [6, 21, 1.5], "#ffffff", {pin:"low", on:3, turn:[0, 0, -90]}], ["Door", "box", [0, 0, 13], [8, 12, 4], "#8a5a2f", {pin:"low"}]]),
+    anims:[{id:"a1", name:"Spin", len:3, end:"loop", auto:"always", ease:"steady", keys:{p3:[stand(0), stand(3, [0, 0, 360])]}}]},
+  car:{name:"Car", parts:partList([["Body", "box", [0, 5, 0], [20, 8, 36], "#e0452f", {pin:"low"}], ["Cabin", "box", [0, 8, -3], [16, 8, 17], "#bfe3f5", {pin:"low", on:1}], ["Wheel 1", "cyl", [-10, 5, 11], [10, 4, 10], "#16202e", {turn:[0, 0, 90]}], ["Wheel 2", "cyl", [10, 5, 11], [10, 4, 10], "#16202e", {turn:[0, 0, 90]}], ["Wheel 3", "cyl", [-10, 5, -11], [10, 4, 10], "#16202e", {turn:[0, 0, 90]}], ["Wheel 4", "cyl", [10, 5, -11], [10, 4, 10], "#16202e", {turn:[0, 0, 90]}], ["Left light", "ball", [-6, 4, 18], [4, 4, 2], "#ffe66d", {on:1}], ["Right light", "ball", [6, 4, 18], [4, 4, 2], "#ffe66d", {on:1}]]),
+    anims:[{id:"a1", name:"Drive", len:.6, end:"loop", auto:"move", ease:"steady", keys:{p1:[stand(0), stand(.15, null, [0, .5, 0]), stand(.3), stand(.45, null, [0, .5, 0]), stand(.6)]}}]},
+  tree:{name:"Tree", parts:partList([["Trunk", "cyl", [0, 0, 0], [7, 14, 7], "#8a5a2f", {pin:"low"}], ["Low leaves", "cone", [0, 11, 0], [32, 22, 32], "#2f8f4e", {pin:"low"}], ["Top leaves", "cone", [0, 24, 0], [23, 20, 23], "#3fae62", {pin:"low"}]]),
+    anims:[{id:"a1", name:"Sway", len:3, end:"loop", auto:"always", ease:"smooth", keys:{all:[stand(0), stand(.75, [0, 0, 3]), stand(2.25, [0, 0, -3]), stand(3)]}}]},
+  drone:{name:"Drone", parts:partList([["Body", "ball", [0, 18, 0], [17, 11, 17], "#39465c"], ["Eye", "ball", [0, 0, 8], [7, 6, 4], "#ff5a3c", {on:1}], ["Arm 1", "box", [0, 2, 0], [40, 2, 3], "#8d99a8", {on:1, turn:[0, 45, 0]}], ["Arm 2", "box", [0, 2, 0], [40, 2, 3], "#8d99a8", {on:1, turn:[0, -45, 0]}], ["Rotor 1", "box", [-19, 2, 0], [15, 1, 3], "#eef3f8", {on:3}], ["Rotor 2", "box", [19, 2, 0], [15, 1, 3], "#eef3f8", {on:3}], ["Rotor 3", "box", [-19, 2, 0], [15, 1, 3], "#eef3f8", {on:4}], ["Rotor 4", "box", [19, 2, 0], [15, 1, 3], "#eef3f8", {on:4}]]),
+    anims:[{id:"a1", name:"Fly", len:.4, end:"loop", auto:"always", ease:"steady", keys:Object.fromEntries(["p5", "p6", "p7", "p8"].map((p, i) => [p, [stand(0), stand(.4, [0, i % 2 ? 360 : -360, 0])]]))}]}
+};
+const madeFrom = k => ({shape:"own", model:{parts:clone(STARTERS[k].parts)}, ...(STARTERS[k].anims ? {anims:clone(STARTERS[k].anims)} : {})});
+/* Animations for the whole object, which work on every shape. */
+const ANIM_IDEAS = {Spin:{len:2, end:"loop", ease:"steady", keys:{all:[stand(0), stand(2, [0, 360, 0])]}}, Bob:{len:1.6, end:"loop", ease:"smooth", keys:{all:[stand(0), stand(.8, null, [0, 9, 0]), stand(1.6)]}}, Pulse:{len:.5, end:"back", ease:"smooth", keys:{all:[stand(0), stand(.2, null, null, [1.35, 1.35, 1.35]), stand(.5)]}},
+  Shake:{len:.4, end:"back", ease:"steady", keys:{all:[stand(0), stand(.1, null, [-3, 0, 0]), stand(.2, null, [3, 0, 0]), stand(.3, null, [-3, 0, 0]), stand(.4)]}}, Fall:{len:.7, end:"stay", ease:"smooth", keys:{all:[stand(0), stand(.7, [-90, 0, 0])]}}, Empty:{len:1, end:"back", ease:"smooth", keys:{}}};
 
 /* ---------- My Game: the blocks learners can add ---------- */
 const RULES = {start:"Game starts", newroom:"Player arrives in a room", action:"Player presses Space", fire:"Player presses F", coin:"Player touches a coin", enemy:"Player touches an enemy", medkit:"Player touches a medkit", key:"Player touches a key", door:"Player touches a door", exit:"Player touches the exit", zone:"Player enters a trigger box",
@@ -449,10 +564,10 @@ const BASIC = new Set("score left hp points health clamp branch cmp valid math r
 /* True when the game already has the thing that an event, an object or a block is about, so it should be easy to find. */
 function inPlay(g, k) {
   const drawn = m => g.cfg.rooms.some(r => r.includes(m)), has = b => Object.values(g.rules).some(r => r.nodes.some(n => b.includes(n.b)));
-  return k === "zone" ? g.cfg.boxes.length > 0 : k === "key" ? drawn("k") : k === "door" ? drawn("d") : k === "wall" ? drawn("#") : ["shot", "ouch", "defeat"].includes(k) ? has(["shoot"]) : k === "hear" ? has(["noise"]) : false;
+  return k === "zone" ? g.cfg.boxes.length > 0 : k === "key" ? drawn("k") : k === "door" ? drawn("d") : k === "wall" ? drawn("#") : ["shot", "ouch", "defeat"].includes(k) ? has(["shoot"]) || Object.values(g.rules).some(r => r.nodes.some(n => n.b === "spawnat" && r.ops[n.id] === "shot")) : k === "hear" ? has(["noise"]) : false;
 }
 const LIST_BLOCKS = ["len","item","pick","without","inlist","find"];
-const isExtra = (g, b) => !b.includes(":") && !BASIC.has(b) && !(LIST_BLOCKS.includes(b) && g.cfg.vars.some(v => isList(v.type))) && !(b === "rooms" && g.cfg.rooms.length > 1);
+const isExtra = (g, b) => !b.includes(":") && !BASIC.has(b) && !(b === "getob" && inPlay(g, "shot")) && !(/^anim/.test(b) && allAnims(g.cfg).length) && !(b === "tint" && matsOf(g.cfg).length) && !(LIST_BLOCKS.includes(b) && g.cfg.vars.some(v => isList(v.type))) && !(b === "rooms" && g.cfg.rooms.length > 1);
 /* The optional blocks that some text names, so that a hint can say where they are. */
 const tucked = (g, text) => PALETTE.flatMap(([, l]) => l).filter(b => isExtra(g, b)).map(b => BLOCKS[b].title).filter(t => new RegExp("\\b" + t.replace(/[^\w ,]/g, ".") + "(?!\\w)").test(text));
 /* What can happen to an object that a learner made. Each object has a rule for every one of these, kept as "ob1_touch" and so on.
@@ -584,7 +699,8 @@ function noItem(l, i, halt) {
 const listy = (title, does, from, ins, out, extra) => Object.assign({title, does, kind:"getp", col:2, wild:true, many:true, ins:[listPin(), ...ins], outs:[out], from, help:"index"}, extra);   // gives: whether the answer is one item, or another list
 const theItem = (read, x, halt) => { const v = x.give("x"); if (v === undefined) return read("x"); if (v && v.kind === "comp") halt("x", `This list holds whole objects, but it was given only the ${v.label}. Wire in the object itself.`); return v; };
 const KEEP = (w, r) => ({touched:w.touched, by:w.by, self:w.self, given:w.given, made:{...r.made}, item:{...r.item}});   // what a parked signal has to remember
-const MANY = {coin:"coins", enemy:"enemies", medkit:"medkits", key:"keys", door:"doors", wall:"walls", shot:"shots"};
+const MANY = {coin:"coins", enemy:"enemies", medkit:"medkits", key:"keys", door:"doors", wall:"walls", shot:"shots", exit:"exits", zone:"trigger boxes"};
+const KIND_OPS = {enemy:"enemy", coin:"coin", medkit:"medkit", key:"key", door:"door", wall:"wall", shot:"shot", exit:"exit", zone:"trigger box"};
 const BLOCKS = {
   score:getter("Get score", "int", "score", "The game's own score. No target needed."), left:getter("Get coins left", "int", "left", "How many coins are still in the game."), time:getter("Get seconds", "int", "time", "How long this game has been running."),
   player:getter("Player", "ref", "player", "A reference to the player object."),
@@ -617,9 +733,9 @@ const BLOCKS = {
   /* ---- time ---- */
   wait:{title:"Wait", does:"Holds the signal, then lets it carry on", kind:"wait", col:2, num:{def:1, min:0, max:60, step:.1, pin:"n"}, ins:[IN, amount("float","Seconds")], outs:[OUT], keep:KEEP},
   once:{title:"Do once", does:"Lets one signal through, then no more", kind:"once", col:2, ins:[IN], outs:[OUT]},
-  switch:{title:"Switch", does:"One route for each number", kind:"switch", col:2, ins:[IN, P("v","int","Number")], outs:[P("r1","exec","1"), P("r2","exec","2"), P("r3","exec","3"), P("r4","exec","4"), P("other","exec","Anything else")], which:v => v >= 1 && v <= 4 ? "r" + v : "other"},
+  switch:{title:"Switch", does:"One route for each number", kind:"switch", col:2, ins:[IN, Object.assign(P("v","int","Number"), {no:{enum:"This Switch works on numbers. An Enum has a Switch of its own, with one route for each name. Look under Your variables."}})], outs:[P("r1","exec","1"), P("r2","exec","2"), P("r3","exec","3"), P("r4","exec","4"), P("other","exec","Anything else")], which:v => v >= 1 && v <= 4 ? "r" + v : "other"},
   /* ---- fighting ---- */
-  shoot:act("Fire a shot", "Sends a shot out from the target", (w, read, x) => {
+  shoot:act("Fire a shot", "Sends one out from the target. New shot is a reference to it", (w, read, x) => {
     const o = theObject(read, x.halt, "Fire a shot"); if (!x.opt) x.halt("", "Choose which way to fire from the menu on this block.");
     if (w.things.filter(t => t.k === "shot").length >= 40) return "There are already 40 shots in the air, so nothing was fired.";
     const to = x.opt === "aim" ? read("b") : null, aim = to && (to.owner || to); if (aim === o) x.halt("b", `The ${low(o)} is aiming at itself. Wire a different object into Aim at.`);
@@ -636,8 +752,10 @@ const BLOCKS = {
     const v = Math.max(-8, Math.min(8, x.num)) * SQ * 7; o.kx = a * v; o.ky = c * v; w.pushed = (w.pushed || 0) + 1; return `The ${low(o)} is pushed ${show(Math.max(-8, Math.min(8, x.num)))} squares.`;
   }, {num:{def:2, min:0, max:8, step:.5, pin:"n"}, ins:[IN, target("object"), Object.assign(P("b","ref","Other object"), {tip:"This is what the target is pushed away from or towards. To push it the way it faces, choose that from the menu."}), amount("float","Squares")], ops:{face:"the way it faces", away:"away from the other object", to:"towards the other object"}, pre:"face", plain:true, help:"push"}),
   /* ---- finding things ---- */
-  near:{title:"Get nearest", does:"Finds the closest one to the target", kind:"getp", help:"search", col:2, ops:{enemy:"enemy", coin:"coin", medkit:"medkit", key:"key", door:"door"}, pre:"enemy", plain:true, ins:[target("object")], outs:[P("v","ref","Nearest")],
-    from:(read, halt, w, x) => { const o = theObject(read, halt, "Get nearest"); if (!x.opt) halt("", "Choose what to look for from the menu on this block."); return w.things.filter(t => t.k === x.opt && t !== o).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0] || null; }},
+  near:{title:"Get nearest", does:"Finds the closest one to the target", kind:"getp", help:"search", col:2, ops:KIND_OPS, pre:"enemy", plain:true, ins:[target("object")], outs:[P("v","ref","Nearest")],
+    from:(read, halt, w, x) => { const o = theObject(read, halt, "Get nearest"); if (!x.opt) halt("", "Choose what to look for from the menu on this block."); return w.things.filter(t => t.k === x.opt && t !== o && !t.spent).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0] || null; }},
+  getob:{title:"Get object", does:"A reference to the first one of this kind in the room", kind:"getp", help:"ref", col:1, ops:KIND_OPS, pre:"enemy", plain:true, ins:[], outs:[P("v","ref","Object")],
+    from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose what to look for from the menu on this block."); return w.things.find(t => t.k === x.opt && !t.spent) || null; }},
   count:{title:"Count objects", does:"How many are in the room now", kind:"getp", help:"list", col:1, ops:MANY, pre:"enemy", plain:true, ins:[], outs:[P("v","int","How many")], from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose what to count from the menu on this block."); return w.things.filter(t => t.k === x.opt && !t.spent).length; }},
   /* ---- the level ---- */
   room:getter("Get room", "int", "room", "The number of the room the player is in."),
@@ -647,11 +765,19 @@ const BLOCKS = {
   }, {num:{def:2, min:1, max:MAX_ROOMS, pin:"n"}, ins:[IN, amount("int","Room")], help:"room"}),
   spawnat:act("Spawn object at", "Adds one at X and Y", (w, read, x) => {
     if (!x.opt) x.halt("", "Choose what to spawn from the menu on this block."); if (crowded(w) || w.things.length > 170) return "There are already 60 objects in the game, so nothing more was added.";
-    const t = thing(x.opt, 0, 0, w.cfg); setSpot(t, x.at("x"), x.at("y")); addThing(w, t); x.out(t); w.spawned++; return `${/^[aeiou]/i.test(t.label) ? "An" : "A"} ${low(t)} appears at ${where(t)}.`;
-  }, {ins:[IN, ...AT()], outs:[OUT, P("made","ref","New object")], ops:{coin:"coin", medkit:"medkit", key:"key", enemy:"enemy", wall:"wall", door:"door"}, pre:"coin", plain:true, help:"spawn"}),
+    const by = w.self || w.player, t = thing(x.opt, 0, 0, w.cfg); if (x.opt === "shot" && w.things.filter(o => o.k === "shot").length >= 40) return "There are already 40 shots in the air, so nothing more was added.";
+    if (x.opt === "shot" || t.mind === "ahead") [t.fx, t.fy] = facing(by); if (x.opt === "shot") { t.life = 4; t.from = by; if (by === w.player) w.fired++; }   // it flies the way its maker faces
+    setSpot(t, x.at("x"), x.at("y")); addThing(w, t); x.out(t); w.spawned++; return `${/^[aeiou]/i.test(t.label) ? "An" : "A"} ${low(t)} appears at ${where(t)}.`;
+  }, {ins:[IN, ...AT()], outs:[OUT, P("made","ref","New object")], ops:{coin:"coin", medkit:"medkit", key:"key", enemy:"enemy", wall:"wall", door:"door", shot:"shot", exit:"exit"}, pre:"coin", plain:true, help:"spawn"}),
   /* ---- feedback for the player ---- */
-  tint:act("Set colour", "Paints the target", (w, read, x) => { const o = theObject(read, x.halt, "Set colour"); if (!x.opt) x.halt("", "Choose a colour from the menu on this block."); o.tint = x.opt === "none" ? o.paint || null : x.opt; return `The ${low(o)} is ${x.opt === "none" ? "back to its own colour" : "now " + x.opt}.`; },
+  tint:act("Set colour", "Paints the target", (w, read, x) => { const o = theObject(read, x.halt, "Set colour"); if (!x.opt) x.halt("", "Choose a colour from the menu on this block."); o.tint = x.opt === "none" ? o.paint || null : x.opt; return `The ${low(o)} is ${x.opt === "none" ? "back to its own colour" : "now " + colourName(w.cfg, x.opt)}.`; },
     {ins:[IN, target("object")], ops:{red:"red", orange:"orange", yellow:"yellow", green:"green", blue:"blue", purple:"purple", white:"white", none:"its own colour"}, pre:"red", plain:true, help:"feel"}),
+  anim:act("Play animation", "Starts one that you made for the target", (w, read, x) => {
+    const o = theObject(read, x.halt, "Play animation"); if (!allAnims(w.cfg).length) x.halt("", "There is nothing to play yet. Open one of your objects in the Objects folder, select Animations and make one."); if (!x.opt) x.halt("", "Choose an animation from the menu on this block.");
+    const a = animOf(w.cfg, x.opt), of = x.opt.slice(0, 3); if (o.k !== of) x.halt("t", `${a.name} belongs to the ${kindName(w.cfg, of)}, but the target is the ${low(o)}. An animation only works on the kind of object it was made for.`);
+    if (!Object.keys(a.keys).length) x.halt("", `${a.name} has no keys yet, so nothing would move. Open the ${kindName(w.cfg, of)}, select Animations and add some.`); o.anim = {id:a.id, at:w.clock || 0}; return `The ${low(o)} plays ${a.name}. ${{loop:"It goes on until Stop animation.", stay:"It stays like that at the end.", back:`It takes ${show(a.len)} ${a.len === 1 ? "second" : "seconds"}.`}[a.end]}`;
+  }, {ins:[IN, target("object")], ops:{}, plain:true, help:"anim"}),
+  animoff:act("Stop animation", "The target goes back to how it usually looks", (w, read, x) => { const o = theObject(read, x.halt, "Stop animation"), was = o.anim; if (o.own) o.anim = null; return was ? `The ${low(o)} stops, and goes back to how it usually looks.` : `The ${low(o)} was not playing one.`; }, {ins:[IN, target("object")], help:"anim"}),
   say:act("Say", "Shows text above the target", (w, read, x) => { const o = theObject(read, x.halt, "Say"); o.say = x.text; o.sayT = 2.5; return `The ${low(o)} says ${show(x.text)}.`; }, {text:"Hello!", pin:"n", ins:[IN, target("object"), Object.assign(amount("string","Text"), {fix:" Send it through Join text first, which turns any value into text."})], help:"feel"}),
   sound:act("Play sound", "Plays one short sound", (w, read, x) => { if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); if (w.heard.length < 6) w.heard.push(x.opt); return `The ${soundName(w.cfg, x.opt)} sound plays.`; }, {ins:[IN], ops:SOUND_OPS, pre:"coin", plain:true, help:"sound"}),
   soundat:act("Play sound at", "Louder when the player is near", (w, read, x) => {
@@ -793,22 +919,68 @@ const BLOCKS = {
 const soundName = (cfg, k) => (soundsOf(cfg).find(s => s.id === k) || {name:SOUND_OPS[k] || k}).name;
 const PALETTE = [["Get: read a value", ["score","left","time","room","count","hp","getspeed","getdmg","getpos","dist"]], ["Set: change a value", ["points","setscore","health","hurt","sethp","clamp","speed"]],
   ["Look around", ["see","within","trace","ahead","isa"]], ["Decide", ["branch","switch","cmp","logic","not","valid","inside","chance","choose","held"]], ["Time", ["wait","once","cool","glide","slow"]], ["Maths and text", ["math","round","keep","rand","join"]], ["Lists and loops", ["all","rooms","each","repeat","len","item","pick","without","inlist","find"]], ["Functions", ["call"]],
-  ["Objects and components", ["self","player","near","getc","toggle","jump","push","remove","place","setpos","size","setdmg","mind","face","attach","letgo","getown","setown"]], ["Shoot and spawn", ["shoot","spawnat","enemyat","coin","enemy","medkit"]],
-  ["Feedback", ["message","say","shake","tint","burst","bar","light","cam"]], ["Sound and music", ["sound","soundat","pitched","looped","music","mix","noise"]], ["Story and saving", ["ask","keepnum","loadnum"]], ["Game", ["goroom","win","lose"]]];
+  ["Objects and components", ["self","player","near","getob","getc","toggle","jump","push","remove","place","setpos","size","setdmg","mind","face","attach","letgo","getown","setown"]], ["Shoot and spawn", ["shoot","spawnat","enemyat","coin","enemy","medkit"]],
+  ["Feedback", ["message","say","shake","tint","anim","animoff","burst","bar","light","cam"]], ["Sound and music", ["sound","soundat","pitched","looped","music","mix","noise"]], ["Story and saving", ["ask","keepnum","loadnum"]], ["Game", ["goroom","win","lose"]]];
 
 /* ---------- My Game: the learner's own variables ----------
    They live in cfg.vars as {id, name, type, start, show}. Each one makes its own Get, Set and Change blocks,
    stored in rules as "get:v1", "set:v1" and "add:v1", so renaming or retyping it updates every rule at once.
-   A list has "put:v1", "cut:v1", "swap:v1" and "wipe:v1" as well, which change what is in it. */
-const VAR_TYPES = {int:0, float:0, bool:false, string:"", ref:null, ints:[], list:[], refs:[]}, IN_TYPES = ["int","float","bool","string","ref"];   // IN_TYPES: what an input of a function can be
-const VAR_KINDS = ["get","set","add","put","cut","swap","wipe"], WRITES = /^(set|add|put|cut|swap|wipe):/, MAX_ITEMS = 20, LONG = 100;   // MAX_ITEMS: how many a list can start with. LONG: how many it can hold
+   A list has "put:v1", "cut:v1", "swap:v1" and "wipe:v1" as well, which change what is in it.
+   An Enum has "switch:v1" and "is:v1", for making state machines. */
+const VAR_TYPES = {int:0, float:0, bool:false, string:"", ref:null, enum:null, ints:[], list:[], refs:[]}, IN_TYPES = ["int","float","bool","string","ref"];   // IN_TYPES: what an input of a function can be
+const VAR_KINDS = ["get","set","switch","is","add","put","cut","swap","wipe"], WRITES = /^(set|add|put|cut|swap|wipe):/, MAX_ITEMS = 20, LONG = 100;   // MAX_ITEMS: how many a list can start with. LONG: how many it can hold
 const isNum = t => t === "int" || t === "float";
 /* A reference to something that has left the game counts as empty, as it does in both engines. */
 const stillIn = (w, v) => { const o = v && typeof v === "object" ? v.owner || v : null; return o && o !== w.player && !w.things.includes(o) ? null : v; };
 function varOf(w, id) { const v = w.vars[id]; return Array.isArray(v) ? v.map(x => stillIn(w, x)) : stillIn(w, v); }
 /* Everything in a list, written out. */
 const spell = v => !Array.isArray(v) ? show(v) : v.length ? v.slice(0, 8).map(show).join(", ") + (v.length > 8 ? ` and ${v.length - 8} more` : "") : "nothing";
+/* ---- Enums ----
+   An Enum variable has a list of names that the learner writes, kept as names:[{id:"e1", name:"Patrol"}, ...]. Rules and saved games
+   keep the id, so a name can change and no rule breaks. While the game runs, the value is the name itself.
+   each:true means that every object keeps a value of its own, in states. w.vars then holds the one they all start with. */
+const MAX_NAMES = 8, STATES = ["Patrol","Chase","Attack"];
+function cleanNames(list) {
+  const out = [], add = (id, want) => { const base = plainText(want, 16).replace(/\s+/g, " ") || "Name", used = n => out.some(x => x.name.toLowerCase() === n.toLowerCase()); let n = base, i = 2; while (used(n)) n = `${base} ${i++}`; out.push({id, name:n}); };
+  (Array.isArray(list) ? list : []).slice(0, 40).forEach(x => { if (x && typeof x.id === "string" && /^e\d{1,2}$/.test(x.id) && out.length < MAX_NAMES && !out.some(y => y.id === x.id)) add(x.id, x.name); });
+  for (const s of STATES) if (out.length < 2 && !out.some(x => x.name === s)) add("e" + (Math.max(0, ...out.map(x => +x.id.slice(1))) % 99 + 1), s);
+  return out;
+}
+const namesFrom = list => list.map((name, i) => ({id:"e" + (i + 1), name}));
+/* Puts a variable right after it was loaded, shared or given another type. */
+function tidyVar(v) {
+  if (v.type !== "enum") { delete v.names; delete v.each; v.start = convert(v.start, v.type); return v; }
+  v.names = cleanNames(v.names); if (!v.names.some(n => n.id === v.start)) v.start = v.names[0].id; if (v.each !== true) delete v.each; return v;
+}
+const nameOf = (v, id) => (v.names.find(n => n.id === id) || {}).name, startOf = v => v.type === "enum" ? nameOf(v, v.start) : Array.isArray(v.start) ? v.start.slice() : v.start;
+/* A value the way it is written on the screen. The names of an Enum have no quotes, because they are not text. */
+const showAs = (type, x) => type === "enum" ? String(x) : spell(x);
+/* The object whose value a block works on, or null if the whole game shares one. */
+function whose(v, w, x, title) {
+  if (!v.each) return null;
+  const own = x.wired("t"), me = own ? x.give("t") : w.self;
+  if (!own && !me) x.halt("t", `Every object keeps its own ${v.name}, so ${title} needs to know which one. Wire an object in here. In an object's own rules you can leave it empty, and it means This object.`);
+  if (!me) x.halt("t", `${title} was given nothing, so there is no object to look at. Check with "Is it there?" first.`);
+  return me.owner || me;
+}
+const stateOf = (w, v, o) => o && o.states && o.states[v.id] || w.vars[v.id];
+function enumBlock(kind, v) {
+  const at = v.each ? [Object.assign(P("t", "ref", "Which object"), {opt:true})] : [], ops = Object.fromEntries(v.names.map(n => [n.id, n.name])), pre = v.names[0].id, base = {vid:v.id};
+  const chosen = x => nameOf(v, x.opt) || x.halt("", `Choose a name from the menu on this block. ${v.name} can be ${listed(v.names.map(n => n.name))}.`);
+  if (kind === "get" && !v.each) return {title:v.name, info:`Reads ${v.name}`, kind:"get", ...base, ins:[], outs:[Object.assign(P("v", "enum", "Value"), {of:v.name})], help:"get"};
+  if (kind === "get") return {title:v.name, info:`Reads ${v.name} from one object`, kind:"getp", col:2, ...base, ins:at, outs:[Object.assign(P("v", "enum", "Value"), {of:v.name})], help:"get", from:(read, halt, w, x) => stateOf(w, v, whose(v, w, x, "Get " + v.name))};
+  if (kind === "is") return {title:"Is " + v.name, does:`True if ${v.name} is the name you choose`, kind:"getp", col:2, ...base, ops, pre, plain:true, ins:at, outs:[P("v", "bool", "Answer")], help:"enum", from:(read, halt, w, x) => { const want = chosen(x); return stateOf(w, v, whose(v, w, x, "Is " + v.name)) === want; }};
+  if (kind === "switch") return {title:"Switch on " + v.name, does:"One route for each name on the list", kind:"switch", col:2, ...base, plain:true, ins:[IN, ...at], outs:v.names.map(n => P(n.id, "exec", n.name)), help:"switch", value:(w, x) => stateOf(w, v, whose(v, w, x, "Switch on " + v.name)), which:x => v.names.find(n => n.name === x).id};
+  if (kind !== "set") return null;
+  return act("Set " + v.name, `${v.name} = the name you choose. The old one is replaced.`, (w, read, x) => {
+    const to = x.wired("n") ? x.give("n") : chosen(x), o = whose(v, w, x, "Set " + v.name);
+    if (!v.names.some(n => n.name === to)) x.halt("n", `${to} is not on this list. ${v.name} can only be ${listed(v.names.map(n => n.name))}.`);
+    if (o) (o.states = o.states || {})[v.id] = to; else w.vars[v.id] = to;
+    return `${v.name} is now ${to}${o ? `, on the ${low(o)}` : ""}.`;
+  }, {...base, ops, pre, plain:true, pin:"n", ins:[IN, ...at, Object.assign(P("n", "enum", "New value"), {opt:true, of:v.name})], help:"set"});
+}
 function varBlock(kind, v) {
+  if (v.type === "enum") return enumBlock(kind, v);
   if (kind === "get") return {title:v.name, info:`Reads ${v.name}`, kind:"get", vid:v.id, ins:[], outs:[P("v", v.type, "Value")], help:"get"};
   const run = fn => (w, read, x) => {
     const was = w.vars[v.id], n = fn(w, read, x), now = w.vars[v.id] = typeof n === "number" ? cap(Math.round(n * 1000) / 1000) : n;
@@ -837,13 +1009,15 @@ function listBlock(kind, v, run) {
   if (kind === "swap") return make("Change item in " + v.name, "Puts a new value at one index", (w, read, x) => { const l = w.vars[v.id], k = x.at("i"); noItem(l, k, x.halt); const o = what(read, x); return l.map((y, j) => j === k ? o : y); }, [i, one]);
   return kind === "wipe" ? make("Empty " + v.name, "Takes every item out", () => [], []) : null;
 }
-const OB_MENUS = ["all","count","near","spawnat","within","isa"];   // blocks whose menu also lists the objects that the learner made
+const OB_MENUS = ["all","count","near","getob","spawnat","within","isa"];   // blocks whose menu also lists the objects that the learner made
 /* from is the game's cfg, which holds its variables, functions and objects. */
 const SOUND_MENUS = ["sound","soundat","pitched"];   // blocks whose menu also lists the learner's own sounds
 const defOf = (b, from) => {
   const [k, id] = String(b).split(":"); if (k === "call") { const f = fnOf(from || {}, id || "func"); return f ? callBlock(f, from) : null; }
   if (OB_MENUS.includes(b) && objsOf(from).length) return Object.assign({}, BLOCKS[b], {ops:Object.assign({}, BLOCKS[b].ops, Object.fromEntries(objsOf(from).map(o => [o.id, o.name])))});
   if (SOUND_MENUS.includes(b) && soundsOf(from).length) return Object.assign({}, BLOCKS[b], {ops:Object.assign({}, BLOCKS[b].ops, Object.fromEntries(soundsOf(from).map(o => [o.id, o.name])))});
+  if (b === "tint" && matsOf(from).length) { const {none, ...rest} = BLOCKS.tint.ops; return Object.assign({}, BLOCKS.tint, {ops:Object.assign(rest, Object.fromEntries(matsOf(from).map(m => [m.id, m.name])), {none})}); }
+  if (b === "anim" && allAnims(from).length) return Object.assign({}, BLOCKS.anim, {ops:Object.fromEntries(allAnims(from).map(([k, a, o]) => [k, `${o.name}: ${a.name}`]))});
   if (b === "music" && from && from.tune) return Object.assign({}, BLOCKS.music, {ops:Object.assign({mine:"my own tune"}, BLOCKS.music.ops)});
   if (BLOCKS[b]) return BLOCKS[b]; const v = ((from || {}).vars || []).find(x => x.id === id); return v ? varBlock(k, v) : null;
 };
@@ -857,7 +1031,7 @@ function convert(v, to) {
   const text = typeof v === "string" ? v.trim() : "", n = typeof v === "string" ? (/^-?\d+(\.\d+)?$/.test(text) ? +text : null) : typeof v === "boolean" ? +v : v;
   if (to === "string") return v == null ? "" : String(v).slice(0, 40);
   if (to === "bool") return typeof v === "string" ? text.toLowerCase() === "true" : !!v;
-  if (to === "ref") return null;
+  if (to === "ref" || to === "enum") return null;
   const c = Math.max(-1000, Math.min(1000, n || 0)); return to === "int" ? Math.trunc(c) : c;
 }
 function varName(vars, want, self) {
@@ -868,9 +1042,9 @@ function varName(vars, want, self) {
 const TAKEN = new Set("abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while score coinsLeft seconds number touched hitEnemy hitShot lostEnemy target player answer newCoin newEnemy newMedkit newKey newDoor newWall newShot hearer noiseFrom tag name enabled transform gameObject".split(" "));
 const csName = n => { const w = n.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean), t = w.map((x, i) => i ? x[0].toUpperCase() + x.slice(1) : x[0].toLowerCase() + x.slice(1)).join(""); return !/^[a-z]/.test(t) ? "value" + t : TAKEN.has(t) ? "my" + t[0].toUpperCase() + t.slice(1) : t; };
 const CS_TYPE = {int:"int", float:"float", bool:"bool", string:"string", ref:"GameObject"}, csList = t => `List<${CS_TYPE[ELEM[t]]}>`;
-const csLine = (v, kind) => isList(v.type) ? `public ${csList(v.type)} ${csName(v.name)} = new ${csList(v.type)}${v.start.length ? ` { ${v.start.map(x => JSON.stringify(x)).join(", ")} }` : "()"};` : `public ${({int:"int", float:"float", bool:"bool", string:"string", ref:kind || "GameObject"})[v.type]} ${csName(v.name)}${v.type === "ref" ? "" : " = " + (v.type === "string" ? JSON.stringify(v.start) : v.type === "float" ? v.start + "f" : v.start)};`;
+const csLine = (v, kind, cfg) => v.type === "enum" ? `// Put this line above the class, so that every script can use it\n${enumType(cfg, v)}\n${enumField(cfg, v)}` : isList(v.type) ? `public ${csList(v.type)} ${csName(v.name)} = new ${csList(v.type)}${v.start.length ? ` { ${v.start.map(x => JSON.stringify(x)).join(", ")} }` : "()"};` : `public ${({int:"int", float:"float", bool:"bool", string:"string", ref:kind || "GameObject"})[v.type]} ${csName(v.name)}${v.type === "ref" ? "" : " = " + (v.type === "string" ? JSON.stringify(v.start) : v.type === "float" ? v.start + "f" : v.start)};`;
 const REF_UE = {Health:"BP_Health", Damage:"BP_Damage", Movement:"Character Movement Component", MeshRenderer:"Static Mesh Component", Collider:"Primitive Component"};
-const ueLine = (v, kind) => isList(v.type) ? `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${ELEM[v.type] === "ref" ? "Actor, Object Reference" : TYPES[ELEM[v.type]].name}, Array${v.start.length ? `, default ${spell(v.start)}` : ", empty"}` : `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${v.type === "ref" ? (REF_UE[kind] || "Actor") + ", Object Reference" : TYPES[v.type].name}${v.type === "ref" ? "" : `, default ${v.type === "string" ? show(v.start) : v.start}`}`;
+const ueLine = (v, kind, cfg) => v.type === "enum" ? `${enumName(cfg, v)}: E_${enumName(cfg, v)}, an Enumeration with ${listed(v.names.map(n => n.name))}, default ${nameOf(v, v.start)}${v.each ? ". Every object has its own" : ""}` : isList(v.type) ? `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${ELEM[v.type] === "ref" ? "Actor, Object Reference" : TYPES[ELEM[v.type]].name}, Array${v.start.length ? `, default ${spell(v.start)}` : ", empty"}` : `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${v.type === "ref" ? (REF_UE[kind] || "Actor") + ", Object Reference" : TYPES[v.type].name}${v.type === "ref" ? "" : `, default ${v.type === "string" ? show(v.start) : v.start}`}`;
 
 /* Compare, Maths and Join text take on the type of whatever is wired in, as Unreal's operator nodes do. */
 function adapt(nodes, wires) {
@@ -886,7 +1060,7 @@ function adapt(nodes, wires) {
     const got = ["a","n"].map(k => typeOf(n.id + "." + k)).filter(Boolean), as = (t, a, b) => { const o = n.ins.slice(); o[0] = Object.assign({}, o[0], {type:t}, a); if (o[1]) o[1] = Object.assign({}, o[1], {type:t}, b); return o; };
     if (n.kind === "join") { const t = typeOf(n.id + ".a"), o = n.ins.slice(); o[0] = Object.assign({}, o[0], {type:t && t !== "exec" ? t : "string"}); nodes[i] = Object.assign({}, n, {ins:o}); return; }
     const t = n.kind === "cmp" && got.includes("string") ? "string" : got.includes("float") ? "float" : "int", num = Object.assign({}, BLOCKS[n.kind].num, t === "float" ? {step:.1} : {});
-    const no = {no:{bool:n.kind === "cmp" ? "A Boolean is already a yes or no answer, so there is nothing to compare. Wire it straight into Condition on a Branch." : "Maths needs numbers, but this is a Boolean, which is only true or false.", ...(n.kind === "cmp" ? {ref:"Compare works on numbers and text, but this is an object reference. To check whether it holds anything, use Is it there?"} : {})}};
+    const no = {no:{bool:n.kind === "cmp" ? "A Boolean is already a yes or no answer, so there is nothing to compare. Wire it straight into Condition on a Branch." : "Maths needs numbers, but this is a Boolean, which is only true or false.", ...(n.kind === "cmp" ? {ref:"Compare works on numbers and text, but this is an object reference. To check whether it holds anything, use Is it there?", enum:"Compare works on numbers and text. An Enum has blocks of its own, which start with Is and Switch on. Look under Your variables."} : {})}};
     const o = Object.assign({}, n, {ins:as(t, {label:t === "string" ? "Text" : "Number", ...no}, no), outs:n.kind === "math" ? [P("v", t, "Answer")] : n.outs, dec:t === "float"});
     delete o.text; delete o.num; delete o.pin;
     if (t === "string") Object.assign(o, {text:"", pin:"n", ops:{"==":OPS["=="], "!=":OPS["!="]}}); else Object.assign(o, {num, ops:n.kind === "cmp" ? OPS : MORE_MATHS});
@@ -907,12 +1081,30 @@ function blankGame() {
 }
 /* ---------- My Game: the learner's own sounds and tune ----------
    A game only has these if a learner made some. cfg.sounds holds up to six, as {id, name, wave, from, to, len, times}. from and to are pitches in Hz, and
-   len is in seconds. cfg.tune is {bpm, wave, notes, bass, beat}, and notes has 16 places. Each one is null for a rest, or 0 to 7 for a place on the scale. */
+   len is in seconds. A recorded sound has the wave "file" instead, with data (its samples as text), a and b (where it starts and stops), rate, vol, rev and fade.
+   cfg.tune is {bpm, wave, notes, bass, beat}, and notes has 16 places. Each one is null for a rest, or 0 to 7 for a place on the scale. */
 const MAX_SOUNDS = 6, WAVES = {sine:"Smooth", triangle:"Soft", square:"Buzzy, like an old console", sawtooth:"Harsh", n:"Hiss, for wind and explosions"}, soundsOf = cfg => (cfg && cfg.sounds) || [];
+/* A recorded sound is kept small enough to share: one channel, 11,025 samples a second, and one letter-sized number for each sample. The number is worked out
+   with a curve (called mu-law) that gives quiet sounds more of the 256 steps, because ears notice them more. */
+const FILE_RATE = 11025, FILE_MOST = 3, FILE_ALL = 6;   // seconds for one sound, and for all of them in one game
+const packSound = d => { let s = ""; d.forEach(v => { const x = Math.max(-1, Math.min(1, v)); s += String.fromCharCode(Math.round((Math.sign(x) * Math.log(1 + 255 * Math.abs(x)) / Math.log(256) + 1) * 127.5)); }); return btoa(s); };
+const rawBox = new WeakMap(), MU = Array.from({length:256}, (_, i) => { const y = i / 127.5 - 1; return Math.sign(y) * (256 ** Math.abs(y) - 1) / 255; }), rawOf = s => { const had = rawBox.get(s); if (had && had.data === s.data) return had.d; const d = Float32Array.from(bytesOf(s.data) || [], b => MU[b]); rawBox.set(s, {data:s.data, d}); return d; };
+const fileLen = s => Math.floor(s.data.length * 3 / 4) / FILE_RATE, fileSecs = s => (s.b - s.a) / s.rate, fileUsed = (cfg, not) => soundsOf(cfg).filter(s => s.wave === "file" && s !== not).reduce((n, s) => n + fileLen(s), 0);
+const cutBox = new WeakMap();
+/* The samples that are heard: cut to length, then turned round and faded if the learner asked for that. */
+function samplesOf(s) {
+  const key = [s.a, s.b, s.rev, s.fade, s.data.length].join(), had = cutBox.get(s); if (had && had.key === key && had.data === s.data) return had.d;
+  const d = rawOf(s).slice(Math.round(s.a * FILE_RATE), Math.round(s.b * FILE_RATE)); if (s.rev) d.reverse(); const n = d.length, soft = Math.min(60, n >> 2), tail = s.fade ? Math.round(n * .6) : soft; for (let i = 0; i < n; i++) d[i] *= Math.min(1, (i + 1) / soft, (n - i) / tail);
+  cutBox.set(s, {key, data:s.data, d}); return d;
+}
+function cleanFile(o, had) {
+  const raw = bytesOf(o.data); if (!raw || raw.length < 200 || raw.length > FILE_RATE * FILE_MOST + 9 || raw.length / FILE_RATE + fileUsed({sounds:had}) > FILE_ALL + .1) return null;
+  const all = Math.floor(raw.length / FILE_RATE * 100) / 100, a = inSteps(o.a, 0, Math.max(0, all - .05), 0, .01); return {id:o.id, name:soundTitle(had, plainText(o.name, 20)), wave:"file", data:o.data, a, b:Math.max(a + .02, inSteps(o.b, 0, all, all, .01)), rate:inSteps(o.rate, .5, 2, 1, .05), vol:inSteps(o.vol, .1, 2, 1, .1), rev:o.rev === true, fade:o.fade === true};
+}
 const inSteps = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(Math.round(v / step) * step * 100) / 100)) : def;
 const soundTitle = (had, want, self) => varName(Object.entries(SOUND_OPS).flat().map(name => ({name})).concat(had), String(want).trim() || "My sound", self);
 const cleanSounds = list => (Array.isArray(list) ? list : []).reduce((all, o) => !o || typeof o !== "object" || !/^sn[1-6]$/.test(o.id) || all.some(x => x.id === o.id) ? all
-  : all.concat({id:o.id, name:soundTitle(all, typeof o.name === "string" ? o.name : ""), wave:typeof o.wave === "string" && has(WAVES, o.wave) ? o.wave : "triangle", from:inSteps(o.from, 40, 4000, 600, 10), to:inSteps(o.to, 40, 4000, 200, 10), len:inSteps(o.len, .05, 1, .2, .05), times:inSteps(o.times, 1, 8, 1, 1)}), []);
+  : o.wave === "file" ? all.concat(cleanFile(o, all) || []) : all.concat({id:o.id, name:soundTitle(all, typeof o.name === "string" ? o.name : ""), wave:typeof o.wave === "string" && has(WAVES, o.wave) ? o.wave : "triangle", from:inSteps(o.from, 40, 4000, 600, 10), to:inSteps(o.to, 40, 4000, 200, 10), len:inSteps(o.len, .05, 1, .2, .05), times:inSteps(o.times, 1, 8, 1, 1)}), []);
 const cleanTune = t => !t || typeof t !== "object" || !Array.isArray(t.notes) ? null
   : {bpm:inSteps(t.bpm, 60, 200, 110, 5), wave:typeof t.wave === "string" && has(WAVES, t.wave) && t.wave !== "n" ? t.wave : "triangle", notes:Array.from({length:16}, (_, i) => Number.isInteger(t.notes[i]) && t.notes[i] >= 0 && t.notes[i] < 8 ? t.notes[i] : null), bass:t.bass === true, beat:t.beat === true};
 /* Puts both right in a game's cfg, and leaves them out altogether if there are none. */
@@ -948,13 +1140,13 @@ function fixGame(g) {
   const c = g.cfg, d = blankGame(), old = noIns(c.funcs); c.view = VIEWS[c.view] ? c.view : "3d"; if (!LOOKS[c.look]) c.look = "night";
   c.vars = (Array.isArray(c.vars) ? c.vars : []).filter(v => v && v.id && v.type in VAR_TYPES).slice(0, MAX_VARS);
   c.boxes = (Array.isArray(c.boxes) ? c.boxes : []).map(cleanBox).filter(Boolean).slice(0, MAX_BOXES);
-  c.objs = cleanObs(c.objs); tidySounds(c);
+  c.objs = cleanObs(c.objs); tidySounds(c); tidyArt(c);
   c.rooms = (Array.isArray(c.rooms) ? c.rooms : []).filter(r => typeof r === "string").slice(0, MAX_ROOMS).map(r => cleanRoom(r, c.objs));
-  c.vars.forEach(v => { v.name = varName(c.vars, v.name || "", v); v.start = convert(v.start, v.type); });
+  c.vars.forEach(v => { v.name = varName(c.vars, v.name || "", v); tidyVar(v); });
   c.funcs = cleanFuncs(c.funcs, c.objs); Object.keys(g.rules).forEach(k => { if (isFn(k) && k !== "func" && !fnOf(c, k) || /^ob\d/.test(k) && !obKeys(c).includes(k)) delete g.rules[k]; }); oldCalls(g, old);
   Object.keys(RULES).concat(obKeys(c), c.funcs.map(f => f.id)).forEach(k => {
     const r = g.rules[k] = g.rules[k] || d.rules[k] || blankRule(); r.nodes = r.nodes.filter(n => !n.b || defOf(n.b, c) && (n.b !== "self" || ownerOf(c, k)));
-    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^sn\d$/.test(r.ops[n.id]) && !soundsOf(c).some(o => o.id === r.ops[n.id]) || n.b === "music" && r.ops[n.id] === "mine" && !c.tune) delete r.ops[n.id]; });   // a menu that still names an object or a sound which has gone
+    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^ob\da\d$/.test(r.ops[n.id]) && !animOf(c, r.ops[n.id]) || n.b === "tint" && /^m\d$/.test(r.ops[n.id]) && !matOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^sn\d$/.test(r.ops[n.id]) && !soundsOf(c).some(o => o.id === r.ops[n.id]) || n.b === "music" && r.ops[n.id] === "mine" && !c.tune) delete r.ops[n.id]; else if (/^(set|is):/.test(n.b)) { const v = c.vars.find(x => x.id === n.b.split(":")[1]); if (v && v.type === "enum" && r.ops[n.id] && !nameOf(v, r.ops[n.id])) delete r.ops[n.id]; } });   // a menu that still names an object or a sound which has gone
     const L = ruleLevel(k, r, c), real = ref => { const [a, b] = ref.split("."), n = L.nodes.find(x => x.id === a); return n && n.ins.concat(n.outs).some(p => p.id === b); };
     r.wires = r.wires.filter(w => w.split(">").every(real));
   });
@@ -980,7 +1172,7 @@ function startFunc(game, id, w, obj, me) {
 function playEvent(game, w, [ev, t, by]) {
   if (ev === "later") {
     w.later.splice(w.later.indexOf(t), 1);
-    if (t.self && !w.things.includes(t.self)) { w.cut = t; w.inside = []; return {steps:[], err:null, r:{visited:[], seen:{}, vals:{}}, ev:t.key}; }   // an object that has left the game cannot carry on
+    if (t.self && !w.things.includes(t.self)) { const r = game.rules[t.key], to = r && (r.wires.find(x => x.startsWith(t.id + ".out>")) || "").split(">")[1], b = to && r.nodes.find(n => n.id === to.split(".")[0]); if (!b || b.b !== "remove") w.cut = t; w.inside = []; return {steps:[], err:null, r:{visited:[], seen:{}, vals:{}}, ev:t.key}; }   // an object that has left the game cannot carry on
     return Object.assign(runRule(game, t.key, w, t), {ev:t.key});
   }
   if (ev === "answer") {   // t is the route that the player chose
@@ -1142,9 +1334,9 @@ function decides(g, ev) {
   const feeds = id => r.wires.filter(w => w.split(">")[1].split(".")[0] === id && !/\.in$/.test(w)).map(w => w.split(">")[0].split(".")[0]);
   return r.nodes.filter(n => n.b === "branch").some(br => {
     const seen = new Set(), todo = [br.id]; while (todo.length) feeds(todo.pop()).forEach(x => { if (!seen.has(x)) { seen.add(x); todo.push(x); } });
-    return r.nodes.filter(n => seen.has(n.id) && /^get:/.test(n.b || "")).map(n => g.cfg.vars.find(v => "get:" + v.id === n.b)).filter(v => v && changed.has(v.id)).some(v => {
+    return r.nodes.filter(n => seen.has(n.id) && /^(get|is):/.test(n.b || "")).map(n => g.cfg.vars.find(v => v.id === n.b.split(":")[1])).filter(v => v && changed.has(v.id)).some(v => {
       const nums = [-1, 0, 1, 2, 5, 10, 100, 1000].concat(...Object.entries(r.ops).filter(([k]) => /#$/.test(k)).map(([, n]) => [n - 1, +n, +n + 1])), words = ["", "a", v.start].concat(Object.entries(r.ops).filter(([k]) => /\$$/.test(k)).map(([, t]) => t));
-      const vals = {int:nums, float:nums, bool:[true, false], string:words, ref:[null, "player"], ints:[[], [1], [2], [1, 2, 3, 4]], list:[[], v.start, ["a"]].concat(words.map(x => [x])), refs:[[], ["player"]]}[v.type];
+      const vals = {int:nums, float:nums, bool:[true, false], string:words, ref:[null, "player"], ints:[[], [1], [2], [1, 2, 3, 4]], list:[[], v.start, ["a"]].concat(words.map(x => [x])), refs:[[], ["player"]], enum:(v.names || []).map(n => n.name)}[v.type];
       return [null, w => { w.left = 0; }, w => { w.hp = 0; }].some(also => {
         const got = new Set(); for (const x of vals) { const a = trial(g, ev, w => { if (also) also(w); w.vars[v.id] = Array.isArray(x) ? x.map(y => y === "player" ? w.player : y) : x === "player" ? w.player : x; }); if (!a.err && a.r.visited.includes(br.id)) got.add(a.r.vals[br.id]); if (got.size > 1) return true; }
       });
@@ -1164,7 +1356,8 @@ const IDEAS = ["Make a barrel that explodes. When it runs out of HP, use Get all
   "Make a boss that starts to chase the player when they come closer than 3 squares. Use Get distance and Set behaviour.",
   "Place a trigger box over some lava. Every second, use Is it in the box? to hurt a player who is still standing there.",
   "Make a String called Clock and fill it with Join text, so the screen shows the minutes and seconds together.",
-  "Make a String called Mood that starts as \"calm\". Touching a medkit sets it to \"angry\", and enemies only hurt the player when it is \"angry\". You have made a state.",
+  "Make an Enum called State with Patrol, Chase and Attack. Every second, use Switch on State, and give each state its own route. You have made a state machine.",
+  "Make an Enum called Mood with Calm and Angry. Touching a medkit sets it to Angry, and enemies only hurt the player when it is Angry.",
   "Make an Integer called Lives. Take one away at 0 HP, set HP back to 100, and only show the KO screen when Lives is 0.",
   "Make a Boolean called Has key. A medkit sets it to true, and the exit only opens when it is true.",
   "Make an Integer called Combo that goes up with every coin and resets when an enemy hits. Add Combo to the score.",
@@ -1533,22 +1726,35 @@ const BUILT = {
   key:{is:"It does nothing until a rule uses it.", comps:BODY, on:["key"], copy:{name:"My key", shape:"key", rules:{touch:rule("message self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t", {"n1$":"You have a key"})}}},
   door:{is:"It blocks the way until a rule removes it.", comps:BODY, solid:true, on:["door"], copy:{name:"My door", shape:"door", solid:true, rules:{touch:rule("message", "ev.out>n1.in", {"n1$":"It is locked"})}}},
   wall:{is:"It blocks the player, enemies and shots.", comps:BODY, solid:true, on:[], copy:{name:"My wall", shape:"wall", solid:true}},
-  shot:{is:"Fire a shot makes one. It goes when it hits something.", comps:[...BODY,"Movement","Damage"], on:["shot","ouch"]},
+  shot:{is:"Fire a shot makes one. It goes when it hits something.", comps:[...BODY,"Movement","Damage"], on:["shot","ouch"], copy:{name:"My bullet", shape:"orb", tint:"yellow", size:.5, speed:12, mind:"ahead", damage:10, against:"enemy", count:0,
+    rules:{begin:rule("wait self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t", {"n1#":2}), foe:rule("getc self getdmg hurt remove", "ev.out>n4.in ev.touched>n1.a n1.v>n4.t n2.v>n3.t n3.v>n4.n n4.out>n5.in n2.v>n5.t", {n1:"Health"})}, also:{defeat:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1})}}},
   exit:{is:"The way out. A rule decides what happens there.", comps:BODY, on:["exit"]}
 };
+/* These are built from parts, and they have animations. */
+Object.assign(KITS, {
+  lid:{name:"Chest with a lid", is:"The lid swings open once, and the player gets 5 points.", obj:{name:"Lid chest", comps:BODY, solid:true, ...madeFrom("chest")}, rules:{touch:rule("once self anim sound points", "ev.out>n1.in n1.out>n3.in n2.v>n3.t n3.out>n4.in n4.out>n5.in", {n3:"@a1", n4:"power", "n5#":5})}},
+  robot:{name:"Robot that waves", is:"Waves and says hello when the player comes up to it.", obj:{name:"Robot", comps:BODY, ...madeFrom("person")}, rules:{touch:rule("self anim say sound", "ev.out>n2.in n1.v>n2.t n2.out>n3.in n1.v>n3.t n3.out>n4.in", {n2:"@a2", "n3$":"Hello!", n4:"coin"})}},
+  slime:{name:"Slime", is:"An enemy that wobbles about. Its rules are the same as an enemy\u2019s.", obj:{name:"Slime", comps:PARTS, hp:20, speed:2, damage:10, ...madeFrom("slime")}, rules:BUILT.enemy.copy.rules, also:BUILT.enemy.copy.also},
+  sentry:{name:"Guard with states", is:"A small state machine. It patrols until it sees the player, and then it chases. Its State is an Enum.", obj:{name:"Guard", shape:"person", tint:"red", comps:PARTS, hp:20, speed:2.5, mind:"patrol", damage:10}, vars:[{name:"State", names:["Patrol","Chase"]}],
+    rules:{...BUILT.enemy.copy.rules, tick:rule("switch:@0 self player see branch branch set:@0 mind say set:@0 mind", "ev.out>n1.in n2.v>n4.t n3.v>n4.b n1.e1>n5.in n4.v>n5.c n5.t>n7.in n7.out>n8.in n2.v>n8.t n8.out>n9.in n2.v>n9.t n1.e2>n6.in n4.v>n6.c n6.f>n10.in n10.out>n11.in n2.v>n11.t", {"n4#n":5, n7:"e2", n8:"chase", "n9$":"I see you!", n10:"e1", n11:"patrol"})}, also:BUILT.enemy.copy.also},
+  windmill:{name:"Windmill", is:"Its sails turn all the time. It has no rules.", obj:{name:"Windmill", comps:BODY, solid:true, ...madeFrom("windmill")}},
+  tree:{name:"Tree", is:"It sways in the wind, and it blocks the way. It has no rules.", obj:{name:"Tree", comps:BODY, solid:true, ...madeFrom("tree")}}
+});
 const copyOf = k => { const {rules, also, ...obj} = BUILT[k].copy; return {obj:{comps:BUILT[k].comps, ...obj}, rules, also}; };
 /* Adds an object to a game, with its rules and functions. It takes a ready-made, a copy of a built-in, or what outOf gives back. Returns {o, also}, or null if there is no room. */
-function addObject(g, {obj, rules = {}, funcs = [], also = {}, twin}) {
+function addObject(g, {obj, rules = {}, funcs = [], also = {}, vars = [], twin}) {
+  if (g.cfg.vars.length + vars.length > MAX_VARS) return null;
   const id = Array.from({length:MAX_OBJS}, (_, i) => "ob" + (i + 1)).find(k => !objOf(g.cfg, k)), o = id && cleanOb({count:g.cfg.rooms.length ? 0 : 1, ...obj, id}, g.cfg.objs); if (!o) return null;
   g.cfg.objs.push(o); obKeys(g.cfg, id).forEach(k => g.rules[k] = blankRule());
   const ids = funcs.map(f => { const n = cleanFunc({...f, id:"fn" + g.next++, of:id, on:f.on ? id + "_" + f.on : ""}, g.cfg.funcs, g.cfg.objs); if (n) g.cfg.funcs.push(n); return n ? n.id : ""; });
-  const put = (k, r) => { if (k && r) g.rules[k] = {nodes:r.nodes.map(n => ({id:n.id, b:n.b && n.b.replace(/^call:@(\d+)$/, (_, i) => "call:" + ids[i]), x:n.x, y:n.y})), wires:r.wires.slice(), ops:{...r.ops}}; if (k && r && (!twin || r.kit)) g.rules[k].kit = twin ? r.kit : printOf(g.rules[k]); };   // kit: what the rule looked like when it arrived
+  const kept = vars.map(v => { const x = tidyVar({id:"v" + g.next++, name:varName(g.cfg.vars, v.name), type:"enum", start:"e1", show:true, names:namesFrom(v.names), each:true}); g.cfg.vars.push(x); return x.id; });   // an Enum that a ready-made brings with it, written as set:@0 in its rules
+  const put = (k, r) => { if (k && r) g.rules[k] = {nodes:r.nodes.map(n => ({id:n.id, b:n.b && n.b.replace(/^call:@(\d+)$/, (_, i) => "call:" + ids[i]).replace(/^(\w+):@(\d+)$/, (_, w, i) => w + ":" + kept[i]), x:n.x, y:n.y})), wires:r.wires.slice(), ops:Object.fromEntries(Object.entries(r.ops).map(([p, v]) => [p, typeof v === "string" && /^@a\d$/.test(v) ? id + v.slice(1) : v]))}; if (k && r && (!twin || r.kit)) g.rules[k].kit = twin ? r.kit : printOf(g.rules[k]); };   // kit: what the rule looked like when it arrived
   Object.entries(rules).forEach(([e, r]) => put(id + "_" + e, r)); funcs.forEach((f, i) => put(ids[i], f.rule));
   const extra = Object.keys(also).filter(k => g.rules[k].nodes.length < 2 && !listeners(g, k).length); extra.forEach(k => put(k, also[k])); return {o, also:extra};
 }
 /* One object with everything that belongs to it, ready for addObject to make a second one. */
 function outOf(g, id) {
-  const mine = g.cfg.funcs.filter(f => f.of === id), pull = k => { const r = clone(g.rules[k]); r.nodes.forEach(n => { const i = mine.findIndex(f => f.id === callee(n.b)); if (i >= 0) n.b = "call:@" + i; }); return r; };
+  const mine = g.cfg.funcs.filter(f => f.of === id), pull = k => { const r = clone(g.rules[k]); r.nodes.forEach(n => { const i = mine.findIndex(f => f.id === callee(n.b)); if (i >= 0) n.b = "call:@" + i; if (n.b === "anim" && String(r.ops[n.id]).startsWith(id)) r.ops[n.id] = "@" + r.ops[n.id].slice(3); }); return r; };
   return {twin:true, obj:clone(objOf(g.cfg, id)), rules:Object.fromEntries(Object.keys(OB_EVENTS).map(e => [e, pull(id + "_" + e)])), funcs:mine.map(f => ({...clone(f), on:f.on.split("_")[1] || "", rule:pull(f.id)}))};
 }
 /* Takes the Call blocks for one function out of every rule, and says which rules had one. */
@@ -1560,12 +1766,12 @@ function dropCalls(g, id) {
 /* Takes an object out of a game with everything that belongs to it. Gives back the other rules that used it. */
 function dropObject(g, id) {
   const mine = g.cfg.funcs.filter(f => f.of === id).map(f => f.id), by = new Set(mine.flatMap(f => dropCalls(g, f)));
-  Object.entries(g.rules).forEach(([k, r]) => r.nodes.forEach(n => { if (r.ops[n.id] === id) { delete r.ops[n.id]; by.add(k); } }));
+  Object.entries(g.rules).forEach(([k, r]) => r.nodes.forEach(n => { if (r.ops[n.id] === id || typeof r.ops[n.id] === "string" && new RegExp(`^${id}a\\d$`).test(r.ops[n.id])) { delete r.ops[n.id]; by.add(k); } }));
   const own = obKeys(g.cfg, id).concat(mine); own.forEach(k => delete g.rules[k]); g.cfg.funcs = g.cfg.funcs.filter(f => f.of !== id);
   g.cfg.rooms = g.cfg.rooms.map(r => r.split(markOf(id)).join(".")); g.cfg.objs = g.cfg.objs.filter(o => o.id !== id); return [...by].filter(k => !own.includes(k));
 }
 /* True for a rule that still has exactly the blocks and choices that a ready-made came with. */
-const printOf = r => JSON.stringify([r.nodes.map(n => (n.b || "").replace(/^call:.*/, "call")).sort(), Object.values(r.ops).map(String).sort(), r.wires.length]);
+const printOf = r => JSON.stringify([r.nodes.map(n => (n.b || "").replace(/^call:.*/, "call").replace(/^(set|switch|is|get):.*/, "$1")).sort(), Object.values(r.ops).map(v => String(v).replace(/^ob\d(a\d)$/, "@$1")).sort(), r.wires.length]);
 let kitPrints = null;
 const fromKit = r => (kitPrints = kitPrints || new Set(Object.values(KITS).concat(Object.keys(BUILT).filter(k => BUILT[k].copy).map(copyOf)).flatMap(x => Object.values(x.rules || {}).concat((x.funcs || []).map(f => f.rule))).map(printOf))).has(printOf(r));
 
@@ -1576,11 +1782,11 @@ const CODE = "SP1-", LIMITS = {speed:[1, 10], hp:[1, 100], coins:[0, 15], enemie
 function packGame(g, by) {
   const {title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, rooms, objs, funcs} = g.cfg, rules = {};
   ruleKeys(g.cfg).forEach(k => { const r = g.rules[k]; if (r.nodes.length > 1) rules[k] = {n:r.nodes.map(n => [n.id, n.b, n.x, n.y]), w:r.wires, o:r.ops}; });
-  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...(g.cfg.tune ? {tune:g.cfg.tune} : {})}, rules}));
+  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...(g.cfg.tune ? {tune:g.cfg.tune} : {}), ...Object.fromEntries(["mats", "wear", "meshes"].filter(k => g.cfg[k]).map(k => [k, g.cfg[k]]))}, rules}));
   return CODE + btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function unpackGame(text) {
-  const t = String(text).replace(/\s+/g, ""), i = t.indexOf(CODE); if (i < 0 || t.length > 2e5) return null;
+  const t = String(text).replace(/\s+/g, ""), i = t.indexOf(CODE); if (i < 0 || t.length > 8e5) return null;
   try { const s = atob(t.slice(i + CODE.length).replace(/[^A-Za-z0-9_-].*$/, "").replace(/-/g, "+").replace(/_/g, "/")); return cleanGame(JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(Uint8Array.from(s, c => c.charCodeAt(0))))); }
   catch (e) { return null; }
 }
@@ -1594,12 +1800,12 @@ function cleanGame(o) {
   (Array.isArray(from.vars) ? from.vars : []).slice(0, MAX_VARS).forEach((v, i) => {
     if (!v || typeof v.id !== "string" || !own(VAR_TYPES, v.type)) return;
     ids[v.id] = "v" + (i + 1); const plain = x => ["number", "string", "boolean"].includes(typeof x), start = Array.isArray(v.start) ? v.start.slice(0, MAX_ITEMS).filter(plain).map(x => typeof x === "string" ? words(x, 40) : x) : plain(v.start) ? v.start : null;
-    c.vars.push({id:ids[v.id], name:varName(c.vars, words(v.name, 20), null), type:v.type, start:convert(typeof start === "string" ? words(start, 40) : start, v.type), show:v.show === true});
+    c.vars.push(tidyVar({id:ids[v.id], name:varName(c.vars, words(v.name, 20), null), type:v.type, start:typeof start === "string" ? words(start, 40) : start, show:v.show === true, names:v.names, each:v.each}));
   });
   c.boxes = (Array.isArray(from.boxes) ? from.boxes : []).slice(0, MAX_BOXES).map(cleanBox).filter(Boolean);
   c.objs = cleanObs((Array.isArray(from.objs) ? from.objs : []).slice(0, MAX_OBJS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null));
   c.rooms = (Array.isArray(from.rooms) ? from.rooms : []).filter(r => typeof r === "string").slice(0, MAX_ROOMS).map(r => cleanRoom(r, c.objs));
-  c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); c.tune = from.tune; tidySounds(c);
+  c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); c.tune = from.tune; tidySounds(c); c.mats = from.mats; c.wear = from.wear; c.meshes = from.meshes; tidyArt(c);
   const fids = Object.create(null); if (Array.isArray(from.funcs)) c.funcs = [];
   (Array.isArray(from.funcs) ? from.funcs : []).slice(0, MAX_FUNCS + MAX_OBJS * MAX_OWN).forEach((f, i) => { if (!f || typeof f.id !== "string" || own(fids, f.id)) return; const n = cleanFunc({...f, id:f.id === "func" ? "func" : "fn" + (i + 1), name:words(f.name, 20), ins:Array.isArray(f.ins) ? f.ins.slice(0, 20).map(p => p && typeof p === "object" ? {...p, name:words(p.name, 20), val:typeof p.val === "string" ? words(p.val, 40) : p.val} : null) : null}, c.funcs, c.objs); if (n) { fids[f.id] = n.id; c.funcs.push(n); } });
   let next = 20; if (!Array.isArray(from.funcs)) fids.func = "func";
