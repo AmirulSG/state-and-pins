@@ -228,7 +228,7 @@ const LOOKS = {
    also the kind (k) of every one in the level. So ob1 is the class, and each thing whose k is "ob1" is an instance of it.
    comps lists the components it starts with. count is how many land at random. In a drawn room, ob1 is the letter A, ob2 is B, and so on.
    The rules of an object are in rules as "ob1_touch" and so on (see OB_EVENTS), and its functions are in cfg.funcs with of:"ob1". */
-const MAX_OBJS = 8, PARTS = ["Mesh","Collider","Movement","Health","Damage"], MINDS = {chase:"chase the player", wander:"wander around", still:"stand still", flee:"run away", patrol:"walk back and forth", guard:"stand guard, and chase if the player comes near", follow:"follow the player, but keep a little way back"};
+const MAX_OBJS = 8, PARTS = ["Mesh","Collider","Movement","Health","Damage"], MINDS = {chase:"chase the player", wander:"wander around", still:"stand still", flee:"run away", patrol:"walk back and forth", guard:"stand guard, and chase if the player comes near", follow:"follow the player, but keep a little way back", search:"go to the last noise it heard"};
 const SHAPES = {crate:"Crate", barrel:"Barrel", chest:"Chest", spikes:"Spikes", pad:"Pad", turret:"Turret", bolt:"Lightning bolt", person:"Person", gem:"Gem", orb:"Orb", coin:"Coin", enemy:"Spiky ball", medkit:"Medkit", key:"Key", door:"Door", wall:"Wall"};
 const COLOURS = ["red","orange","yellow","green","blue","purple","white"], has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isOb = k => /^ob[1-8]$/.test(k), objsOf = cfg => (cfg && cfg.objs) || [], objOf = (cfg, id) => objsOf(cfg).find(o => o.id === id);
@@ -302,7 +302,7 @@ function addThing(w, t) {
 }
 const spawn = (w, k) => addThing(w, thing(k, ...spot(w), w.cfg));
 function makeWorld(cfg, room) {
-  const w = {score:0, time:0, left:0, msg:"", msgT:0, over:null, touched:null, by:null, self:null, spawned:0, switched:0, fired:0, rate:1, tune:null, light:null, cam:null, asking:null, bars:{}, effects:[], cools:{}, saved:{}, keys:null, arrived:0, acc:0, clock:0, delta:0, later:[], once:{}, heard:[], marks:[], solid:[], unheard:{}, open:[], inside:[], num:0, obj:null, shook:0, room:1, cfg, chase:cfg.chase, things:[], player:thing("player", 44, 160),
+  const w = {score:0, time:0, left:0, msg:"", msgT:0, over:null, touched:null, by:null, self:null, spawned:0, switched:0, fired:0, rate:1, tune:null, light:null, cam:null, asking:null, bars:{}, effects:[], cools:{}, saved:{}, keys:null, arrived:0, acc:0, clock:0, delta:0, later:[], once:{}, heard:[], noises:[], tuneLoud:1, tuneFast:1, marks:[], solid:[], unheard:{}, open:[], inside:[], num:0, obj:null, shook:0, room:1, cfg, chase:cfg.chase, things:[], player:thing("player", 44, 160),
     get no() { return this.touched ? this.touched.no : 0; }, get hp() { return this.player.comps.Health.hp; }, set hp(v) { this.player.comps.Health.hp = v; }};
   w.vars = Object.fromEntries((cfg.vars || []).map(v => [v.id, Array.isArray(v.start) ? v.start.slice() : v.start]));
   w.hp = cfg.hp; w.player.comps.Movement.speed = cfg.speed;
@@ -376,7 +376,8 @@ function headFor(w, t, g) {   // like chaseTo, but to any place
 const WAYS = {
   patrol(w, t) { const h = homeOf(t), x = Math.max(24, Math.min(ARENA.w - 24, h.x + (t.dir = t.dir || 1) * 2.5 * SQ)); if (Math.abs(x - t.x) < 5) t.dir = -t.dir; return {x, y:h.y, turn:true}; },
   guard(w, t) { const h = homeOf(t), p = w.player, d = Math.hypot(p.x - t.x, p.y - t.y) / SQ; t.awake = d < (t.awake ? 5.5 : 3.5) && (t.awake || clearWay(w, t, p, 1)); return t.awake ? chaseTo(w, t) || STAY : Math.hypot(h.x - t.x, h.y - t.y) < 5 ? STAY : headFor(w, t, h); },
-  follow(w, t) { const p = w.player; if (Math.hypot(p.x - t.x, p.y - t.y) > 1.6 * SQ) return chaseTo(w, t) || STAY; t.fx = p.x - t.x; t.fy = p.y - t.y; return STAY; }
+  follow(w, t) { const p = w.player; if (Math.hypot(p.x - t.x, p.y - t.y) > 1.6 * SQ) return chaseTo(w, t) || STAY; t.fx = p.x - t.x; t.fy = p.y - t.y; return STAY; },
+  search(w, t) { const g = t.heardAt; return !g || Math.hypot(g.x - t.x, g.y - t.y) < 9 ? STAY : headFor(w, t, g); }
 };
 /* Moves everything, then reports which events happened, each as [event, object, shot]. An event of a learner's object is [event, that object, whatever touched it]. */
 function moveWorld(w, dt, dir) {
@@ -388,6 +389,10 @@ function moveWorld(w, dt, dir) {
     const l = Math.hypot(dir.x, dir.y), v = p.comps.Movement.speed * 36 * dt; p.fx = dir.x / l; p.fy = dir.y / l;
     travel(w, p, p.fx * v, p.fy * v, wide(p), edge(p));
   }
+  w.noises.splice(0).forEach(n => w.things.forEach(t => {   // a noise goes through walls, and tells every enemy and object that is close enough
+    if (t === n.from || t.k !== "enemy" && !t.own || Math.hypot(t.x - n.x, t.y - n.y) > n.r * SQ) return;
+    t.heardAt = {x:n.x, y:n.y}; if (!t.own) out.push(["hear", t, n.from]); else if (used(t.k + "_hear")) out.push([t.k + "_hear", t, n.from]);
+  }));
   w.things.forEach(t => { if (t.own && !t.begun) { t.begun = true; if (used(t.k + "_begin")) out.push([t.k + "_begin", t, null]); } });
   const foes = w.things.some(t => t.own) ? w.things.filter(isFoe) : [];
   [p, ...w.things].forEach(t => {
@@ -436,15 +441,15 @@ function moveWorld(w, dt, dir) {
 
 /* ---------- My Game: the blocks learners can add ---------- */
 const RULES = {start:"Game starts", newroom:"Player arrives in a room", action:"Player presses Space", fire:"Player presses F", coin:"Player touches a coin", enemy:"Player touches an enemy", medkit:"Player touches a medkit", key:"Player touches a key", door:"Player touches a door", exit:"Player touches the exit", zone:"Player enters a trigger box",
-  shot:"A shot hits an enemy", ouch:"A shot hits the player", defeat:"An enemy runs out of HP", tick:"Every second", frame:"Every frame", func:"My function"};
+  shot:"A shot hits an enemy", ouch:"A shot hits the player", defeat:"An enemy runs out of HP", hear:"An enemy hears a noise", tick:"Every second", frame:"Every frame", func:"My function"};
 const EVENTS = Object.keys(RULES).filter(k => k !== "func");
 /* The base game is kept small on purpose. Everything else is optional, and stays behind a More button until a game uses it. */
-const MORE = ["newroom","tick","frame","zone","key","door","fire","shot","ouch","defeat"], MORE_OBS = ["key","door","wall","shot"];
+const MORE = ["newroom","tick","frame","zone","key","door","fire","shot","ouch","defeat","hear"], MORE_OBS = ["key","door","wall","shot"];
 const BASIC = new Set("score left hp points health clamp branch cmp valid math rand repeat each all call self player getc toggle jump remove place coin enemy medkit message win lose".split(" "));
 /* True when the game already has the thing that an event, an object or a block is about, so it should be easy to find. */
 function inPlay(g, k) {
   const drawn = m => g.cfg.rooms.some(r => r.includes(m)), has = b => Object.values(g.rules).some(r => r.nodes.some(n => b.includes(n.b)));
-  return k === "zone" ? g.cfg.boxes.length > 0 : k === "key" ? drawn("k") : k === "door" ? drawn("d") : k === "wall" ? drawn("#") : ["shot", "ouch", "defeat"].includes(k) ? has(["shoot"]) : false;
+  return k === "zone" ? g.cfg.boxes.length > 0 : k === "key" ? drawn("k") : k === "door" ? drawn("d") : k === "wall" ? drawn("#") : ["shot", "ouch", "defeat"].includes(k) ? has(["shoot"]) : k === "hear" ? has(["noise"]) : false;
 }
 const LIST_BLOCKS = ["len","item","pick","without","inlist","find"];
 const isExtra = (g, b) => !b.includes(":") && !BASIC.has(b) && !(LIST_BLOCKS.includes(b) && g.cfg.vars.some(v => isList(v.type))) && !(b === "rooms" && g.cfg.rooms.length > 1);
@@ -452,7 +457,7 @@ const isExtra = (g, b) => !b.includes(":") && !BASIC.has(b) && !(LIST_BLOCKS.inc
 const tucked = (g, text) => PALETTE.flatMap(([, l]) => l).filter(b => isExtra(g, b)).map(b => BLOCKS[b].title).filter(t => new RegExp("\\b" + t.replace(/[^\w ,]/g, ".") + "(?!\\w)").test(text));
 /* What can happen to an object that a learner made. Each object has a rule for every one of these, kept as "ob1_touch" and so on.
    In all of them, the block This object is the one it happened to. OB_PIN names whatever touched it. */
-const OB_EVENTS = {begin:"It appears", touch:"The player touches it", foe:"An enemy touches it", hit:"A shot hits it", dead:"It runs out of HP", tick:"Every second"}, OB_PIN = {touch:"Player", foe:"Enemy", hit:"Shot"};
+const OB_EVENTS = {begin:"It appears", touch:"The player touches it", foe:"An enemy touches it", hit:"A shot hits it", dead:"It runs out of HP", hear:"It hears a noise", tick:"Every second"}, OB_PIN = {touch:"Player", foe:"Enemy", hit:"Shot", hear:"Noise from"};
 const obEvent = k => { const m = /^(ob[1-8])_([a-z]+)$/.exec(k); return m && has(OB_EVENTS, m[2]) ? {of:m[1], on:m[2]} : null; };
 const obKeys = (cfg, id) => objsOf(cfg).filter(o => !id || o.id === id).flatMap(o => Object.keys(OB_EVENTS).map(e => o.id + "_" + e));
 const evName = k => obEvent(k) ? OB_EVENTS[obEvent(k).on] : RULES[k], small = t => t[0].toLowerCase() + t.slice(1);
@@ -490,8 +495,8 @@ function startWith(f, w, obj) {
 }
 const cleanFuncs = (list, objs) => (Array.isArray(list) ? list : [{id:"func"}]).reduce((all, f) => { const c = cleanFunc(f, all, objs); return c ? all.concat(c) : all; }, []);
 /* What each event hands over: the name of its object pin. */
-const TOUCHED = {coin:"Touched coin", enemy:"Touched enemy", medkit:"Touched medkit", key:"Touched key", door:"Touched door", exit:"Touched exit", zone:"Touched box", shot:"Enemy hit", ouch:"Shot", defeat:"Enemy"}, TOUCH = Object.keys(TOUCHED);
-const evPins = (ev, cfg) => [OUT].concat(TOUCHED[ev] || OB_PIN[(obEvent(ev) || {}).on] ? P("touched", "ref", TOUCHED[ev] || OB_PIN[obEvent(ev).on]) : [], ev === "zone" ? P("no", "int", "Box number") : ev === "newroom" ? P("room", "int", "Room number") : ev === "shot" ? P("by", "ref", "Shot") : ev === "frame" ? P("delta", "float", "Delta seconds") : isFn(ev) ? (fnOf(cfg, ev) || {ins:[]}).ins.map(p => Object.assign(P(p.id, p.type, p.name), {arg:true})) : []);
+const TOUCHED = {coin:"Touched coin", enemy:"Touched enemy", medkit:"Touched medkit", key:"Touched key", door:"Touched door", exit:"Touched exit", zone:"Touched box", shot:"Enemy hit", ouch:"Shot", defeat:"Enemy", hear:"Enemy"}, TOUCH = Object.keys(TOUCHED);
+const evPins = (ev, cfg) => [OUT].concat(TOUCHED[ev] || OB_PIN[(obEvent(ev) || {}).on] ? P("touched", "ref", TOUCHED[ev] || OB_PIN[obEvent(ev).on]) : [], ev === "zone" ? P("no", "int", "Box number") : ev === "newroom" ? P("room", "int", "Room number") : ev === "shot" ? P("by", "ref", "Shot") : ev === "hear" ? P("by", "ref", "Noise from") : ev === "frame" ? P("delta", "float", "Delta seconds") : isFn(ev) ? (fnOf(cfg, ev) || {ins:[]}).ins.map(p => Object.assign(P(p.id, p.type, p.name), {arg:true})) : []);
 const isWired = (g, k) => !!g.rules[k] && g.rules[k].wires.some(w => w.startsWith("ev.out>"));
 /* The functions that one event starts. Space and F are events as well as keys. */
 const listeners = (g, ev) => funcsOf(g.cfg).filter(f => (f.on === ev || !f.up && (ev === "action" ? f.key === " " : ev === "fire" && f.key === "f")) && isWired(g, f.id));
@@ -507,6 +512,9 @@ const TIP = {
   Health:"Wire Player into Get component, choose Health, and wire that in here.",
   Movement:"Wire an object into Get component, choose Movement, and wire that in here."
 };
+/* What the sound menus list. SFX, LOOPS and TUNES, in the Sound section, say what each one sounds like. */
+const SOUND_OPS = {coin:"coin", laser:"laser", hit:"hit", power:"power-up", door:"door", alarm:"alarm", low:"low thud", jump:"jump", boom:"explosion", whoosh:"whoosh", step:"footstep", heal:"heal", magic:"magic", growl:"growl", click:"click", win:"win fanfare", lose:"sad ending"};
+const LOOP_OPS = {engine:"engine", fire:"crackling fire", heart:"heartbeat", wind:"wind", hum:"machine hum", clock:"ticking clock", off:"off"}, MIX_OPS = {fast:"speed", loud:"volume"};
 const target = want => Object.assign(P("t", "ref", want === "object" ? "Target object" : want ? `Target ${want}` : "Target component"), {tip:TIP[want] || TIP.Movement});
 function theComp(read, halt, want, title) {
   const c = read("t");
@@ -645,7 +653,22 @@ const BLOCKS = {
   tint:act("Set colour", "Paints the target", (w, read, x) => { const o = theObject(read, x.halt, "Set colour"); if (!x.opt) x.halt("", "Choose a colour from the menu on this block."); o.tint = x.opt === "none" ? o.paint || null : x.opt; return `The ${low(o)} is ${x.opt === "none" ? "back to its own colour" : "now " + x.opt}.`; },
     {ins:[IN, target("object")], ops:{red:"red", orange:"orange", yellow:"yellow", green:"green", blue:"blue", purple:"purple", white:"white", none:"its own colour"}, pre:"red", plain:true, help:"feel"}),
   say:act("Say", "Shows text above the target", (w, read, x) => { const o = theObject(read, x.halt, "Say"); o.say = x.text; o.sayT = 2.5; return `The ${low(o)} says ${show(x.text)}.`; }, {text:"Hello!", pin:"n", ins:[IN, target("object"), Object.assign(amount("string","Text"), {fix:" Send it through Join text first, which turns any value into text."})], help:"feel"}),
-  sound:act("Play sound", "Plays one short sound", (w, read, x) => { if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); if (w.heard.length < 6) w.heard.push(x.opt); return `The ${BLOCKS.sound.ops[x.opt]} sound plays.`; }, {ins:[IN], ops:{coin:"coin", laser:"laser", hit:"hit", power:"power-up", door:"door", alarm:"alarm", low:"low thud"}, pre:"coin", plain:true, help:"feel"}),
+  sound:act("Play sound", "Plays one short sound", (w, read, x) => { if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); if (w.heard.length < 6) w.heard.push(x.opt); return `The ${soundName(w.cfg, x.opt)} sound plays.`; }, {ins:[IN], ops:SOUND_OPS, pre:"coin", plain:true, help:"sound"}),
+  soundat:act("Play sound at", "Louder when the player is near", (w, read, x) => {
+    const o = theObject(read, x.halt, "Play sound at"); if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); if (w.heard.length < 6) w.heard.push({n:x.opt, x:o.x, y:o.y});
+    const d = Math.round(Math.hypot(o.x - w.player.x, o.y - w.player.y) / SQ * 10) / 10; return `The ${soundName(w.cfg, x.opt)} sound plays at the ${low(o)}, ${show(d)} squares from the player.`;
+  }, {ins:[IN, target("object")], ops:SOUND_OPS, pre:"alarm", plain:true, help:"sound"}),
+  pitched:act("Play sound with pitch", "Pitch 1 is normal, and 2 is higher", (w, read, x) => {
+    if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); const rate = Math.max(.25, Math.min(4, x.at("pitch"))), loud = Math.max(0, Math.min(1, x.at("loud"))); if (w.heard.length < 6) w.heard.push({n:x.opt, rate, loud});
+    return `The ${soundName(w.cfg, x.opt)} sound plays with pitch ${show(Math.round(rate * 100) / 100)} and volume ${show(Math.round(loud * 100) / 100)}.`;
+  }, {ins:[IN, beside("pitch","float","Pitch",1,.25,4,.05), beside("loud","float","Volume",1,0,1,.1)], ops:SOUND_OPS, pre:"coin", plain:true, help:"sound"}),
+  looped:act("Loop a sound", "Goes on until you turn it off", (w, read, x) => {
+    const o = theObject(read, x.halt, "Loop a sound"); if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); o.loop = x.opt === "off" ? null : x.opt; return o.loop ? `The ${LOOP_OPS[x.opt]} sound goes on and on, from the ${low(o)}.` : `The ${low(o)} goes quiet.`;
+  }, {ins:[IN, target("object")], ops:LOOP_OPS, pre:"engine", plain:true, help:"sound"}),
+  noise:act("Make a noise", "Tells every enemy inside the ring", (w, read, x) => {
+    const o = theObject(read, x.halt, "Make a noise"), r = Math.max(0, Math.min(15, x.num)), near = w.things.filter(t => t !== o && t.k === "enemy" && Math.hypot(t.x - o.x, t.y - o.y) <= r * SQ).length; if (w.noises.length < 6) { w.noises.push({x:o.x, y:o.y, r, from:o}); w.effects.push({k:"noise", x:o.x, y:o.y, size:r}); }
+    return `A noise from the ${low(o)} reaches ${show(r)} squares. ${near === 1 ? "1 enemy is" : near + " enemies are"} close enough to hear it.`;
+  }, {num:{def:4, min:0, max:15, step:.5, pin:"n"}, ins:[IN, target("object"), amount("float","Squares")], help:"noise"}),
   shake:act("Shake the camera", "1 is small, 5 is very big", (w, read, x) => { w.shook = Math.max(0, Math.min(5, x.num)); return `The camera shakes with strength ${show(w.shook)}.`; }, {num:{def:2, min:0, max:5, step:.5, pin:"n"}, ins:[IN, amount("float","Strength")], help:"feel"}),
   /* ---- looking around ---- */
   see:{title:"Can it see it?", does:"True if no wall is in the way", kind:"getp", help:"sight", col:2, ins:[Object.assign(P("t","ref","From object"), {tip:TIP.object}), Object.assign(P("b","ref","To object"), {tip:TIP.object}), beside("n","float","Within squares",5,.5,14,.5)], outs:[P("v","bool","Answer")],
@@ -698,7 +721,10 @@ const BLOCKS = {
   /* ---- mood ---- */
   burst:act("Play effect", "A short effect on the target", (w, read, x) => { const o = theObject(read, x.halt, "Play effect"); if (!x.opt) x.halt("", "Choose an effect from the menu on this block."); if (w.effects && w.effects.length < 8) w.effects.push({k:x.opt, x:o.x, y:o.y, z:o.z, size:o.size}); const name = BLOCKS.burst.ops[x.opt]; return `${name[0].toUpperCase() + name.slice(1)} on the ${low(o)}.`; },
     {ins:[IN, target("object")], ops:{boom:"explosion", sparks:"sparks", smoke:"smoke", hearts:"hearts", stars:"stars", confetti:"confetti"}, pre:"boom", plain:true, help:"mood"}),
-  music:act("Play music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this block."); w.tune = x.opt === "off" ? null : x.opt; return w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", off:"off"}, pre:"action", plain:true, help:"mood"}),
+  music:act("Play music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this block."); w.tune = x.opt === "off" ? null : x.opt; return w.tune === "mine" ? "Your own tune starts." : w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", chase:"chase", puzzle:"puzzle", off:"off"}, pre:"action", plain:true, help:"mood"}),
+  mix:act("Change the music", "1 is normal for both", (w, read, x) => {
+    if (x.opt !== "loud" && x.opt !== "fast") x.halt("", "Choose speed or volume from the menu on this block."); const v = x.opt === "loud" ? w.tuneLoud = Math.max(0, Math.min(1, x.num)) : w.tuneFast = Math.max(.5, Math.min(2, x.num)); return `The ${MIX_OPS[x.opt]} of the music is now ${show(v)}.${w.tune ? "" : " There is no music playing yet."}`;
+  }, {num:{def:1.5, min:0, max:2, step:.1, pin:"n"}, ins:[IN, amount("float","Value")], ops:MIX_OPS, pre:"fast", plain:true, help:"mood"}),
   light:act("Set the light", "Changes how the level is lit", (w, read, x) => { if (!x.opt) x.halt("", "Choose a light from the menu on this block."); w.light = x.opt === "day" ? null : x.opt; return `The light is now: ${BLOCKS.light.ops[x.opt]}.`; }, {ins:[IN], ops:{day:"normal", dusk:"sunset", night:"night", torch:"dark, with a torch"}, pre:"torch", plain:true, help:"mood"}),
   cam:act("Set the camera", "In the 3D views only", (w, read, x) => {
     if (!x.opt) x.halt("", "Choose a view from the menu on this block."); if (x.opt !== "near") { w.cam = x.opt === "all" ? "all" : null; return x.opt === "all" ? "The camera shows the whole level." : "The camera goes back to the view in Settings."; }
@@ -763,10 +789,12 @@ const BLOCKS = {
     c.on = to; w.switched++; return `The ${c.label} is switched ${x.opt}.`;
   }, {ins:[IN, target("")], ops:{off:"off", on:"on"}, plain:true, help:"comp"})
 };
+/* The name of a sound, as the menus and messages show it. Learners can make up to six of their own. */
+const soundName = (cfg, k) => (soundsOf(cfg).find(s => s.id === k) || {name:SOUND_OPS[k] || k}).name;
 const PALETTE = [["Get: read a value", ["score","left","time","room","count","hp","getspeed","getdmg","getpos","dist"]], ["Set: change a value", ["points","setscore","health","hurt","sethp","clamp","speed"]],
   ["Look around", ["see","within","trace","ahead","isa"]], ["Decide", ["branch","switch","cmp","logic","not","valid","inside","chance","choose","held"]], ["Time", ["wait","once","cool","glide","slow"]], ["Maths and text", ["math","round","keep","rand","join"]], ["Lists and loops", ["all","rooms","each","repeat","len","item","pick","without","inlist","find"]], ["Functions", ["call"]],
   ["Objects and components", ["self","player","near","getc","toggle","jump","push","remove","place","setpos","size","setdmg","mind","face","attach","letgo","getown","setown"]], ["Shoot and spawn", ["shoot","spawnat","enemyat","coin","enemy","medkit"]],
-  ["Feedback", ["message","say","sound","shake","tint","burst","bar","music","light","cam"]], ["Story and saving", ["ask","keepnum","loadnum"]], ["Game", ["goroom","win","lose"]]];
+  ["Feedback", ["message","say","shake","tint","burst","bar","light","cam"]], ["Sound and music", ["sound","soundat","pitched","looped","music","mix","noise"]], ["Story and saving", ["ask","keepnum","loadnum"]], ["Game", ["goroom","win","lose"]]];
 
 /* ---------- My Game: the learner's own variables ----------
    They live in cfg.vars as {id, name, type, start, show}. Each one makes its own Get, Set and Change blocks,
@@ -811,9 +839,12 @@ function listBlock(kind, v, run) {
 }
 const OB_MENUS = ["all","count","near","spawnat","within","isa"];   // blocks whose menu also lists the objects that the learner made
 /* from is the game's cfg, which holds its variables, functions and objects. */
+const SOUND_MENUS = ["sound","soundat","pitched"];   // blocks whose menu also lists the learner's own sounds
 const defOf = (b, from) => {
   const [k, id] = String(b).split(":"); if (k === "call") { const f = fnOf(from || {}, id || "func"); return f ? callBlock(f, from) : null; }
   if (OB_MENUS.includes(b) && objsOf(from).length) return Object.assign({}, BLOCKS[b], {ops:Object.assign({}, BLOCKS[b].ops, Object.fromEntries(objsOf(from).map(o => [o.id, o.name])))});
+  if (SOUND_MENUS.includes(b) && soundsOf(from).length) return Object.assign({}, BLOCKS[b], {ops:Object.assign({}, BLOCKS[b].ops, Object.fromEntries(soundsOf(from).map(o => [o.id, o.name])))});
+  if (b === "music" && from && from.tune) return Object.assign({}, BLOCKS.music, {ops:Object.assign({mine:"my own tune"}, BLOCKS.music.ops)});
   if (BLOCKS[b]) return BLOCKS[b]; const v = ((from || {}).vars || []).find(x => x.id === id); return v ? varBlock(k, v) : null;
 };
 /* Changing the type keeps as much of the starting value as the new type can hold, the way an engine converts it. */
@@ -834,7 +865,7 @@ function varName(vars, want, self) {
   let n = base, i = 2; while (used(n)) n = `${base} ${i++}`; return n;
 }
 /* The same variable written in each engine. Some names already mean something in C#, or in the code around the rule. */
-const TAKEN = new Set("abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while score coinsLeft seconds number touched hitEnemy hitShot lostEnemy target player answer newCoin newEnemy newMedkit newKey newDoor newWall newShot tag name enabled transform gameObject".split(" "));
+const TAKEN = new Set("abstract as base bool break byte case catch char checked class const continue decimal default delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int interface internal is lock long namespace new null object operator out override params private protected public readonly ref return sbyte sealed short sizeof static string struct switch this throw true try typeof uint ulong unchecked unsafe ushort using virtual void volatile while score coinsLeft seconds number touched hitEnemy hitShot lostEnemy target player answer newCoin newEnemy newMedkit newKey newDoor newWall newShot hearer noiseFrom tag name enabled transform gameObject".split(" "));
 const csName = n => { const w = n.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean), t = w.map((x, i) => i ? x[0].toUpperCase() + x.slice(1) : x[0].toLowerCase() + x.slice(1)).join(""); return !/^[a-z]/.test(t) ? "value" + t : TAKEN.has(t) ? "my" + t[0].toUpperCase() + t.slice(1) : t; };
 const CS_TYPE = {int:"int", float:"float", bool:"bool", string:"string", ref:"GameObject"}, csList = t => `List<${CS_TYPE[ELEM[t]]}>`;
 const csLine = (v, kind) => isList(v.type) ? `public ${csList(v.type)} ${csName(v.name)} = new ${csList(v.type)}${v.start.length ? ` { ${v.start.map(x => JSON.stringify(x)).join(", ")} }` : "()"};` : `public ${({int:"int", float:"float", bool:"bool", string:"string", ref:kind || "GameObject"})[v.type]} ${csName(v.name)}${v.type === "ref" ? "" : " = " + (v.type === "string" ? JSON.stringify(v.start) : v.type === "float" ? v.start + "f" : v.start)};`;
@@ -874,6 +905,18 @@ function blankGame() {
   rules.action = jumpRule();
   return {cfg:{title:"My first game", speed:4.5, hp:100, coins:6, enemies:2, medkits:1, chase:false, look:"night", view:"3d", vars:[], boxes:[], rooms:[], objs:[], funcs:cleanFuncs()}, best:null, rules, next:4, tab:"coin", open:0, note:"", played:false};
 }
+/* ---------- My Game: the learner's own sounds and tune ----------
+   A game only has these if a learner made some. cfg.sounds holds up to six, as {id, name, wave, from, to, len, times}. from and to are pitches in Hz, and
+   len is in seconds. cfg.tune is {bpm, wave, notes, bass, beat}, and notes has 16 places. Each one is null for a rest, or 0 to 7 for a place on the scale. */
+const MAX_SOUNDS = 6, WAVES = {sine:"Smooth", triangle:"Soft", square:"Buzzy, like an old console", sawtooth:"Harsh", n:"Hiss, for wind and explosions"}, soundsOf = cfg => (cfg && cfg.sounds) || [];
+const inSteps = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(Math.round(v / step) * step * 100) / 100)) : def;
+const soundTitle = (had, want, self) => varName(Object.entries(SOUND_OPS).flat().map(name => ({name})).concat(had), String(want).trim() || "My sound", self);
+const cleanSounds = list => (Array.isArray(list) ? list : []).reduce((all, o) => !o || typeof o !== "object" || !/^sn[1-6]$/.test(o.id) || all.some(x => x.id === o.id) ? all
+  : all.concat({id:o.id, name:soundTitle(all, typeof o.name === "string" ? o.name : ""), wave:typeof o.wave === "string" && has(WAVES, o.wave) ? o.wave : "triangle", from:inSteps(o.from, 40, 4000, 600, 10), to:inSteps(o.to, 40, 4000, 200, 10), len:inSteps(o.len, .05, 1, .2, .05), times:inSteps(o.times, 1, 8, 1, 1)}), []);
+const cleanTune = t => !t || typeof t !== "object" || !Array.isArray(t.notes) ? null
+  : {bpm:inSteps(t.bpm, 60, 200, 110, 5), wave:typeof t.wave === "string" && has(WAVES, t.wave) && t.wave !== "n" ? t.wave : "triangle", notes:Array.from({length:16}, (_, i) => Number.isInteger(t.notes[i]) && t.notes[i] >= 0 && t.notes[i] < 8 ? t.notes[i] : null), bass:t.bass === true, beat:t.beat === true};
+/* Puts both right in a game's cfg, and leaves them out altogether if there are none. */
+function tidySounds(c) { const l = cleanSounds(c.sounds), t = cleanTune(c.tune); if (l.length) c.sounds = l; else delete c.sounds; if (t) c.tune = t; else delete c.tune; }
 /* What starts a function, in a few words. */
 function startsOn(cfg, id) {
   const f = fnOf(cfg, id) || {}, on = f.on && evName(f.on).replace(/^(Player|Game)/, x => "the " + x.toLowerCase());
@@ -883,7 +926,7 @@ function startsOn(cfg, id) {
 /* Turns saved blocks into the same shape as a level, so the board and runner can use them. */
 function ruleLevel(ev, rule, cfg) {
   const named = n => n.kind !== "ask" ? n : Object.assign({}, n, {outs:n.outs.map((p, i) => Object.assign({}, p, {label:String(pinVal(n, "ab"[i], rule.ops)).slice(0, 18) || p.label}))});
-  return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", ruleName(cfg, ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg)}, isFn(ev) ? {help:"func", does:startsOn(cfg, ev)} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}}[(obEvent(ev) || {on:ev}).on])), rule.wires).map(named)};
+  return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", ruleName(cfg, ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg)}, isFn(ev) ? {help:"func", does:startsOn(cfg, ev)} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}, hear:{help:"noise"}}[(obEvent(ev) || {on:ev}).on])), rule.wires).map(named)};
 }
 const BOX = {x:[0, WIDE, 6], y:[0, DEEP, 4], w:[.5, WIDE, 3], d:[.5, DEEP, 2]};   // lowest, highest, and where a new one starts
 function cleanBox(b) {
@@ -905,13 +948,13 @@ function fixGame(g) {
   const c = g.cfg, d = blankGame(), old = noIns(c.funcs); c.view = VIEWS[c.view] ? c.view : "3d"; if (!LOOKS[c.look]) c.look = "night";
   c.vars = (Array.isArray(c.vars) ? c.vars : []).filter(v => v && v.id && v.type in VAR_TYPES).slice(0, MAX_VARS);
   c.boxes = (Array.isArray(c.boxes) ? c.boxes : []).map(cleanBox).filter(Boolean).slice(0, MAX_BOXES);
-  c.objs = cleanObs(c.objs);
+  c.objs = cleanObs(c.objs); tidySounds(c);
   c.rooms = (Array.isArray(c.rooms) ? c.rooms : []).filter(r => typeof r === "string").slice(0, MAX_ROOMS).map(r => cleanRoom(r, c.objs));
   c.vars.forEach(v => { v.name = varName(c.vars, v.name || "", v); v.start = convert(v.start, v.type); });
   c.funcs = cleanFuncs(c.funcs, c.objs); Object.keys(g.rules).forEach(k => { if (isFn(k) && k !== "func" && !fnOf(c, k) || /^ob\d/.test(k) && !obKeys(c).includes(k)) delete g.rules[k]; }); oldCalls(g, old);
   Object.keys(RULES).concat(obKeys(c), c.funcs.map(f => f.id)).forEach(k => {
     const r = g.rules[k] = g.rules[k] || d.rules[k] || blankRule(); r.nodes = r.nodes.filter(n => !n.b || defOf(n.b, c) && (n.b !== "self" || ownerOf(c, k)));
-    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; });   // a menu that still names an object which has gone
+    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^sn\d$/.test(r.ops[n.id]) && !soundsOf(c).some(o => o.id === r.ops[n.id]) || n.b === "music" && r.ops[n.id] === "mine" && !c.tune) delete r.ops[n.id]; });   // a menu that still names an object or a sound which has gone
     const L = ruleLevel(k, r, c), real = ref => { const [a, b] = ref.split("."), n = L.nodes.find(x => x.id === a); return n && n.ins.concat(n.outs).some(p => p.id === b); };
     r.wires = r.wires.filter(w => w.split(">").every(real));
   });
@@ -963,7 +1006,7 @@ function coach(game, w) {
     if (l.from) return {title, text:`Set ${n} ran ${l.times} times and was given ${show(l.now)} each time. Follow the wire back from its Number pin to see why.`, ...at};
     return {title, text:`Set ${n} ran ${l.times} times and wrote ${show(l.now)} each time, because Set replaces the old value. To count, use Change ${n}, or work out ${n} + 1 with Maths and wire that into Set.`, ...at};
   }
-  const lost = [], none = {shot:["Your shots hit an enemy, but nothing happened.", "No rule says what a hit does. Wire Enemy hit into Get component, choose Health, and use Take damage."], defeat:["An enemy has run out of HP, but it is still there.", "No rule says what happens next. Add Remove object, and wire Enemy into it."],
+  const lost = [], none = {shot:["Your shots hit an enemy, but nothing happened.", "No rule says what a hit does. Wire Enemy hit into Get component, choose Health, and use Take damage."], defeat:["An enemy has run out of HP, but it is still there.", "No rule says what happens next. Add Remove object, and wire Enemy into it."], hear:["An enemy heard a noise, but nothing happened.", "No rule says what it does next. Try Set behaviour, with \u201cgo to the last noise it heard\u201d."],
     key:["The player touched a key, but nothing happened.", "No rule says what a key does. You could set a Boolean called Has key to true, and then remove the key."], door:["The player reached a door, but it stayed shut.", "No rule opens it. Remove object takes the door away, so check for the key with a Branch first."], ouch:["A shot hit the player, but nothing happened.", "No rule says what that does. Take damage needs the player's Health component."]};
   objsOf(game.cfg).forEach(o => { none[o.id + "_dead"] = [`The ${o.name} has run out of HP, but it is still there.`, "No rule says what happens next. Add Remove object, and wire This object into it."]; if (o.comps.includes("Health")) none[o.id + "_hit"] = [`A shot hit the ${o.name}, but nothing happened.`, "No rule says what a hit does. Wire This object into Get component, choose Health, and use Take damage."]; });
   if (w.cut) return {title:`The ${w.cut.self.label} left the game too soon.`, text:"It was removed while one of its rules was still waiting, so the blocks after Wait never ran. Put Remove object last.", ev:w.cut.key, id:w.cut.id};
@@ -983,8 +1026,8 @@ function coach(game, w) {
 const roomsOf = g => Array.from({length:Math.max(1, g.cfg.rooms.length)}, (_, i) => i + 1);
 function trial(game, ev, setup, room) {
   const w = makeWorld(game.cfg, room), on = isFn(ev) ? (fnOf(game.cfg, ev) || {}).on : ev, of = ownerOf(game.cfg, ev), find = q => w.things.find(o => o.k === q) || spawn(w, q); let self = null;
-  w.dice = () => .5; if (TOUCH.includes(on)) { const k = {shot:"enemy", ouch:"shot", defeat:"enemy"}[on] || on; w.touched = find(k); if (on === "shot") w.by = find("shot"); if (on === "defeat") w.touched.comps.Health.hp = 0; }
-  if (of) { const e = (obEvent(on) || {}).on; w.self = self = find(of); w.touched = e === "touch" ? w.player : e === "foe" ? find("enemy") : e === "hit" ? find("shot") : null; if (e === "dead" && self.comps.Health) self.comps.Health.hp = 0; }
+  w.dice = () => .5; if (TOUCH.includes(on)) { const k = {shot:"enemy", ouch:"shot", defeat:"enemy", hear:"enemy"}[on] || on; w.touched = find(k); if (on === "shot") w.by = find("shot"); if (on === "hear") w.by = w.player; if (on === "defeat") w.touched.comps.Health.hp = 0; }
+  if (of) { const e = (obEvent(on) || {}).on; w.self = self = find(of); w.touched = e === "touch" || e === "hear" ? w.player : e === "foe" ? find("enemy") : e === "hit" ? find("shot") : null; if (e === "dead" && self.comps.Health) self.comps.Health.hp = 0; }
   if (setup) setup(w);
   const t = self || w.touched, res = playEvent(game, w, self ? [ev, self, w.touched] : [ev, t, w.by]), kinds = (rule, ids) => ids.map(id => (game.rules[rule].nodes.find(n => n.id === id) || {}).b).filter(Boolean), deep = () => w.inside.flatMap(x => kinds(x.key, x.res.r.visited)), ran = kinds(ev, res.r.visited).concat(deep());
   res.inside = w.inside.slice();
@@ -995,7 +1038,7 @@ function trial(game, ev, setup, room) {
 }
 /* Plays the game with nobody at the controls for some seconds. False if a rule broke. */
 function letPass(g, w, secs) {
-  for (let i = 0; i < secs * 10; i++) for (const e of moveWorld(w, .1, {x:0, y:0}).concat(w.asking ? [["answer", "r1"]] : [])) if (["later", "tick", "frame", "newroom", "answer"].includes(e[0]) || /_(begin|tick|dead)$/.test(e[0]) && w.things.includes(e[1])) { if (playEvent(g, w, e).err) return false; w.over = null; }
+  for (let i = 0; i < secs * 10; i++) for (const e of moveWorld(w, .1, {x:0, y:0}).concat(w.asking ? [["answer", "r1"]] : [])) if (["later", "tick", "frame", "newroom", "answer", "hear"].includes(e[0]) || /_(begin|tick|dead|hear)$/.test(e[0]) && w.things.includes(e[1])) { if (playEvent(g, w, e).err) return false; w.over = null; }
   return true;
 }
 /* The event that makes the player fire, tried on a fresh game. */
@@ -1275,7 +1318,7 @@ function arcadeGame(a) {
   return Object.assign(g, {next:50, tab:a.tries[0][0]});
 }
 
-/* ---------- Mechanics: thirteen things to build in My Game ----------
+/* ---------- Mechanics: sixteen things to build in My Game ----------
    Each one is {id, name, is, need, think, hints, blocks, cfg, rules, tries, test}. cfg and rules make a small game that works, in the same
    form as an arcade game. blocks names the rule that a learner's own copy goes into. test looks at what a game does, not at how it was
    built, so any way of making the mechanic counts. */
@@ -1303,6 +1346,15 @@ const RECIPES = [
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("win", "ev.out>n1.in")},
     tries:[["fire", "Change the cooldown to 0.1. How does it change the way you play?"], ["fire", "Play a different effect when it is not ready. The signal is waiting at Not yet."]],
     test:g => some(g, keyRules(g), ev => { const {w, err} = runOn(g, ev), p = w.player; if (err || !moving(p)) return false; p.kx = p.ky = 0; p.gl = null; playEvent(g, w, [ev, null]); if (moving(p)) return false; w.clock += 61; w.later = []; playEvent(g, w, [ev, null]); return moving(p); })},
+  {id:"combo", size:0, name:"Rising coins", is:"Every coin sounds a little higher than the last one, until an enemy touches you.", need:["sound","variable"],
+    think:"How can a sound tell players that they are doing well, without any words?",
+    hints:["Play sound with pitch has a Pitch pin. What could be different from one coin to the next?", "Make a Float variable called Pitch that starts at 1. Wire it into the Pitch pin, and then add 0.1 to it.", "In the rule for touching an enemy, set Pitch back to 1."],
+    blocks:["coin", "enemy"], cfg:{title:"Rising coins", speed:5, coins:14, enemies:4, medkits:0, look:"meadow", vars:[["Pitch", "float", 1]]},
+    rules:{coin:rule("pitched get:v1 add:v1 points remove", "ev.out>n1.in n2.v>n1.pitch n1.out>n3.in n3.out>n4.in n4.out>n5.in ev.touched>n5.t", {n1:"coin", "n3#":.1, "n4#":1}),
+      enemy:rule(HURTS + " set:v1", "ev.out>n8.in " + HURT(0, "n8.out"), {...HURTOPS(-20), "n8#":1}), exit:rule("win", "ev.out>n1.in")},
+    tries:[["coin", "Stop the pitch from going above 2. Which block asks the question?"], ["coin", "Give 2 points for a coin once the pitch is over 1.5. What does the sound tell the player now?"]],
+    test:g => some(g, ["coin"], () => { const w = makeWorld(g.cfg); w.dice = () => .5; clearOut(w); if (isUsed(g, "start") && playEvent(g, w, ["start", null]).err) return false;
+      const go = k => { const t = spawn(w, k); w.heard = []; if (playEvent(g, w, [k, t]).err) throw 0; w.over = null; const h = w.heard.filter(x => x.n).pop(); return h ? h.rate || 1 : 0; }, a = go("coin"), b = go("coin"), c = go("coin"); go("enemy"); return a > 0 && b > a && c > b && go("coin") < c; })},
   {id:"haunt", size:0, name:"Haunted room", is:"Walk into the second room, and the lights go out. Only your torch is left, and the music changes.", need:["room","switch","mood"],
     think:"The enemies are the same in both rooms. What makes the second one scarier?",
     hints:["You need an event that knows which room the player is in.", "Player arrives in a room gives a Room number. Wire it into Switch, and use a different route for each room.", "Route 1 sets the light to normal. Route 2 sets it to dark, with a torch, and then plays the spooky music."],
@@ -1344,7 +1396,17 @@ const RECIPES = [
     rules:{fire:rule("cool slow sound wait slow message", "ev.out>n1.in n1.go>n2.in n2.out>n3.in n3.out>n4.in n4.out>n5.in n1.no>n6.in", {"n1#":3, "n2#":.3, n3:"low", "n4#":1, "n5#":1, "n6$":"Not ready yet"}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("win", "ev.out>n1.in")},
     tries:[["fire", "Delete the last Set game speed, then play. Why does the game never recover?"], ["fire", "Make the player faster while everything else is slow. Where does that go?"]],
-    test:g => some(g, busyRules(g), ev => { const t = TOUCH.includes(ev) ? ev === "shot" || ev === "defeat" ? "enemy" : ev === "ouch" ? "shot" : ev : null, {w, err} = runOn(g, ev, w => t ? spawn(w, t) : null); return !err && w.rate < .95 && watchOn(g, w, 60, w => w.rate >= .95); })},
+    test:g => some(g, busyRules(g), ev => { const t = TOUCH.includes(ev) ? ["shot", "defeat", "hear"].includes(ev) ? "enemy" : ev === "ouch" ? "shot" : ev : null, {w, err} = runOn(g, ev, w => t ? spawn(w, t) : null); return !err && w.rate < .95 && watchOn(g, w, 60, w => w.rate >= .95); })},
+  {id:"pulse", size:1, name:"Heartbeat", is:"When you are low on HP you hear your own heart, and the music speeds up.", need:["sound","branch"],
+    think:"What does the player know from the sound alone, without looking at the HP?",
+    hints:["Something has to keep asking about the HP. Which event happens again and again?", "Every second: compare HP with 40, and wire the answer into a Branch.", "True: Loop a sound on Player with heartbeat, then Change the music with speed 1.5. False: turn the loop off, and set the speed back to 1."],
+    blocks:["tick", "start"], cfg:{title:"Heartbeat", speed:4.5, coins:12, enemies:6, medkits:2, chase:true, look:"cave", vars:[]},
+    rules:{start:rule("music", "ev.out>n1.in", {n1:"action"}),
+      tick:rule("branch cmp hp getc player looped mix looped mix", "ev.out>n1.in n5.v>n4.a n4.v>n3.t n3.v>n2.a n2.v>n1.c n1.t>n6.in n5.v>n6.t n6.out>n7.in n1.f>n8.in n5.v>n8.t n8.out>n9.in", {n2:"<=", "n2#":40, n4:"Health", n6:"heart", n7:"fast", "n7#":1.5, n8:"off", n9:"fast", "n9#":1}),
+      coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-15)), medkit:rule("health player getc clamp remove", "ev.out>n1.in n2.v>n3.a n3.v>n1.t n1.out>n4.in n3.v>n4.t n4.out>n5.in ev.touched>n5.t", {"n1#":40, n3:"Health"}), exit:rule("win", "ev.out>n1.in")},
+    tries:[["tick", "Add a second step at 20 HP, with even faster music. How will you wire it?"], ["tick", "Darken the light at the same moment. Is that too much, or just enough?"]],
+    test:g => { const go = (hp, evs, w) => { w.hp = hp; evs.forEach(ev => { if (isUsed(g, ev) && playEvent(g, w, [ev, TOUCH.includes(ev) ? spawn(w, ev) : null]).err) throw 0; w.over = null; }); return !!w.player.loop; };
+      return [[["tick", "frame"], ["tick", "frame"]], [["enemy"], ["medkit"]]].some(([down, up]) => { try { const w = makeWorld(g.cfg); w.dice = () => .5; clearOut(w); return !go(100, down[0] === "tick" ? down : [], w) && go(20, down, w) && !go(95, up, w); } catch (e) { return false; } }); }},
   {id:"throw", size:1, name:"Grab and throw", is:"Press F to pick up the enemy in front of you. Press Space to throw it.", need:["sight","carry"],
     think:"The second key press has to know what the first one picked up. Where will you keep that?",
     hints:["You need two rules, one for each key, and an Object reference variable that they share.", "F: Look ahead from Player, and ask if it is an enemy. If it is, set your variable to it and attach it to Player.", "Space: check that your variable is there. Then Let go, and push it the way it faces."],
@@ -1360,7 +1422,7 @@ const RECIPES = [
     rules:{start:rule("spawnat glide glide", "ev.out>n1.in n1.out>n2.in n1.made>n2.t n2.out>n3.in n1.made>n3.t n3.out>n2.in", {n1:"wall", "n1#x":6, "n1#y":.5, "n2#x":6, "n2#y":7.5, "n2#":2, "n3#x":6, "n3#y":.5, "n3#":2}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), exit:rule("win", "ev.out>n1.in")},
     tries:[["start", "Make it wait for a second at each end."], ["start", "Make it fast one way and slow the other. How does that change what the player does?"]],
-    test:g => some(g, ["start", "newroom"].concat(busyRules(g)).filter((ev, i, l) => l.indexOf(ev) === i && (isUsed(g, ev) || isFn(ev))), ev => { const {w, err} = runOn(g, ev, w => TOUCH.includes(ev) ? spawn(w, ["shot", "defeat"].includes(ev) ? "enemy" : ev === "ouch" ? "shot" : ev) : null), n = new Map(); return !err && watchOn(g, w, 45, w => w.things.some(t => { if (!t.gl) return false; const m = n.get(t) || n.set(t, new Set()).get(t); m.add(t.gl); return m.size >= 4; })); })},
+    test:g => some(g, ["start", "newroom"].concat(busyRules(g)).filter((ev, i, l) => l.indexOf(ev) === i && (isUsed(g, ev) || isFn(ev))), ev => { const {w, err} = runOn(g, ev, w => TOUCH.includes(ev) ? spawn(w, ["shot", "defeat", "hear"].includes(ev) ? "enemy" : ev === "ouch" ? "shot" : ev) : null), n = new Map(); return !err && watchOn(g, w, 45, w => w.things.some(t => { if (!t.gl) return false; const m = n.get(t) || n.set(t, new Set()).get(t); m.add(t.gl); return m.size >= 4; })); })},
   {id:"check", size:1, name:"Checkpoint", is:"Run out of HP and you start again from the last flag, not from the beginning.", need:["position","trigger"],
     think:"What has to be remembered, and when does it change?",
     hints:["Place a trigger box to be the checkpoint, and make two Float variables for the place.", "In Player enters a box: Get position of Player, then set both variables to its X and Y.", "Where the KO screen was, use Set position with your two variables, and then Set HP to 100."],
@@ -1368,7 +1430,7 @@ const RECIPES = [
     rules:{zone:rule("set:v1 getpos player set:v2 burst message", "ev.out>n1.in n3.v>n2.t n2.x>n1.n n1.out>n4.in n2.y>n4.n n4.out>n5.in n3.v>n5.t n5.out>n6.in", {n5:"stars", "n6$":"Checkpoint"}),
       enemy:rule("health player getc branch cmp hp setpos get:v1 get:v2 sethp", "ev.out>n1.in n2.v>n3.a n3.v>n1.t n1.out>n4.in n3.v>n6.t n6.v>n5.a n5.v>n4.c n4.t>n7.in n2.v>n7.t n8.v>n7.x n9.v>n7.y n7.out>n10.in n3.v>n10.t", {"n1#":-50, n3:"Health", n5:"<=", "n5#":0, "n10#":100}), exit:rule("win", "ev.out>n1.in")},
     tries:[["enemy", "Take 1 from a Lives variable each time. What should happen at 0?"], ["zone", "Heal the player at the checkpoint too. Is the game better, or only easier?"]],
-    test:g => g.cfg.boxes.length > 0 && isUsed(g, "zone") && some(g, busyRules(g).filter(ev => ev !== "zone"), ev => { const w = makeWorld(g.cfg); w.dice = () => .5; const box = w.things.find(t => t.k === "zone"); clearOut(w); if (playEvent(g, w, ["zone", box]).err) return false; Object.assign(w.player, {x:420, y:290}); w.hp = 1; const k = {shot:"enemy", defeat:"enemy", ouch:"shot"}[ev] || ev, t = TOUCH.includes(ev) ? spawn(w, k) : null, r = playEvent(g, w, [ev, t]); return !r.err && !w.over && w.hp > 1 && Math.hypot(w.player.x - 160, w.player.y - 160) < 1.5 * SQ; })},
+    test:g => g.cfg.boxes.length > 0 && isUsed(g, "zone") && some(g, busyRules(g).filter(ev => ev !== "zone"), ev => { const w = makeWorld(g.cfg); w.dice = () => .5; const box = w.things.find(t => t.k === "zone"); clearOut(w); if (playEvent(g, w, ["zone", box]).err) return false; Object.assign(w.player, {x:420, y:290}); w.hp = 1; const k = {shot:"enemy", defeat:"enemy", hear:"enemy", ouch:"shot"}[ev] || ev, t = TOUCH.includes(ev) ? spawn(w, k) : null, r = playEvent(g, w, [ev, t]); return !r.err && !w.over && w.hp > 1 && Math.hypot(w.player.x - 160, w.player.y - 160) < 1.5 * SQ; })},
 
   {id:"shop", size:2, name:"Shopkeeper", is:"Walk into the shop, and somebody offers you a potion for 5 coins.", need:["dialogue","branch"],
     think:"The player says Yes, but has only 2 coins. What should happen?",
@@ -1377,7 +1439,7 @@ const RECIPES = [
     rules:{zone:rule("ask branch cmp score points health player getc burst message", "ev.out>n1.in n1.r1>n2.in n4.v>n3.a n3.v>n2.c n2.t>n5.in n5.out>n6.in n7.v>n8.a n8.v>n6.t n6.out>n9.in n7.v>n9.t n2.f>n10.in", {"n1$":"A potion for 5 coins?", "n1$a":"Yes, please", "n1$b":"No, thank you", n3:">=", "n3#":5, "n5#":-5, "n6#":50, n8:"Health", n9:"hearts", "n10$":"Come back with 5 coins"}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("win", "ev.out>n1.in")},
     tries:[["zone", "Sell something else as well, such as speed. Where does the second question go?"], ["zone", "Raise the price each time. Which variable do you need?"]],
-    test:g => some(g, busyRules(g), ev => { const go = (score, a) => { const w = makeWorld(g.cfg); w.dice = () => .5; const box = w.things.find(t => t.k === "zone"); clearOut(w); w.score = score; g.cfg.vars.forEach(v => { if (v.type === "int") w.vars[v.id] = score; }); const k = {shot:"enemy", defeat:"enemy", ouch:"shot"}[ev] || ev, t = ev === "zone" ? box : TOUCH.includes(ev) ? spawn(w, k) : null, was = [w.score, ...Object.values(w.vars).filter(v => typeof v === "number")]; if (playEvent(g, w, [ev, t]).err || !w.asking || playEvent(g, w, ["answer", a]).err) return null; const now = [w.score, ...Object.values(w.vars).filter(v => typeof v === "number")]; return {paid:now.some((v, i) => v < was[i]), below:now.some(v => v < 0)}; }; return ["r1", "r2"].some(a => { const rich = go(200, a), poor = go(0, a); return rich && poor && rich.paid && !poor.below && !poor.paid; }); })},
+    test:g => some(g, busyRules(g), ev => { const go = (score, a) => { const w = makeWorld(g.cfg); w.dice = () => .5; const box = w.things.find(t => t.k === "zone"); clearOut(w); w.score = score; g.cfg.vars.forEach(v => { if (v.type === "int") w.vars[v.id] = score; }); const k = {shot:"enemy", defeat:"enemy", hear:"enemy", ouch:"shot"}[ev] || ev, t = ev === "zone" ? box : TOUCH.includes(ev) ? spawn(w, k) : null, was = [w.score, ...Object.values(w.vars).filter(v => typeof v === "number")]; if (playEvent(g, w, [ev, t]).err || !w.asking || playEvent(g, w, ["answer", a]).err) return null; const now = [w.score, ...Object.values(w.vars).filter(v => typeof v === "number")]; return {paid:now.some((v, i) => v < was[i]), below:now.some(v => v < 0)}; }; return ["r1", "r2"].some(a => { const rich = go(200, a), poor = go(0, a); return rich && poor && rich.paid && !poor.below && !poor.paid; }); })},
   {id:"stealth", size:2, name:"Guards that can see", is:"Guards walk up and down. If one of them sees you, it chases. Hide behind a wall and it gives up.", need:["sight","state"],
     think:"What does the guard need to know, and how often should it ask?",
     hints:["Every guard asks its own question, so start with Get all enemies and For each item.", "In the loop body: Can it see it? goes from Current item to Player. Wire the answer into a Branch.", "True sets the behaviour to chase the player. False sets it to walk back and forth."],
@@ -1386,6 +1448,16 @@ const RECIPES = [
       start:rule("message", "ev.out>n1.in", {"n1$":"Do not let them see you"}), coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule("shake lose", "ev.out>n1.in n1.out>n2.in", {"n1#":3}), exit:rule("branch cmp left win message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n1.f>n5.in", {n2:"==", "n2#":0, "n5$":"Take every coin first"})},
     tries:[["tick", "Change 4 squares to 9. Is it still fair?"], ["tick", "Set the light to dark, with a torch, when the game starts. How do players change what they do?"]],
     test:g => some(g, ["tick", "frame"].filter(ev => isUsed(g, ev)), ev => { let near, back; const {err} = runOn(g, ev, w => { near = at0(w, "enemy", 2.5, 0); back = at0(w, "enemy", -3, 0); const wall = at0(w, "wall", -1.5, 0); w.solid = w.things.filter(solid); near.mind = back.mind = "still"; }); return !err && near.mind === "chase" && back.mind !== "chase"; })},
+  {id:"ears", size:2, name:"Guards that can hear", is:"Taking a coin makes a noise, and guards come to look. Press F to stamp your foot and lead them away.", need:["noise","state"],
+    think:"The guards go to where the noise was, and not to the player. How can the player use that?",
+    hints:["Make a noise tells every enemy that is close enough. Put it in the rule for touching a coin, before the coin is removed.", "An enemy hears a noise is an event, and it hands you the enemy. Set its behaviour to go to the last noise it heard.", "Then Wait for 4 seconds. After that, Get all enemies and For each item can set all of them back to walking."],
+    blocks:["coin", "hear"], cfg:{title:"Guards that can hear", speed:4, coins:0, enemies:0, medkits:0, look:"night", vars:[], rooms:["....#....c.." + ".c..#......." + "....#..##..." + ".......#..e." + "p..........." + "...##..#...." + "..e.#..#..c." + "....#.c#...x"]},
+    rules:{coin:rule("points noise sound remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t n2.out>n3.in n3.out>n4.in ev.touched>n4.t", {"n1#":1, "n2#":4, n3:"coin"}), fire:rule("cool noise player sound", "ev.out>n1.in n1.go>n2.in n3.v>n2.t n2.out>n4.in", {"n1#":2, "n2#":6, n4:"low"}),
+      hear:rule("mind say wait each all mind", "ev.out>n1.in ev.touched>n1.t n1.out>n2.in ev.touched>n2.t n2.out>n3.in n3.out>n4.in n5.v>n4.l n4.body>n6.in n4.el>n6.t", {n1:"search", "n2$":"What was that?", "n3#":4, n5:"enemy", n6:"patrol"}),
+      start:rule("each all mind message", "ev.out>n1.in n2.v>n1.l n1.body>n3.in n1.el>n3.t n1.done>n4.in", {n2:"enemy", n3:"patrol", "n4$":"Every coin makes a noise"}), enemy:rule("shake lose", "ev.out>n1.in n1.out>n2.in", {"n1#":3}), exit:rule("branch cmp left win message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n1.f>n5.in", {n2:"==", "n2#":0, "n5$":"Find all the coins first"})},
+    tries:[["fire", "Change 6 squares to 3. Is it still worth pressing F?"], ["hear", "Let a guard that sees the player chase them. Which block do you need, and in which rule?"]],
+    test:g => isUsed(g, "hear") && some(g, busyRules(g).filter(ev => ev !== "hear"), ev => { let foe; const {w, err} = runOn(g, ev, w => TOUCH.includes(ev) ? spawn(w, ["shot", "defeat"].includes(ev) ? "enemy" : ev === "ouch" ? "shot" : ev) : null), n = w.noises[0]; if (err || !n || n.r < 1) return false;
+      foe = spawn(w, "enemy"); foe.x = n.x + n.r * SQ * .7; foe.y = n.y; foe.mind = "still"; w.noises = [n]; for (const e of moveWorld(w, .02, {x:0, y:0})) if (e[0] === "hear" && playEvent(g, w, e).err) return false; return foe.mind !== "still"; })},
   {id:"boom", size:2, name:"Chain reaction", is:"A defeated enemy explodes and hurts the ones beside it. They might explode too.", need:["area","loop"],
     think:"One explosion can set off another. What makes the chain stop?",
     hints:["Enemy runs out of HP is the event. What has to happen before the enemy is removed?", "Get all within finds the enemies near Defeated enemy. For each item hurts each of them.", "Loop body leads to Take damage on the Health of Current item. Completed leads to Remove object for the one that exploded."],
@@ -1407,7 +1479,7 @@ const RECIPES = [
       const w = makeWorld(g.cfg); w.dice = () => .5; if (isUsed(g, "start") && playEvent(g, w, ["start", null]).err) return null;
       const of = ownerOf(g.cfg, ev), on = of ? (obEvent(ev) || {}).on : ev, foe = w.things.filter(t => t.comps.Health && (of ? t.k === of : t.k === "enemy")).sort((a, b) => b.size - a.size)[0] || spawn(w, of || "enemy"); if (!foe.comps.Health) return null;
       foe.comps.Health.hp = Math.max(1, Math.round(foe.comps.Health.hp * part)); const by = /^(shot|hit)$/.test(on) ? spawn(w, "shot") : on === "touch" ? w.player : null, k = on === "ouch" ? "shot" : on;
-      if (playEvent(g, w, of ? [ev, foe, by] : [ev, ["shot", "defeat", "enemy"].includes(on) ? foe : TOUCH.includes(on) ? spawn(w, k) : null, by]).err) return null;
+      if (playEvent(g, w, of ? [ev, foe, by] : [ev, ["shot", "defeat", "enemy", "hear"].includes(on) ? foe : TOUCH.includes(on) ? spawn(w, k) : null, by]).err) return null;
       return {bar:Object.keys(w.bars).length > 0, way:[foe.mind, foe.comps.Movement && foe.comps.Movement.speed, foe.size].join()}; }, full = go(1), low = go(.2); return full && low && full.bar && full.way !== low.way; })}
 ];
 
@@ -1422,6 +1494,8 @@ const FIRE_AT = {name:"Fire at", ins:ref("Who"), rule:rule("self getdmg shoot so
 const BODY = ["Mesh","Collider"];
 const KITS = {
   empty:{name:"Empty object", is:"A Mesh, a Collider and no rules. Decide the rest yourself.", obj:{name:"My object", shape:"orb", comps:BODY}},
+  campfire:{name:"Campfire", is:"You hear it crackle as you get near. Touching it gives back 5 HP.", obj:{name:"Campfire", shape:"orb", tint:"orange", comps:BODY},
+    rules:{begin:rule("looped self", "ev.out>n1.in n2.v>n1.t", {n1:"fire"}), touch:rule("player getc health clamp", "ev.out>n3.in n1.v>n2.a n2.v>n3.t n3.out>n4.in n2.v>n4.t", {n2:"Health", "n3#":5})}},
   crate:{name:"Breakable crate", is:"Bump it or shoot it until it breaks. There is a coin inside.", obj:{name:"Crate", shape:"crate", comps:[...BODY,"Health"], solid:true, hp:30},
     rules:{touch:rule("call:@0", "ev.out>n1.in", {"n1#in1":10}), hit:rule("getdmg call:@0", "ev.touched>n1.t ev.out>n2.in n1.v>n2.in1"), dead:rule("call:@1", "ev.out>n1.in")},
     funcs:[{name:"Crack", ins:[{id:"in1", name:"Amount", type:"int", val:10}], rule:rule("self getc hurt sound", "ev.out>n3.in n1.v>n2.a n2.v>n3.t ev.in1>n3.n n3.out>n4.in", {n2:"Health", n4:"hit"})},
@@ -1453,7 +1527,7 @@ const KITS = {
 const BUILT = {
   player:{is:"The one that the keys move. Its speed and HP are in Settings.", comps:[...BODY,"Movement","Health"], on:["action","fire","ouch"]},
   coin:{is:"Something to collect. Get coins left counts them.", comps:BODY, on:["coin"], copy:{name:"My coin", shape:"coin", rules:{touch:rule("points self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t")}}},
-  enemy:{is:"It wanders, or chases if Settings says so.", comps:PARTS, on:["enemy","shot","defeat"], copy:{name:"My enemy", shape:"enemy", hp:20, speed:2, damage:10,
+  enemy:{is:"It wanders, or chases if Settings says so.", comps:PARTS, on:["enemy","shot","defeat","hear"], copy:{name:"My enemy", shape:"enemy", hp:20, speed:2, damage:10,
     rules:{touch:rule("player getc self getdmg hurt hp cmp branch lose", "ev.out>n5.in n1.v>n2.a n2.v>n5.t n3.v>n4.t n4.v>n5.n n5.out>n8.in " + ONE_OUT, {n2:"Health", n7:"<="}), hit:LOSE_HP, dead:GONE(1)}, also:{ouch:OUCH}}},
   medkit:{is:"It does nothing until a rule heals the player.", comps:BODY, on:["medkit"], copy:{name:"My medkit", shape:"medkit", rules:{touch:rule("player getc health clamp self remove", "ev.out>n3.in n1.v>n2.a n2.v>n3.t n3.out>n4.in n2.v>n4.t n4.out>n6.in n5.v>n6.t", {n2:"Health", "n3#":25})}}},
   key:{is:"It does nothing until a rule uses it.", comps:BODY, on:["key"], copy:{name:"My key", shape:"key", rules:{touch:rule("message self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t", {"n1$":"You have a key"})}}},
@@ -1502,7 +1576,7 @@ const CODE = "SP1-", LIMITS = {speed:[1, 10], hp:[1, 100], coins:[0, 15], enemie
 function packGame(g, by) {
   const {title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, rooms, objs, funcs} = g.cfg, rules = {};
   ruleKeys(g.cfg).forEach(k => { const r = g.rules[k]; if (r.nodes.length > 1) rules[k] = {n:r.nodes.map(n => [n.id, n.b, n.x, n.y]), w:r.wires, o:r.ops}; });
-  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs})}, rules}));
+  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...(g.cfg.tune ? {tune:g.cfg.tune} : {})}, rules}));
   return CODE + btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function unpackGame(text) {
@@ -1525,6 +1599,7 @@ function cleanGame(o) {
   c.boxes = (Array.isArray(from.boxes) ? from.boxes : []).slice(0, MAX_BOXES).map(cleanBox).filter(Boolean);
   c.objs = cleanObs((Array.isArray(from.objs) ? from.objs : []).slice(0, MAX_OBJS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null));
   c.rooms = (Array.isArray(from.rooms) ? from.rooms : []).filter(r => typeof r === "string").slice(0, MAX_ROOMS).map(r => cleanRoom(r, c.objs));
+  c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); c.tune = from.tune; tidySounds(c);
   const fids = Object.create(null); if (Array.isArray(from.funcs)) c.funcs = [];
   (Array.isArray(from.funcs) ? from.funcs : []).slice(0, MAX_FUNCS + MAX_OBJS * MAX_OWN).forEach((f, i) => { if (!f || typeof f.id !== "string" || own(fids, f.id)) return; const n = cleanFunc({...f, id:f.id === "func" ? "func" : "fn" + (i + 1), name:words(f.name, 20), ins:Array.isArray(f.ins) ? f.ins.slice(0, 20).map(p => p && typeof p === "object" ? {...p, name:words(p.name, 20), val:typeof p.val === "string" ? words(p.val, 40) : p.val} : null) : null}, c.funcs, c.objs); if (n) { fids[f.id] = n.id; c.funcs.push(n); } });
   let next = 20; if (!Array.isArray(from.funcs)) fids.func = "func";

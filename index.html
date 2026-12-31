@@ -19,8 +19,10 @@
   lessons.js        Test questions, lessons, bugs, engine projects and lesson plans (QUIZ, LESSONS, BUGS, WORKS, DUELS, JAM, SESSIONS)
   screens.js        Saving, moving around, and every screen except My Game and the test
   my-game.js        The My Game editor: folders, functions, variables, the level editor and the canvas
+  sound.js          Every sound, loop and tune, and when they play in the films (SFX, LOOPS, TUNES)
   play.js           Drawing and playing the game, the tests, the summary and the lecturer controls
-  clips/            the 3D films for ten lessons and three chapter trailers. CLIPS, in lessons.js, holds their captions
+  clips/            the 3D films for 45 lessons and three chapter trailers. CLIPS, in lessons.js, holds their captions
+  images/           pictures for README.md, which introduces the project on GitHub
   They share one set of names, and load in this order. After changing one, change the ?v= numbers at the bottom of this
   page too, so that browsers fetch the new copy. The one-file copy does not change by itself.
 
@@ -45,7 +47,7 @@
              Learners choose its inputs: up to six, each with a name, a type and a default.
              Every rule can be read as a Blueprint and as Unity C#. The game shows in 3D or flat 2D. 3D needs WebGL
              and falls back to 2D.
-  MECHANICS: a book in My Game with thirteen mechanics, such as a dash, a shop, guards that can see and a boss fight. Each has
+  MECHANICS: a book in My Game with sixteen mechanics, such as a dash, a shop, guards that can see and a boss fight. Each has
              a question to think about, hints that open one at a time, a demo to play and open up, and the blocks with no
              wires. The page tests what the game does, not which blocks were used, so any way of building it counts.
   BUG LAB:   broken versions of the levels. Learners make each bug happen, find the block to blame, then
@@ -71,11 +73,14 @@
              for looks only, and none of them depend on speed or marks.
   LEARNING:  each level starts with short lessons on its new ideas. All of them stay available under
              "Block guide". Wrong answers explain the mistake behind them.
-  FILMS:     many lessons open with a short film. Learners start it, pause it and drag through it. Where a computer
-             asks for less motion, it shows still pictures. The page draws most of them itself. Ten lessons and the
-             three chapter trailers use 3D films, which are silent video files in the clips folder. Their captions
-             are in CLIPS. If the folder is missing, those lessons open on "Try it" instead, and nothing breaks.
-  EDITING:   level content is in the LEVELS array, lessons in LESSONS, animations in FILMS and CLIPS, bugs in BUGS, game goals in GOALS,
+  FILMS:     most lessons open with a short film. Learners start it, pause it and drag through it. Where a computer
+             asks for less motion, it shows still pictures. The page draws some of them itself. The other 45 lessons and the
+             three chapter trailers use 3D films, which are video files in the clips folder. Their captions are in CLIPS.
+             If the folder is missing, those lessons open on "Try it" instead, and nothing breaks.
+  SOUND:     the page makes every sound itself, so there are no sound files. The Sound button turns all of it off. SFX holds
+             the short sounds, LOOPS the ones that go on, TUNES the music, and CUES what is heard in each film. In My Game,
+             the Sounds page lets learners make sounds and a tune of their own, and save them as WAV files.
+  EDITING:   level content is in the LEVELS array, lessons in LESSONS, animations in FILMS and CLIPS, bugs in BUGS, sounds in SFX, game goals in GOALS,
              test questions in QUIZ and QUIZ2, arcade games in ARCADE, mechanics in RECIPES, outfits in HATS,
              engine projects in WORKS, "two ways" questions in DUELS, jam cards in JAM, lesson plans in SESSIONS,
              ready-made objects in KITS and BUILT, and object shapes in SHAPES, SHAPE_ART and obModel. A room is 96 letters, 12 for
@@ -86,7 +91,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280">
 <title>State &amp; Pins</title>
-<link rel="stylesheet" href="styles.css?v=f32df1e2">
+<meta name="description" content="Learn the logic behind games by wiring blocks, playing the result and building your own small game. Free, with no install or sign-up, and every rule can be read as Unreal Blueprints and Unity C#.">
+<link rel="stylesheet" href="styles.css?v=a7ce5b6c">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the activity</a>
@@ -101,12 +107,13 @@
 <dialog id="clip" aria-labelledby="clipH"></dialog>
 <dialog id="pop" aria-labelledby="popH"></dialog>
 
-<script src="levels.js?v=f32df1e2"></script>
-<script src="game-rules.js?v=f32df1e2"></script>
-<script src="engine-code.js?v=f32df1e2"></script>
-<script src="lessons.js?v=f32df1e2"></script>
-<script src="screens.js?v=f32df1e2"></script>
-<script src="my-game.js?v=f32df1e2"></script>
-<script src="play.js?v=f32df1e2"></script>
+<script src="levels.js?v=a7ce5b6c"></script>
+<script src="game-rules.js?v=a7ce5b6c"></script>
+<script src="engine-code.js?v=a7ce5b6c"></script>
+<script src="lessons.js?v=a7ce5b6c"></script>
+<script src="screens.js?v=a7ce5b6c"></script>
+<script src="my-game.js?v=a7ce5b6c"></script>
+<script src="sound.js?v=a7ce5b6c"></script>
+<script src="play.js?v=a7ce5b6c"></script>
 </body>
 </html>

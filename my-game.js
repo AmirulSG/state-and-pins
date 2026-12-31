@@ -20,7 +20,7 @@ function renderGame() {
       ${gu ? "" : `<div class="field"><label for="gNote">What did you improve, and why?</label><p class="note" id="gNoteN">Name one change that went past the goals. You could start with: I noticed that players…</p><textarea id="gNote" aria-describedby="gNoteN">${esc(G().note)}</textarea></div>
       <div class="bar">${testOpen() ? '<button class="btn main" id="toTest">Take the test</button>' : '<button class="btn main" id="toLevel">Back to the levels</button>'}</div>`}</div>
     <aside><div class="play" id="gStage"><div class="fires" id="fires" aria-hidden="true"></div><div class="view" id="gView"><canvas id="cv" width="1440" height="960" tabindex="0" role="img" aria-label="Your game. Press Play, then use the arrow keys to move, and Space and F for your own actions."></canvas></div>
-      <div class="hud" id="hud"></div><p class="tipline" id="gTip" role="status"></p><div class="bar" style="margin-top:0"><button class="btn main" id="gPlay">Play</button><button class="btn" id="gPause" hidden>Pause</button><button class="btn" id="gSize">Enlarge</button><button class="btn" id="gRings" aria-pressed="${rings}">Show colliders</button><button class="btn" id="gMute" aria-pressed="${!S.mute}">Sound</button></div>
+      <div class="hud" id="hud"></div><p class="tipline" id="gTip" role="status"></p><div class="bar" style="margin-top:0"><button class="btn main" id="gPlay">Play</button><button class="btn" id="gPause" hidden>Pause</button><button class="btn" id="gSize">Enlarge</button><button class="btn" id="gRings" aria-pressed="${rings}">Show colliders</button>${sndBtn("gMute")}</div>
       <p class="note keys">Arrow keys or WASD to move, Space and F for your own actions, P to pause.<span id="fnKeys"></span></p><section class="tweak" id="tweak" aria-label="Change the game while it is paused" hidden></section><section class="askbox" id="askBox" role="dialog" aria-labelledby="askQ" tabindex="-1" hidden></section></div>
       <div id="goalBox">${gu ? "" : `<div class="mechs"><div><h2>Mechanics</h2><p class="note">A dash, a shop, guards that can see. Choose one and build it.</p><p class="note"><b id="mechN"></b></p></div><button class="btn" id="mechBtn" aria-label="Open Mechanics">Open</button></div>`}<h2 style="font-size:1.15rem;margin-top:14px">${gu ? "Try this" : "Goals"}</h2><ol class="goals ${gu ? "tryst" : ""}" id="goals"></ol></div></aside></div>${gu && !info ? feedHtml() : ""}`;
   if (gu && !info) bindFeed();
@@ -36,7 +36,6 @@ function renderGame() {
   if ($("#gNote")) $("#gNote").oninput = e => { G().note = e.target.value; save(); };
   if ($("#toTest")) $("#toTest").onclick = () => go("test");
   if ($("#toLevel")) $("#toLevel").onclick = () => { const i = S.l.findIndex(d => !d.solved); go(i < 0 ? 0 : i); };
-  $("#gMute").onclick = () => { S.mute = !S.mute; $("#gMute").setAttribute("aria-pressed", !S.mute); save(); if (!S.mute) beep([[880,1320,0,.09]]); };
   $("#gRings").onclick = () => { rings = !rings; $("#gRings").setAttribute("aria-pressed", rings); drawGame(); if (playing) $("#cv").focus({preventScroll:true}); };
   $("#gPause").onclick = () => setPause(!paused);
   $("#gSize").onclick = () => { setBig(!big); if (playing) $("#cv").focus({preventScroll:true}); };
@@ -55,8 +54,8 @@ function openTab(k) {
   folder = null; stopGame(); const map = k === "map" || G().tab === "map"; G().tab = k; gameErr = null; picked = null; palOpen = false; save(); if (map) world = freshWorld(G().cfg); renderRule(); drawGame();
 }
 /* What the editor shows is named by a key: set, map, kit (the ready-mades), ob1 (an object's own page), is:enemy (a built-in one), or else a rule or a function. */
-const isBuilt = k => /^is:/.test(k) && has(BUILT, k.slice(3)), isRule = k => !["set","map","kit"].includes(k) && !isOb(k) && !isBuilt(k), gameFns = g => g.cfg.funcs.filter(f => !f.of);
-const TAB = k => k === "set" ? "Settings" : k === "map" ? "Level" : k === "kit" ? "New object" : isOb(k) ? kindName(G().cfg, k) : isBuilt(k) ? LABEL[k.slice(3)] : ruleName(G().cfg, k);
+const isBuilt = k => /^is:/.test(k) && has(BUILT, k.slice(3)), isRule = k => !["set","map","kit","snd"].includes(k) && !isOb(k) && !isBuilt(k), gameFns = g => g.cfg.funcs.filter(f => !f.of);
+const TAB = k => k === "set" ? "Settings" : k === "map" ? "Level" : k === "snd" ? "Sounds" : k === "kit" ? "New object" : isOb(k) ? kindName(G().cfg, k) : isBuilt(k) ? LABEL[k.slice(3)] : ruleName(G().cfg, k);
 
 /* ---------- My Game: how an object looks ----------
    Each shape is its usual colour, then layers of [path in a 24 by 24 square, fill, line width, line colour]. m is the object's own colour and d is a darker one. */
@@ -90,9 +89,9 @@ function drawShape(x, t, y) {
 }
 
 /* ---------- My Game: the browser. Folders are on the left, and what is inside the open one is on the right. ---------- */
-const FOLDERS = {game:"Game", objs:"Objects", events:"Events", funcs:"Functions", vars:"Variables"}, folderOf = k => k === "set" || k === "map" ? "game" : !isRule(k) || ownerOf(G().cfg, k) ? "objs" : isFn(k) ? "funcs" : "events";
+const FOLDERS = {game:"Game", objs:"Objects", events:"Events", funcs:"Functions", vars:"Variables"}, folderOf = k => ["set", "map", "snd"].includes(k) ? "game" : !isRule(k) || ownerOf(G().cfg, k) ? "objs" : isFn(k) ? "funcs" : "events";
 const icon = (d, line) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}" ${line ? 'fill="none" stroke="currentColor" stroke-width="2"' : 'fill="currentColor"'}/></svg>`;
-const ICONS = {folder:icon("M1 3h5l2 2h7v9H1z"), set:icon("M1 4h9M14 4h1M1 12h2M7 12h8M12 2v4M5 10v4", true), map:icon("M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"), event:icon("M9 0L2 9h5l-1 7 8-10H8z"), func:icon("M12 2.500C9 1 8 3 7.600 5L6.400 12c-.4 2-1.400 3-3.400 2M4.500 7h6", true), plus:icon("M8 2v12M2 8h12", true), back:icon("M10 2L4 8l6 6", true), parts:icon("M1 3h14v4H1zM1 9h14v4H1z")};
+const ICONS = {folder:icon("M1 3h5l2 2h7v9H1z"), set:icon("M1 4h9M14 4h1M1 12h2M7 12h8M12 2v4M5 10v4", true), map:icon("M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"), event:icon("M9 0L2 9h5l-1 7 8-10H8z"), func:icon("M12 2.500C9 1 8 3 7.600 5L6.400 12c-.4 2-1.400 3-3.400 2M4.500 7h6", true), snd:icon("M1 5h3l5-4v14l-5-4H1zM11 5q2 3 0 6M13 3q3.500 5 0 10"), plus:icon("M8 2v12M2 8h12", true), back:icon("M10 2L4 8l6 6", true), parts:icon("M1 3h14v4H1zM1 9h14v4H1z")};
 let folder = null, moreEvents = false, moreObs = false, moreMarks = false;   // folder: the one being looked into. null means the folder that holds whatever is open
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /* What starts a function, short enough for a tile. */
@@ -109,7 +108,7 @@ function drawTabs() {
   const more = (id, open, n, word, tiles) => !n ? "" : (open ? `<p class="cbh">More ${word}s. These are optional.</p>` + tiles() : "") + `<button class="tile add" id="${id}" aria-expanded="${open}">${open ? `Show fewer ${word}s` : `More: ${plural(n, word)}`}</button>`;
   const evTile = k => tile(k, "event", RULES[k], size(k) ? plural(size(k), "block") : "Empty", !size(k)), inTile = k => obTile("is:" + k, builtSvg(k), LABEL[k], "Built in");
   const inside = {
-    game:() => tile("set", "set", "Settings", "Title, player, look, variables") + tile("map", "map", "Level", g.cfg.rooms.length ? plural(g.cfg.rooms.length, "room") : "Rooms, walls, trigger boxes"),
+    game:() => tile("set", "set", "Settings", "Title, player, look, variables") + tile("map", "map", "Level", g.cfg.rooms.length ? plural(g.cfg.rooms.length, "room") : "Rooms, walls, trigger boxes") + tile("snd", "snd", "Sounds", soundsOf(g.cfg).length || g.cfg.tune ? [soundsOf(g.cfg).length && plural(soundsOf(g.cfg).length, "sound"), g.cfg.tune && "a tune"].filter(Boolean).join(" and ") : "Optional: make your own"),
     events:() => shown.map(evTile).join("") + more("moreEv", moreEvents, rare.length, "event", () => rare.map(evTile).join("")),
     objs:() => { if (ob) { const own = all.filter(f => f.of === ob.id); return `<button class="tile k-back" data-fo="objs"><i>${ICONS.back}</i><span>All objects</span></button>` + obTile(ob.id, shapeSvg(ob), ob.name, plural(ob.comps.length, "component")) + Object.entries(OB_EVENTS).map(([e, t]) => { const k = ob.id + "_" + e; return tile(k, "event", t, size(k) ? plural(size(k), "block") : "Empty", !size(k)); }).join("") + fnTiles(own) + (own.length < MAX_OWN ? `<button class="tile add" id="fnNew"><i>${ICONS.plus}</i><span>New function</span></button>` : `<p class="note">${MAX_OWN} functions is the limit for one object.</p>`); }
       return objsOf(g.cfg).map(o => obTile(o.id, shapeSvg(o), o.name, "Made by you")).join("") + (objsOf(g.cfg).length < MAX_OBJS ? `<button class="tile add" data-tab="kit" ${g.tab === "kit" ? 'aria-current="true"' : ""}><i>${ICONS.plus}</i><span>New object</span></button>` : `<p class="note">${MAX_OBJS} objects is the limit.</p>`) + Object.keys(BUILT).filter(k => !hid.includes(k)).map(inTile).join("") + more("moreOb", moreObs, hid.length, "object", () => hid.map(inTile).join("")); },
@@ -145,8 +144,8 @@ function newFunc(of) {   // of: the object it belongs to, or nothing for one tha
   g.cfg.funcs.push(f); g.rules[f.id] = blankRule(); gameEdited(); openTab(f.id); $("#fnName").focus({preventScroll:true}); $("#fnName").select();
 }
 function funcBar(g, id) {
-  const f = fnOf(g.cfg, id), E = obEvent(f.on), of = f.of && kindName(g.cfg, f.of), by = callers(g, id).filter(k => k !== id), opt = (v, t, on) => `<option value="${v}" ${on ? "selected" : ""}>${esc(t)}</option>`, thing = E ? {foe:"the enemy", hit:"the shot"}[E.on] || "the player" : f.on && TOUCHED[f.on] ? "the " + LABEL[{shot:"enemy", ouch:"shot", defeat:"enemy"}[f.on] || f.on].toLowerCase() : "the player";
-  const touched = f.key && f.on && thing !== "the player" ? `${thing} that was touched, or the player for the key` : thing + (thing === "the player" ? "" : E ? E.on === "foe" ? " that touched it" : " that hit it" : f.on === "defeat" ? " that lost" : f.on === "shot" ? " that was hit" : " that was touched"), first = f.ins.find(p => p.type === "ref");
+  const f = fnOf(g.cfg, id), E = obEvent(f.on), of = f.of && kindName(g.cfg, f.of), by = callers(g, id).filter(k => k !== id), opt = (v, t, on) => `<option value="${v}" ${on ? "selected" : ""}>${esc(t)}</option>`, thing = E ? {foe:"the enemy", hit:"the shot", hear:"whatever"}[E.on] || "the player" : f.on && TOUCHED[f.on] ? "the " + LABEL[{shot:"enemy", ouch:"shot", defeat:"enemy", hear:"enemy"}[f.on] || f.on].toLowerCase() : "the player";
+  const touched = f.key && f.on && thing !== "the player" ? `${thing} that was touched, or the player for the key` : thing + (thing === "the player" ? "" : E ? E.on === "hear" ? " made the noise" : E.on === "foe" ? " that touched it" : " that hit it" : f.on === "defeat" ? " that lost" : f.on === "hear" ? " that heard it" : f.on === "shot" ? " that was hit" : " that was touched"), first = f.ins.find(p => p.type === "ref");
   const then = listed(f.ins.map(p => `${p.name} is ${p.type !== "ref" ? show(p.val) : p === first ? touched : "the player"}`).map(esc));
   const from = by.map(k => `<button class="link" data-vr="${k}">${esc(ruleName(g.cfg, k))}</button>`).join(" ");
   return `<section class="fnbar" aria-label="About this function"><label>Name<input class="txt" type="text" id="fnName" maxlength="20" value="${esc(f.name)}"></label>
@@ -286,6 +285,7 @@ function renderRule() {
   const k = g.tab, fn = isFn(k); drawTabs();
   if (k === "kit" || isOb(k) || isBuilt(k)) { L = {nodes:[], cols:1}; D = {wires:[], ops:{}}; $("#rule").innerHTML = k === "kit" ? kitHtml(g) : isOb(k) ? obHtml(g, objOf(g.cfg, k)) : builtHtml(k.slice(3)); bindOb(g, k); } else
   if (k === "map") { L = {nodes:[], cols:1}; D = {wires:[], ops:{}}; $("#rule").innerHTML = levelHtml(g); bindLevel(g); }
+  else if (k === "snd") { L = {nodes:[], cols:1}; D = {wires:[], ops:{}}; $("#rule").innerHTML = soundsHtml(g); bindSounds(g); }
   else if (k === "set") {
     L = {nodes:[], cols:1}; D = {wires:[], ops:{}};
     const f = (key, t, label, input) => `<label class="t-${t}">${glyph(t)}<span>${label}<small>${TYPES[t].name}</small></span>${input}</label>`;
@@ -391,6 +391,97 @@ function bindVars(g) {
   });
   const c = $(".myvars .vcode"); if (c) c.ontoggle = () => { S.varCode = c.open; save(); };
 }
+/* ---------- My Game: the Sounds page ----------
+   Learners make their own sounds and a tune here. Both are kept in the game's cfg, so they travel with it when it is shared. */
+const SOUND_IDEAS = [["Zap","sawtooth",1800,300,.15,1],["Boing","sine",200,900,.25,1],["Drip","sine",1600,700,.1,2],["Rumble","n",300,60,.8,1],["Phone","square",900,900,.1,4]];
+const TUNE_IDEA = {bpm:110, wave:"triangle", notes:[0,null,2,null,4,null,2,null,3,null,5,4,null,2,0,null], bass:true, beat:true};
+const usesSound = (g, id) => ruleKeys(g.cfg).filter(k => g.rules[k].nodes.some(n => g.rules[k].ops[n.id] === id && (id === "mine" ? n.b === "music" : SOUND_MENUS.includes(n.b))));
+const fromHz = hz => Math.round(Math.log(hz / 40) / Math.log(100) * 100), toHz = v => Math.round(4 * 100 ** (v / 100)) * 10;   // the pitch sliders move in equal musical steps
+let tuneCell = [0, 0], listening = false;   // tuneCell: the square of the grid that the arrow keys are on
+const usedIn = (g, id, none) => { const u = usesSound(g, id); return `<p class="note vuse">${u.length ? "Used in: " + u.map(k => `<button class="link" data-vr="${k}">${esc(ruleName(g.cfg, k))}</button>`).join(" ") : none}</p>`; };
+function soundsHtml(g) {
+  const l = soundsOf(g.cfg), t = g.cfg.tune, opt = (list, v) => Object.entries(list).map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`).join("");
+  const slide = (o, k, label, lo, hi, step, v, say) => `<label>${label}<output>${say}</output><input type="range" data-sk="${k}" data-si="${o.id}" min="${lo}" max="${hi}" step="${step}" value="${v}"></label>`;
+  return `<section class="snds" aria-labelledby="sndH"><h2 id="sndH">Your sounds</h2><p class="note">Make up to ${MAX_SOUNDS} sounds. Each one joins the menu on the Play sound blocks, in every rule.</p><p class="varmsg" id="varMsg" role="status"></p>
+    ${l.map(o => `<div class="srow" role="group" aria-label="${esc(o.name)}"><label>Name<input class="txt" type="text" maxlength="20" data-sk="name" data-si="${o.id}" value="${esc(o.name)}"></label>
+      <label>Kind of sound<select class="txt" data-sk="wave" data-si="${o.id}">${opt(WAVES, o.wave)}</select></label>
+      ${slide(o, "from", "Starts at", 0, 100, 1, fromHz(o.from), o.from + " Hz")}${slide(o, "to", "Ends at", 0, 100, 1, fromHz(o.to), o.to + " Hz")}${slide(o, "len", "Length", .05, 1, .05, o.len, o.len + " s")}${slide(o, "times", "Repeats", 1, 8, 1, o.times, String(o.times))}
+      <div class="bar"><button class="btn main" data-sp="${o.id}" aria-label="Play ${esc(o.name)}">Play</button><button class="btn" data-sw="${o.id}" aria-label="Save ${esc(o.name)} as a WAV file">Save as WAV</button><button class="btn" data-sd="${o.id}" aria-label="Delete ${esc(o.name)}">Delete</button></div>${usedIn(g, o.id, "Not used yet. Add a Play sound block to a rule, and choose it there.")}</div>`).join("")}
+    <div class="bar"><button class="btn ${l.length ? "" : "main"}" id="sndAdd" ${l.length >= MAX_SOUNDS ? "disabled" : ""}>Add a sound</button>${l.length >= MAX_SOUNDS ? `<span class="note">${MAX_SOUNDS} is the limit.</span>` : `<span class="note">or try</span>${SOUND_IDEAS.map(([n], i) => l.some(o => o.name === n) ? "" : `<button class="btn idea" data-sn="${i}">${n}</button>`).join("")}`}</div>
+    <h2 id="tuneH">Your tune</h2><p class="note">A tune here is an Array of 16 numbers. When it reaches the end, it starts again. Play it in your game with the Play music block.</p><p class="varmsg" id="tuneMsg" role="status"></p>
+    ${!t ? '<div class="bar"><button class="btn" id="tuneAdd">Make a tune</button></div>' : `<div class="tgrid" id="tgrid" role="group" aria-labelledby="tuneH"><span class="tl">Index</span>${t.notes.map((_, i) => `<span class="ti" data-tc="${i}">${i}</span>`).join("")}
+      ${NOTES.map((_, k) => 7 - k).map(r => `<span class="tl">${NOTES[r]}</span>${t.notes.map((n, i) => `<button data-tn="${r},${i}" data-tc="${i}" class="${i % 4 ? "" : "b"}" aria-pressed="${n === r}" aria-label="Index ${i}, ${NOTES[r]}" tabindex="${tuneCell[0] === r && tuneCell[1] === i ? 0 : -1}"></button>`).join("")}`).join("")}
+      <span class="tl">Value</span>${t.notes.map((n, i) => `<b class="tv" data-tc="${i}" data-tv="${i}">${n == null ? "\u2013" : n}</b>`).join("")}</div>
+      <p class="note" id="tuneNow">Select a square to put a note there. Arrow keys move around the grid. A dash is a rest.</p>
+      <div class="srow"><label class="two2">Speed<output>${t.bpm} beats a minute</output><input type="range" id="tuneBpm" min="60" max="200" step="5" value="${t.bpm}"></label><label>Kind of sound<select class="txt" id="tuneWave">${opt(Object.fromEntries(Object.entries(WAVES).filter(([k]) => k !== "n")), t.wave)}</select></label>
+      <label class="ck"><input type="checkbox" id="tuneBass" ${t.bass ? "checked" : ""}>Bass</label><label class="ck"><input type="checkbox" id="tuneBeat" ${t.beat ? "checked" : ""}>Drums</label>
+      <div class="bar"><button class="btn main" id="tunePlay">Play</button><button class="btn" id="tuneClear">Clear the notes</button><button class="btn" id="tuneWav">Save as WAV</button><button class="btn" id="tuneDel">Delete the tune</button></div>${usedIn(g, "mine", "Not used yet. Add a Play music block to Game starts, and choose \u201cmy own tune\u201d.")}</div>
+      <details class="vcode" ${S.tuneCode ? "open" : ""}><summary>See this tune in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5</div><div>Unity C#</div></div><div class="pair"><div class="bp"><b>Set Timer by Event</b><div class="t-float">${glyph("float")}<span style="color:var(--ink)">Time: <span id="tuneSec"></span></span></div><b>Get (a copy), from Notes</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Index: Step % 16</span></div><b>Branch: is Note at least 0?</b><div>True: Play Sound 2D, with the sound for that note</div><b>Set Step</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Step + 1</span></div></div><pre><code id="tuneCs"></code></pre></div></details>`}
+    <p class="note">A WAV file works in both engines. In Unreal, drag it into the Content Browser. In Unity, drag it into the Assets folder.</p></section><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
+}
+const tuneSecs = t => Math.round(15 / t.bpm * 1000) / 1000;
+const tuneCs = t => `public AudioClip[] sounds;   // one for each note\npublic AudioSource speaker;\n// \u22121 is a rest\nint[] notes = { ${t.notes.map(n => n == null ? -1 : n).join(", ")} };\nint step = 0;\nvoid Start()\n{\n    InvokeRepeating("PlayStep", 0f, ${tuneSecs(t)}f);\n}\nvoid PlayStep()\n{\n    int note = notes[step % 16];\n    if (note >= 0)\n        speaker.PlayOneShot(sounds[note]);\n    step++;\n}`;
+function bindSounds(g) {
+  const get = id => soundsOf(g.cfg).find(o => o.id === id), tell = (a, b, at) => $(at || "#varMsg").innerHTML = `<b>${esc(a)}</b> ${esc(b || "")}`, silent = at => S.mute && (tell("Sound is switched off.", "Select Sound at the top of the page to hear it.", at), true), T_MSG = "#tuneMsg";
+  const done = (focus, a, b, at) => { edited(); renderRule(); const f = focus && $(focus); if (f) f.focus({preventScroll:true}); if (a) tell(a, b, at); };
+  const add = (name, wave, from, to, len, times) => {
+    const l = g.cfg.sounds = g.cfg.sounds || [], id = Array.from({length:MAX_SOUNDS}, (_, i) => "sn" + (i + 1)).find(k => !get(k)); if (!id) return; const o = {id, name:soundTitle(l, name), wave, from, to, len, times}; l.push(o); l.sort((a, b) => a.id < b.id ? -1 : 1);
+    done(`[data-sk="name"][data-si="${id}"]`, `${o.name} is ready.`, "Move the sliders to change it. It is now in the menu on Play sound."); sfx(id, {cfg:g.cfg});
+  };
+  listening = false; if (tuneOn) quietAll();
+  $("#sndAdd").onclick = () => add("My sound", "triangle", 600, 900, .2, 1); $$("[data-sn]").forEach(b => b.onclick = () => add(...SOUND_IDEAS[b.dataset.sn]));
+  $$("[data-vr]").forEach(b => b.onclick = () => { openTab(b.dataset.vr); focusTab(); });
+  $$("[data-sp]").forEach(b => b.onclick = () => silent() || sfx(b.dataset.sp, {cfg:g.cfg}));
+  $$("[data-sk]").forEach(i => {
+    const k = i.dataset.sk, o = get(i.dataset.si), read = () => k === "from" || k === "to" ? toHz(+i.value) : +i.value;
+    if (i.type === "range") i.oninput = () => $("output", i.parentNode).textContent = read() + {from:" Hz", to:" Hz", len:" s"}[k] || read();
+    i.onchange = () => {
+      if (k === "name") { const was = o.name; o.name = soundTitle(g.cfg.sounds, i.value, o); return done(`[data-sk="name"][data-si="${o.id}"]`, o.name === was ? "" : `${was} is now called ${o.name}.`, "The menus on your blocks changed too."); }
+      o[k] = i.type === "range" ? read() : i.value; edited(); sfx(o.id, {cfg:g.cfg});
+    };
+    if (i.type === "range" && k === "times") i.oninput = () => $("output", i.parentNode).textContent = i.value;
+  });
+  $$("[data-sd]").forEach(b => b.onclick = () => {
+    const o = get(b.dataset.sd), u = usesSound(g, o.id); g.cfg.sounds = g.cfg.sounds.filter(x => x !== o); if (!g.cfg.sounds.length) delete g.cfg.sounds; Object.values(g.rules).forEach(r => r.nodes.forEach(n => { if (SOUND_MENUS.includes(n.b) && r.ops[n.id] === o.id) delete r.ops[n.id]; }));
+    done("#sndAdd", `${o.name} is deleted.`, u.length ? `Choose another sound in: ${u.map(k => ruleName(g.cfg, k)).join(", ")}. Or select Undo to bring it back.` : "Select Undo to bring it back.");
+  });
+  $$("[data-sw]").forEach(b => b.onclick = () => { const o = get(b.dataset.sw); saveWav(o.name, (o.len + .04) * o.times + .15, ctx => ring(ctx, ctx.destination, ownLayers(o), .01, 1, 1)).then(ok => tell(ok ? `${o.name}.wav is saved.` : "The file could not be made.", ok ? "Look in your Downloads folder." : "This browser does not allow it.")); });
+  if ($("#tuneAdd")) $("#tuneAdd").onclick = () => { g.cfg.tune = clone(TUNE_IDEA); done("#tunePlay", "Here is a tune to start from.", "Play it, then change some notes.", T_MSG); };
+  if (!g.cfg.tune) return;
+  const t = g.cfg.tune, grid = $("#tgrid"), code = () => { $("#tuneSec").textContent = tuneSecs(t); $("#tuneCs").textContent = tuneCs(t); }; code();
+  const drawNotes = i => { $$(`button[data-tc="${i}"]`, grid).forEach(b => b.setAttribute("aria-pressed", t.notes[i] === +b.dataset.tn.split(",")[0])); $(`[data-tv="${i}"]`, grid).textContent = t.notes[i] == null ? "\u2013" : t.notes[i]; };
+  const stop = () => { listening = false; if (tuneOn) quietAll(); if ($("#tunePlay")) $("#tunePlay").textContent = "Play"; $$(".now", grid).forEach(x => x.classList.remove("now")); };
+  $$("[data-tn]", grid).forEach(b => {
+    const [r, i] = b.dataset.tn.split(",").map(Number);
+    b.onclick = () => { t.notes[i] = t.notes[i] === r ? null : r; edited(); drawNotes(i); code(); move(r, i); if (!listening && t.notes[i] != null) { const f = 110 * 2 ** ((SCALE[r] + 15) / 12), ctx = speakers(); if (ctx) ring(ctx, desk, [[t.wave, f, f, 0, .25, .2]], ctx.currentTime + .004, 1, 1); } };
+    b.onkeydown = e => { const d = {ArrowUp:[1, 0], ArrowDown:[-1, 0], ArrowLeft:[0, -1], ArrowRight:[0, 1], Home:[0, -16], End:[0, 16]}[e.key]; if (!d) return; e.preventDefault(); move(Math.max(0, Math.min(7, r + d[0])), Math.max(0, Math.min(15, i + d[1])), true); };
+  });
+  const move = (r, i, focus) => { const a = $('[data-tn][tabindex="0"]', grid), b = $(`[data-tn="${r},${i}"]`, grid); if (a) a.tabIndex = -1; b.tabIndex = 0; tuneCell = [r, i]; if (focus) b.focus(); };
+  $("#tunePlay").onclick = () => {
+    if (listening) { stop(); $("#tuneNow").textContent = "Stopped."; return; } if (silent(T_MSG)) return; $(T_MSG).textContent = ""; listening = true; $("#tunePlay").textContent = "Stop"; let at = -1;
+    const go = () => {
+      if (!listening) return; if (!grid.isConnected || S.mute || playing) return stop(); playTune("mine", 1, .9, t); const now = audio ? tuneStep - Math.ceil((tuneAt - audio.currentTime) / (15 / t.bpm)) : 0;
+      if (now >= 0 && now !== at) { at = now; const i = at % 16, n = t.notes[i]; $$(".now", grid).forEach(x => x.classList.remove("now")); $$(`[data-tc="${i}"]`, grid).forEach(x => x.classList.add("now")); $("#tuneNow").textContent = `Step ${at}. ${at} % 16 is ${i}, so it plays index ${i}: ${n == null ? "a rest" : `${n}, which is ${NOTES[n]}`}.`; }
+      requestAnimationFrame(go);
+    }; tuneOn = null; go();
+  };
+  $("#tuneBpm").oninput = e => { $("output", e.target.parentNode).textContent = e.target.value + " beats a minute"; }; $("#tuneBpm").onchange = e => { t.bpm = +e.target.value; edited(); code(); };
+  $("#tuneWave").onchange = e => { t.wave = e.target.value; edited(); }; $("#tuneBass").onchange = e => { t.bass = e.target.checked; edited(); }; $("#tuneBeat").onchange = e => { t.beat = e.target.checked; edited(); };
+  $("#tuneClear").onclick = () => { t.notes.fill(null); edited(); t.notes.forEach((_, i) => drawNotes(i)); code(); tell("The notes are cleared.", "Select Undo to bring them back.", T_MSG); };
+  $("#tuneDel").onclick = () => { const u = usesSound(g, "mine"); delete g.cfg.tune; Object.values(g.rules).forEach(r => r.nodes.forEach(n => { if (n.b === "music" && r.ops[n.id] === "mine") delete r.ops[n.id]; })); done("#tuneAdd", "The tune is deleted.", u.length ? `Choose other music in: ${u.map(k => ruleName(g.cfg, k)).join(", ")}. Or select Undo to bring it back.` : "Select Undo to bring it back.", T_MSG); };
+  $("#tuneWav").onclick = () => { const len = 15 / t.bpm; saveWav(g.cfg.title + " tune", len * 32, ctx => { for (let i = 0; i < 32; i++) tuneNotes(ctx, ctx.destination, ownTune(t), i, .002 + i * len, len, 1); }).then(ok => tell(ok ? "The tune is saved as a WAV file." : "The file could not be made.", ok ? "It is in your Downloads folder, and it loops." : "This browser does not allow it.", T_MSG)); };
+  const c = $(".snds .vcode"); if (c) c.ontoggle = () => { S.tuneCode = c.open; save(); };
+}
+/* Works a sound out without playing it, and saves it as a 16-bit WAV file. write(ctx) puts the sound in. */
+async function saveWav(name, secs, write) {
+  try {
+    const rate = 44100, ctx = new OfflineAudioContext(1, Math.ceil(secs * rate), rate); write(ctx); const d = (await ctx.startRendering()).getChannelData(0), v = new DataView(new ArrayBuffer(44 + d.length * 2)); let top = 0; d.forEach(x => top = Math.max(top, Math.abs(x)));
+    const word = (at, s) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0))); word(0, "RIFF"); v.setUint32(4, 36 + d.length * 2, true); word(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); word(36, "data"); v.setUint32(40, d.length * 2, true);
+    d.forEach((x, i) => v.setInt16(44 + i * 2, Math.round(x / (top || 1) * 29000), true));
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([v], {type:"audio/wav"})); a.download = (name.replace(/[^\w -]/g, "").trim() || "sound") + ".wav"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return true;
+  } catch (e) { return false; }
+}
+
 /* ---------- My Game: drawing the level ----------
    A room is kept as 96 letters (see MARKS). Painting changes letters, and the small view beside it is built from them. */
 let atRoom = 1, brush = "#", atSquare = 0, stroke = null;
@@ -650,7 +741,7 @@ function checkMechs(only) {
   const g = S.game, had = Array.isArray(g.had) ? g.had : [], fresh = RECIPES.filter(r => !S.mech[r.id] && !had.includes(r.id) && (!only || r.id === only) && mechPasses(g, r));
   if (!fresh.length) return;
   fresh.forEach(r => S.mech[r.id] = true); mechNew = (fresh.find(r => r.id === S.build) || fresh[0]).id; if (S.mech[S.build]) S.build = null; save();
-  beep([[523, 523, 0, .1], [784, 784, .1, .1], [1047, 1047, .2, .22]], "triangle");
+  sfx("tada");
   setTimeout(() => { if (S.at === "game" && !S.guest && !playing && builtMechs().length >= 5) celebrate("Five mechanics built", "gear"); }, 1200);
 }
 function drawMechs() { const n = $("#mechN"); if (n) n.textContent = `${builtMechs().length} of ${RECIPES.length} built`; }
@@ -723,22 +814,6 @@ const FX = {bits:[], words:[], rings:[], shake:0, flash:0, pop:0, room:0};
 const clearFx = () => Object.assign(FX, {bits:[], words:[], rings:[], shake:0, flash:0, pop:0, room:0});
 const freshWorld = cfg => { clearFx(); return makeWorld(cfg, S.at === "game" && G().tab === "map" ? roomNow(G()) : 1); };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
-let audio = null;
-function beep(notes, type) {
-  if (S.mute) return;
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === "suspended") audio.resume();
-    notes.forEach(([f0, f1, at, len]) => {
-      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
-      o.type = type || "sine"; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.07, t + .006); g.gain.linearRampToValueAtTime(0, t + len);
-      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + .02);
-    });
-  } catch (e) { S.mute = true; }
-}
-/* What Play sound can play: [start pitch, end pitch, delay, length] for each note. */
-const SOUNDS = {coin:[[[880,1320,0,.09]]], laser:[[[980,220,0,.14]],"square"], hit:[[[220,90,0,.12]],"square"], power:[[[440,440,0,.08],[660,660,.08,.08],[880,880,.16,.16]],"triangle"], door:[[[160,240,0,.12],[240,320,.12,.16]],"triangle"], alarm:[[[700,700,0,.12],[520,520,.14,.12],[700,700,.28,.12]],"square"], low:[[[120,50,0,.25]]]};
 const look = w => ({room:w.room, hps:new Map(w.things.filter(t => (t.k === "enemy" || t.own) && t.comps.Health).map(t => [t, t.comps.Health.hp])), vars:{...w.vars}, jumps:w.jumps || 0, score:w.score, hp:w.hp, over:w.over, msg:w.msgT, things:w.things.slice(), on:[w.player, ...w.things].map(t => Object.values(t.comps).map(c => c.on).join() + t.size + t.mind + t.damage + t.tint).join()});
 const dust = (x, y, c, n) => { if (!calm.matches && FX.bits.length < 160) for (let i = 0; i < n; i++) { const d = Math.random() * 6.28, v = 30 + Math.random() * 60; FX.bits.push({x, y, y0:y, vx:Math.cos(d) * v, vy:Math.sin(d) * v, t:.3, c}); } };
 /* What Play effect can show. n: how many pieces. v: how fast they fly. t: how long they last. g: how they fall, where a minus floats up. */
@@ -748,6 +823,7 @@ const EFFECTS = {
   stars:{n:10, v:92, t:.8, g:10, r:6.5, s:"star", c:["#ffc42e","#fff3b0"]}, confetti:{n:34, v:140, t:1.3, g:120, r:4.5, c:["#ff5d8f","#ffc42e","#3aa5ff","#49d17d","#9f6bff"]}
 };
 function blast({k, x, y, z, size}) {
+  if (k === "noise") return void FX.rings.push({x, y, t:.45, r:size * SQ, c:"#3aa5ff"});   // shows how far Make a noise reaches
   const e = EFFECTS[k], few = calm.matches; if (!e) return; if (e.ring || few) FX.rings.push({x, y, t:.45, r:(e.ring || 30) * size, c:e.c[0]}); if (few) return;
   if (e.shake) FX.shake = Math.max(FX.shake, e.shake);
   for (let i = 0; i < e.n && FX.bits.length < 260; i++) { const d = Math.random() * 6.28, v = e.v * (.35 + Math.random() * .65); FX.bits.push({x, y:y - (z || 0), y0:y, vx:Math.cos(d) * v, vy:Math.sin(d) * v - (e.g < 0 ? 20 : 40), t:e.t * (.6 + Math.random() * .4), c:e.c[i % e.c.length], g:e.g, r:e.r * size ** .5, s:e.s}); }
@@ -771,25 +847,6 @@ function drawBars(x, w, font) {
   Object.entries(w.bars || {}).forEach(([name, b], i, all) => { const y = ARENA.h - 14 - (all.length - 1 - i) * 26, l = 220, a = (ARENA.w - l) / 2; x.fillStyle = "#16202e"; x.fillRect(a - 3, y - 9, l + 6, 18); x.fillStyle = "#4a5568"; x.fillRect(a, y - 6, l, 12); x.fillStyle = "#ff6b4a"; x.fillRect(a, y - 6, l * b.v / b.top, 12); label(x, name, ARENA.w / 2, y, 12, font); });
 }
 
-/* ---------- My Game: music ----------
-   Four short loops of 16 steps, written as steps up from a low A. null is a rest. They are played as notes, so there is no sound file to load. */
-const TUNES = {
-  calm:{bpm:84, wave:"triangle", lead:[12,null,16,null,19,null,16,null,17,null,21,null,19,null,16,null], bass:[0,null,null,null,null,null,null,null,5,null,null,null,7,null,null,null]},
-  action:{bpm:132, wave:"square", lead:[12,12,null,15,null,12,19,null,12,12,null,17,null,15,12,10], bass:[0,null,0,null,0,null,0,null,3,null,3,null,5,null,5,null]},
-  spooky:{bpm:70, wave:"sine", lead:[12,null,null,13,null,null,18,null,null,17,null,null,13,null,null,null], bass:[0,null,null,null,null,null,1,null,null,null,null,null,6,null,null,null]},
-  boss:{bpm:150, wave:"sawtooth", lead:[0,null,0,12,null,0,10,null,0,null,0,8,null,7,3,null], bass:[-12,-12,null,-12,-12,null,-12,null,-9,-9,null,-9,-7,null,-7,null]}
-};
-let tuneOn = null, tuneAt = 0, tuneStep = 0;
-function playTune(name, rate) {   // called on every frame. It writes the next notes a moment before they are due
-  if (S.mute || !name || !TUNES[name]) { tuneOn = null; return; }
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === "suspended") audio.resume();
-    if (tuneOn !== name) { tuneOn = name; tuneStep = 0; tuneAt = audio.currentTime + .06; } const t = TUNES[name], len = 15 / t.bpm / Math.max(.3, rate || 1); if (tuneAt < audio.currentTime) tuneAt = audio.currentTime + .03;
-    const note = (n, wave, loud, long) => { if (n == null) return; const o = audio.createOscillator(), g = audio.createGain(); o.type = wave; o.frequency.value = 110 * 2 ** (n / 12); g.gain.setValueAtTime(0, tuneAt); g.gain.linearRampToValueAtTime(loud, tuneAt + .012); g.gain.linearRampToValueAtTime(0, tuneAt + long); o.connect(g).connect(audio.destination); o.start(tuneAt); o.stop(tuneAt + long + .02); };
-    while (tuneAt < audio.currentTime + .14) { const i = tuneStep++ % 16; note(t.lead[i] == null ? null : t.lead[i] + 12, t.wave, t.wave === "sine" || t.wave === "triangle" ? .035 : .014, len * 1.6); note(t.bass[i], "triangle", .05, len * 1.9); tuneAt += len; }
-  } catch (e) { tuneOn = null; }
-}
-
 /* ---------- My Game: a question for the player ----------
    Ask the player stops the game and leaves the question in world.asking. Picking an answer sends the signal on its way. */
 function showAsk() {
@@ -804,9 +861,9 @@ addEventListener("keydown", e => { if (playing && !paused && world && world.aski
 
 /* quiet: the Every frame rule, which would otherwise fill the screen with words sixty times a second. */
 function react(a, w, quiet) {
-  const own = w.heard.splice(0); own.forEach(n => beep(...SOUNDS[n])); if (w.shook) { if (!calm.matches) FX.shake = Math.max(FX.shake, w.shook * .11); w.shook = 0; }
-  if (w.room !== a.room) { clearFx(); FX.room = 1.3; hudWas = {}; if (get3D()) get3D().reset(); if (!own.length) beep(...SOUNDS.door); return; }
-  const lit = w.effects.splice(0); lit.forEach(blast); if (lit.some(e => e.k === "boom") && !own.length) beep([[160,40,0,.35],[90,30,.05,.4]], "sawtooth");
+  const own = w.heard.splice(0); own.forEach(n => { if (typeof n === "string") return sfx(n, {cfg:G().cfg}); const e = n.x == null ? {loud:1, pan:0} : earsOf(w, n.x, n.y); sfx(n.n, {rate:n.rate, loud:(n.loud ?? 1) * e.loud, pan:e.pan, cfg:G().cfg}); }); if (w.shook) { if (!calm.matches) FX.shake = Math.max(FX.shake, w.shook * .11); w.shook = 0; }
+  if (w.room !== a.room) { clearFx(); FX.room = 1.3; hudWas = {}; if (get3D()) get3D().reset(); if (!own.length) sfx("room"); return; }
+  const lit = w.effects.splice(0); lit.forEach(blast); if (lit.some(e => e.k === "boom") && !own.length) sfx("boom");
   const p = w.player, k = Object.assign({key:"#ffc42e", door:"#9a6233"}, LOOKS[G().cfg.look] || LOOKS.ink), burst = (x, y, c, n) => { if (!calm.matches && FX.bits.length < 160) for (let i = 0; i < n; i++) { const d = Math.random() * 6.28, v = 40 + Math.random() * 90; FX.bits.push({x, y, y0:y, vx:Math.cos(d) * v, vy:Math.sin(d) * v, t:.5, c}); } };
   const word = (s, dy, at = p, tag) => { if (quiet) return; if (tag) FX.words = FX.words.filter(o => o.tag !== tag); if (FX.words.length < 12) FX.words.push({s, x:at.x, y:at.y - 24 - dy, y0:at.y, t:.8, tag}); };
   const plus = n => (n > 0 ? "+" : "") + show(n), ds = w.score - a.score, dh = w.hp - a.hp; let struck = false;
@@ -817,16 +874,16 @@ function react(a, w, quiet) {
   told.slice(0, 3).forEach((v, i) => word(isNum(v.type) ? `${plus(Math.round((w.vars[v.id] - a.vars[v.id]) * 1000) / 1000)} ${v.name}` : `${v.name}: ${v.type === "string" ? w.vars[v.id] : spell(w.vars[v.id])}`, (i + (ds ? 1 : 0) + (dh ? 1 : 0)) * 16, p, isNum(v.type) ? null : v.id));
   a.things.filter(t => !w.things.includes(t)).slice(0, 8).forEach(t => burst(t.x, t.y, t.own ? cssOf(colourOf(t.shape, t.tint)) : k[t.k] || "#fff", 10));
   w.things.filter(t => t.k !== "shot" && !a.things.includes(t)).slice(0, 8).forEach(t => burst(t.x, t.y, k.ink, 6));
-  if (w.over && !a.over) { FX.pop = .35; if (w.over === "win") { burst(240, 150, k.coin, 40); beep([[523,523,0,.14],[659,659,.12,.14],[784,784,.24,.3]], "triangle"); } else beep([[330,220,0,.2],[220,110,.18,.4]], "triangle"); }
+  if (w.over && !a.over) { FX.pop = .35; if (w.over === "win") { burst(240, 150, k.coin, 40); sfx("win"); } else sfx("lose"); }
   else if (own.length || quiet) return;
-  else if (dh < 0) beep([[200,90,0,.16]], "square");
-  else if (struck) beep(...SOUNDS.hit);
-  else if (dh > 0) beep([[440,880,0,.18]]);
-  else if (ds || a.things.some(t => !w.things.includes(t))) { const v = .94 + Math.random() * .12; beep([[880 * v,1320 * v,0,.09]]); }
-  else if (w.things.length > a.things.length) w.things[w.things.length - 1].k === "shot" ? beep([[760,300,0,.08]], "triangle") : beep([[260,520,0,.12]]);
-  else if (look(w).on !== a.on) beep([[600,400,0,.08]]);
-  else if ((w.jumps || 0) !== a.jumps) beep([[300,620,0,.13]]);
-  else if (told.length) beep([[700,900,0,.07]]);
+  else if (dh < 0) sfx("hurt");
+  else if (struck) sfx("hit");
+  else if (dh > 0) sfx("heal");
+  else if (ds || a.things.some(t => !w.things.includes(t))) sfx("coin", {rate:.94 + Math.random() * .12});
+  else if (w.things.length > a.things.length) w.things[w.things.length - 1].k === "shot" ? sfx("laser", {rate:.96 + Math.random() * .08, loud:.8}) : sfx("appear");
+  else if (look(w).on !== a.on) sfx("click");
+  else if ((w.jumps || 0) !== a.jumps) sfx("jump");
+  else if (told.length) sfx("tick");
 }
 function stepFx(dt) {
   FX.shake = Math.max(0, FX.shake - dt); FX.flash = Math.max(0, FX.flash - dt); FX.pop = Math.max(0, FX.pop - dt); FX.room = Math.max(0, FX.room - dt);

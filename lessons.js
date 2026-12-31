@@ -82,6 +82,9 @@ const CODE_GAPS = [["other.GetComponent<Health>()", ["other.AddComponent<Health>
 /* ---------- Lessons: every data type and block, taught before it is needed ----------
    is: what it is. use: what it is for. demo: something to try (s = state, ctl = controls,
    view = picture). ask: a quick check. ue / cs: engine names, shown once lv is solved. */
+/* The lessons run without any sound too, so these only play when the Sound section is there. */
+const ping = (n, o) => { if (typeof sfx === "function") sfx(n, o); }, hum = (el, get) => { if (typeof tuneBeside === "function") tuneBeside($(".try", el) || el, get); };
+const hush = () => typeof S !== "undefined" && S.mute ? " Sound is switched off. There is a Sound button under Watch, and at the top of the page." : "";
 const mini = (cat, title, body, on) => `<div class="mini c-${cat} ${on ? "active" : ""}"><b>${esc(title)}</b>${body ? `<span>${body}</span>` : ""}</div>`;
 const link = (type, on, label) => `<div class="lk t-${type} ${on === false ? "off" : ""}"><small>${label == null ? "" : esc(label)}</small><i></i></div>`;
 const row = (...x) => `<div class="flow">${x.join("")}</div>`;
@@ -528,8 +531,8 @@ held:{lv:8, group:"Events", name:"Held keys", is:"Is a key held? is true for as 
   ue:"Is Input Key Down, or the Triggered pin of an Input Action", cs:"Input.GetKey(KeyCode.Q)"},
 mood:{lv:7, group:"Making your game", name:"Mood", is:"Light, music, camera and effects tell the player how to feel, without a word.",
   use:["Boss music and a bar that shows the boss's HP", "Set the light to dark, so the player only sees what the torch reaches", "Move the camera close to something important, wait, and then move it back"],
-  demo:{s:{l:"day", m:"calm"}, ctl:[["pick","l","Light",{day:"Normal", dusk:"Sunset", night:"Night", torch:"Dark, with a torch"}],["pick","m","Music",{calm:"Calm", boss:"Boss fight", spooky:"Spooky"}]],
-    view:s => pic(floor + guy(80, 70) + foeAt(220) + ({dusk:'<path d="M0 0h300v128H0z" fill="#ff7a3c" fill-opacity=".35"/>', night:'<path d="M0 0h300v128H0z" fill="#060c2c" fill-opacity=".55"/>', torch:'<path d="M0 0h300v128H0zM93 48a44 44 0 100 88 44 44 0 000-88z" fill="#03060f" fill-opacity=".93" fill-rule="evenodd"/>'}[s.l] || "")) + tell({day:"You can see the whole level.", dusk:"The day is ending. Is something about to happen?", night:"It is harder to see, so the player slows down.", torch:"There is an enemy here. Would the player know?"}[s.l] + {calm:" Calm music says it is safe.", boss:" Boss music says get ready.", spooky:" Spooky music says something is wrong."}[s.m])},
+  demo:{s:{l:"day", m:"calm"}, ctl:[["pick","l","Light",{day:"Normal", dusk:"Sunset", night:"Night", torch:"Dark, with a torch"}],["pick","m","Music",{calm:"Calm", boss:"Boss fight", spooky:"Spooky"}],["do","Play or stop the music",(s, el) => hum(el, () => s.m)]],
+    view:s => pic(floor + guy(80, 70) + foeAt(220) + ({dusk:'<path d="M0 0h300v128H0z" fill="#ff7a3c" fill-opacity=".35"/>', night:'<path d="M0 0h300v128H0z" fill="#060c2c" fill-opacity=".55"/>', torch:'<path d="M0 0h300v128H0zM93 48a44 44 0 100 88 44 44 0 000-88z" fill="#03060f" fill-opacity=".93" fill-rule="evenodd"/>'}[s.l] || "")) + tell({day:"You can see the whole level.", dusk:"The day is ending. Is something about to happen?", night:"It is harder to see, so the player slows down.", torch:"There is an enemy here. Would the player know?"}[s.l] + {calm:" Calm music says it is safe.", boss:" Boss music says get ready.", spooky:" Spooky music says something is wrong."}[s.m] + hush())},
   ask:["Players walk into your trap room without noticing it is dangerous. The rules are right. What could you change?", ["Take away more HP", "Darken the light and change the music as they walk in", "Make the room bigger"], 1, "The player should feel the danger before it hurts them."],
   no:{0:"That punishes them for something they were never told.", 2:"They would still not know."},
   ue:"Niagara effects, an Audio Component and Set View Target with Blend", cs:"a Particle System prefab, an AudioSource and RenderSettings"},
@@ -542,11 +545,25 @@ room:{lv:7, group:"Making your game", name:"Rooms", is:"A room is one level, wit
   ue:"Open Level, with the Game Instance for anything that must survive", cs:"SceneManager.LoadScene(\"Room2\"), with DontDestroyOnLoad for anything that must survive"},
 feel:{lv:7, group:"Making your game", name:"Game feel", is:"Game feel is all the small feedback that makes an action satisfying: a sound, a shake or a flash of colour.",
   use:["Shake the camera when the player is hit", "Play a sound that rises when something good happens", "Turn an enemy red for a moment, and then use Wait to turn it back"],
-  demo:{s:{sound:false, shake:false, flash:false, n:0}, ctl:[["flip","sound","Sound"],["flip","shake","Shake"],["flip","flash","Flash"],["do","Hit the enemy",s => s.n++]],
+  demo:{s:{sound:false, shake:false, flash:false, n:0}, ctl:[["flip","sound","Sound"],["flip","shake","Shake"],["flip","flash","Flash"],["do","Hit the enemy",s => { s.n++; if (s.sound) ping("hit"); }]],
     view:s => pic(`<g ${s.n && s.shake ? `transform="rotate(${s.n % 2 ? 3 : -3} 150 64)"` : ""}>` + floor + guy(90, 70) + `<path d="M170 116q-2-40 20-40t20 40z" fill="${s.n && s.flash ? "var(--card)" : "var(--fire)"}" stroke="var(--ink)" stroke-width="3"/></g>` + (s.n && s.sound ? txt(190, 56, "Thud!") : "")) + tell(`Hits: <b>${s.n}</b>. The rule is the same each time. ${s.sound + s.shake + s.flash ? "Only the feedback has changed." : "Without feedback, did anything happen?"}`)},
   ask:["Testers say that hitting an enemy feels weak. The damage is right. What do you try first?", ["Double the damage", "Add a sound, a small shake and a flash", "Add more enemies"], 1, "The number is fine. The player needs to see and hear that the hit landed."],
   no:{0:"That changes the balance of the game, and a hit would still feel the same.", 2:"There would be more hits, and each one would feel just as weak."},
-  ue:"Play Sound 2D, Client Start Camera Shake and a Material parameter", cs:"AudioSource.PlayOneShot, Cinemachine Impulse and material.color"}
+  ue:"Play Sound 2D, Client Start Camera Shake and a Material parameter", cs:"AudioSource.PlayOneShot, Cinemachine Impulse and material.color"},
+sound:{lv:7, group:"Making your game", name:"Sound", is:"A sound tells the player what just happened. Its pitch, its volume and where it comes from all say something.",
+  use:["Show that something worked, such as picking up a coin", "Change the pitch a little each time, so that it does not get boring", "Give it a place in the level, so that it is loud nearby and quiet far away"],
+  demo:{s:{n:"coin", p:1, d:1}, ctl:[["pick","n","Sound",{coin:"Coin", laser:"Laser", jump:"Jump", boom:"Explosion"}],["range","p","Pitch",.5,2,.1],["range","d","Squares away",0,8],["do","Play it",s => ping(s.n, {rate:s.p, loud:Math.max(0, 1 - Math.max(0, s.d - 1) / 8) ** 1.6})]],
+    view:s => { const v = Math.round(Math.max(0, 1 - Math.max(0, s.d - 1) / 8) ** 1.6 * 100), x = 54 + s.d * 25; return pic(floor + '<path d="M14 116V84h14l16-14v46z" fill="var(--wood)" stroke="var(--ink)" stroke-width="2.500"/>' + [18, 36, 54].map((r, i) => `<path d="M${44 + r * .8} ${92 - r * .6}a${r} ${r} 0 010 ${r * 1.2}" fill="none" stroke="var(--int)" stroke-width="3" opacity="${v / 100 * (1 - i * .25)}"/>`).join("") + guy(x, 70) + bar(100, 22, 100, v) + txt(150, 16, "Volume " + v + "%")) + tell(`Pitch ${show(s.p)}: ${s.p > 1 ? "higher than it was made" : s.p < 1 ? "lower than it was made" : "just as it was made"}. The player is ${s.d === 1 ? "1 square" : s.d + " squares"} away, so the volume is <b>${v}%</b>.${hush()}`); }},
+  ask:["Every coin plays the same sound, and there are 50 coins. Testers find it annoying. What is the smallest change that helps?", ["Take the sound away", "Change the pitch a little each time", "Make it louder"], 1, "Ears notice exact repeats. A small change of pitch keeps the feedback, and it stays fresh."],
+  no:{0:"Then nothing tells the player that they picked one up.", 2:"It would be the same sound 50 times, only louder."},
+  ue:"Play Sound 2D for a sound with no place, and Play Sound at Location with Attenuation for one that has a place", cs:"AudioSource.PlayOneShot, with pitch set first. Set Spatial Blend to 3D to give it a place"},
+noise:{lv:7, group:"Making your game", name:"Noises that enemies hear", is:"A noise is a message to the enemies that something happened here. It has a place and a range. The player hears nothing until you add a sound as well.",
+  use:["Guards who come to look when something falls over", "A stone that the player throws to lead guards away", "Running is loud and creeping is quiet: one rule with two ranges"],
+  demo:{s:{r:3, d:5, h:null}, ctl:[["range","r","The noise reaches",1,8,0,s => s.h = null],["range","d","The guard is this far away",2,8,0,s => s.h = null],["do","Knock the crate over",s => { s.h = s.d <= s.r; ping("wood"); if (s.h) ping("what", {wait:.5}); }]],
+    view:s => { const x = 30 + s.d * 28; return pic(floor + (s.h != null ? `<circle cx="30" cy="100" r="${s.r * 28}" fill="var(--int)" fill-opacity=".14" stroke="var(--int)" stroke-width="2.500"/>` : "") + '<path d="M11 78h38v38H11z" fill="var(--wood)" stroke="var(--ink)" stroke-width="2.500"/>' + `<path d="M${(49 + x - 14) / 2 - 4} 50h10v66h-10z" fill="var(--muted)"/>` + foeAt(x, !!s.h) + (s.h ? txt(Math.min(x, 262), 60, "?") : "")) + tell(s.h == null ? "Choose the two distances, then knock the crate over." : `The noise reaches ${s.r === 1 ? "1 square" : s.r + " squares"}, and the guard is ${s.d} away. ${s.h ? "It <b>hears</b> the noise, even through the wall, and goes to look." : "It hears <b>nothing</b>."}`); }},
+  ask:["A guard hears a stone land. Where should it go?", ["To the player", "To where the stone landed", "Back to its post"], 1, "A noise says where it was made, and not who made it. That is what makes it useful to the player."],
+  no:{0:"The guard has not seen the player. It only knows where the noise came from.", 2:"Then the noise would change nothing."},
+  ue:"Report Noise Event, which an AI Perception component can hear", cs:"a function of your own, such as MakeNoise, that uses Physics.OverlapSphere"}
 };
 /* Why each wrong answer in a quick check is wrong, by its place in the list above. Newer lessons keep theirs in "no". */
 Object.entries({
@@ -593,8 +610,8 @@ const foeAt = (x, on, c, s) => `<g transform="translate(${x} 116) scale(${s || 1
 const crateAt = (x, on) => `<g fill="var(--wood)" stroke="${on ? "var(--signal)" : "var(--ink)"}" stroke-width="${on ? 5 : 2.5}"><path d="M${x} 78h38v38h-38z"/><path d="M${x} 78l38 38M${x + 38} 78l-38 38" stroke="var(--ink)" stroke-width="2"/></g>`;
 const cellAt = (x, y, w, t, i, on, dim) => `<g ${dim ? 'opacity=".3"' : ""}><rect x="${x}" y="${y}" width="${w}" height="30" rx="4" fill="${on ? "var(--signal)" : "var(--card)"}" stroke="var(--ink)" stroke-width="2"/>${txt(x + w / 2, y + 20, t, "", on)}${i == null ? "" : txt(x + w / 2, y + 46, String(i))}</g>`;
 /* ---------- 3D films ----------
-   Short video files in the clips folder: clips/position.mp4 and so on. They have no sound and no text of their own, apart from short labels, so the
-   captions here do the talking. len is the length in seconds. Each caption is [the second it starts at, the words].
+   Short video files in the clips folder: clips/position.mp4 and so on. The files have no sound and no text of their own, apart from short labels.
+   The captions here do the talking, and CUES says what is heard. len is the length in seconds. Each caption is [the second it starts at, the words].
    A lesson with the same name shows its film first. If the file is not there, as in the one-file copy, the lesson opens on Try it instead. */
 const CLIPS = {
   position:{len:15.2, say:[[0, "Two numbers say where the robot is: X and Y."], [3.6, "It walks to the right, so X goes up."], [7.6, "It walks towards the front, and now Y goes up."], [11.2, "A jump changes a third number, which is the height."]]},
@@ -609,7 +626,117 @@ const CLIPS = {
   dispatch:{len:17.4, say:[[0, "The player runs out of HP. Who needs to know?"], [4.2, "The player does not call anybody. It makes one announcement: Player died."], [8.9, "Everything that signed up hears it, and each reacts in its own way."], [13.7, "Nobody told the crate, because it never signed up."]]},
   chapter1:{len:10.4, say:[[0, "Every game is made of rules. Something happens, and the game answers."], [4.8, "In chapter 1 you wire those rules yourself, one block at a time."]]},
   chapter2:{len:10, say:[[0, "One rule is a start. A real game has systems."], [4.1, "In chapter 2 you build weapons, waves and enemies that make decisions."]]},
-  chapter3:{len:11, say:[[0, "Now make it yours."], [1.9, "Chapter 3 has the ideas behind great mechanics: sight, explosions, shops and more."], [7.4, "Then you build them in My Game."]]}
+  chapter3:{len:11, say:[[0, "Now make it yours."], [1.9, "Chapter 3 has the ideas behind great mechanics: sight, explosions, shops and more."], [7.4, "Then you build them in My Game."]]},
+  int:{len:11.4, say:[[0, "The player picks up three coins."], [4.6, "Coins are counted in whole numbers: 0, 1, 2, 3."], [8.2, "There is no half coin: this is an Integer."]]},
+  float:{len:12.4, say:[[0, "How high is this jump?"], [3, "One and a half squares. A whole number could not say that."], [7.6, "Speed, time and distance need the decimal part too. They are Floats."]]},
+  bool:{len:11.6, say:[[0, "Is this door open? Yes or no."], [3.4, "A Boolean holds one of two values: true or false."], [8.4, "Shut is false. Open is true. Nothing in between."]]},
+  string:{len:12, say:[[0, "Some values are words."], [2.6, "This player's name is a String: any piece of text."], [6.8, "So is everything a character says. Quotes mark where it starts and ends."]]},
+  set:{len:15.2, say:[[0, "The player has 60 HP. Two blocks can write to it."], [4.2, "Change adds to what is there. Change by \u221210, twice, and 60 becomes 40."], [9.6, "Set throws the old number away. Set to 100, and it is 100."]]},
+  get:{len:12.4, say:[[0, "The chest keeps one number: Score is 3."], [3.8, "Get reads it, and hands over a copy."], [7.8, "Read it as often as you like. The chest still holds 3."]]},
+  cmp:{len:14.8, say:[[0, "The gate needs 3 coins, and the player has 2."], [3.8, "Compare asks: is 2 at least 3? False, so it stays shut."], [8.2, "One more coin, and it asks again. Now it is true."], [12.2, "The gate opens for the player."]]},
+  math:{len:14.2, say:[[0, "A normal hit takes 10 HP."], [3.2, "This one is a critical hit: double the damage."], [6.6, "Maths takes 10 and 2, and works out 20."], [10.8, "The next hit takes 20."]]},
+  clamp:{len:15.4, say:[[0, "The player has 80 HP, and the most they can have is 100."], [4.8, "A medkit adds 50, and 130 is too much."], [8.4, "Clamp pulls it back to 100."], [11, "It works at the bottom too. HP can never fall below 0."]]},
+  list:{len:15.6, say:[[0, "One backpack, and many things to carry. That is a list."], [4, "Each new item goes on the end, in the order it was picked up."], [10.6, "Three items in one variable. It can keep growing as the game runs."]]},
+  repeat:{len:14.6, say:[[0, "The player needs five crates, so that is five blocks, all the same."], [4.6, "Repeat runs one block five times, and counts as it goes."], [10.6, "Want ten crates? Change one number."]]},
+  valid:{len:17, say:[[0, "The turret keeps a reference to its target, so it can aim."], [4.8, "The enemy is gone. Now the reference points at nothing."], [8.8, "Use it anyway, and the game stops with an error."], [12.4, "So ask first: is it there? Only fire if the answer is true."]]},
+  target:{len:15.4, say:[[0, "Remove object. But which one? There are three coins here."], [4.2, "A Target pin says which. Wire in the middle coin."], [8.4, "The signal arrives, and only that coin goes."], [11.4, "Wire in another reference, and the same block removes another coin."]]},
+  param:{len:16.4, say:[[0, "One function, called Heal. It has one input: Amount."], [4, "A small medkit calls it, and hands over 10."], [8.2, "A big medkit calls the same function with 50."], [11.8, "The caller chooses the number. The function does the same job each time."]]},
+  ret:{len:15.4, say:[[0, "The gate needs to know how many coins there are."], [3.8, "It calls Count coins, and waits for the answer."], [7.6, "The function counts, and hands back 3."], [10.6, "That is the return value. The gate can use it straight away."]]},
+  damage:{len:15.6, say:[[0, "Two enemies, made from the same design."], [3, "Each one keeps its own values: size, speed and damage."], [7, "The small one hits first. The rule reads its Damage: 10."], [11.2, "Then the big one. Same rule, but its Damage is 40."]]},
+  cooldown:{len:15.8, say:[[0, "Press F as fast as you can. Every press is a shot."], [5, "Now there is a cooldown. One press fires."], [8.2, "These presses come too soon, so they do nothing."], [11.8, "Time is up. Ready is true, so the next press fires."]]},
+  enum:{len:14.6, say:[[0, "What is this guard doing? It could only be one of three things."], [4.6, "An enum is a list: Patrol, Chase, Attack."], [8, "The variable always holds exactly one of them."], [11, "It cannot be misspelt, because you choose from the list."]]},
+  switch:{len:15, say:[[0, "A Switch looks at one value, with a way out for each answer."], [4.8, "The room is 2, so the signal takes route 2."], [8.6, "Now it is 3: route 3."], [11.4, "One Switch does the job of a row of Branches."]]},
+  normal:{len:17.4, say:[[0, "Two robots with the same speed. One goes straight, and one goes diagonally."], [4.8, "Right 1 and down 1 makes an arrow 1.4 long, so the diagonal robot is 40% faster. A famous bug."], [12.6, "Normalise makes every arrow 1 long. Now it is a fair race."]]},
+  savefile:{len:16, say:[[0, "The best score so far is 7."], [2.6, "Save number writes it to a file, outside the game."], [7, "The game is closed. Every variable is gone."], [11, "Open it again. Score is back to 0, but Best is still 7."]]},
+  dialogue:{len:15.6, say:[[0, "The player walks up, and the shopkeeper asks a question."], [4.4, "There are two answers, and each has its own way out."], [8.6, "The player picks Yes: pay 5 coins, and get the potion."], [12.8, "No would have run different blocks."]]},
+  chance:{len:14.8, say:[[0, "Each crate has a 25% chance of holding a medkit."], [3.6, "They are rolled one at a time, and no crate knows about the others."], [9, "Two this time. The average is 1 in 4."], [12.2, "Next time: maybe none, or maybe four."]]},
+  tween:{len:15, say:[[0, "Two ways to move a crate."], [2.8, "Set position puts it there at once."], [5.6, "Glide takes its time, and goes through every place in between."], [10.6, "The signal waits, and only carries on when the crate arrives."]]},
+  slowmo:{len:14.8, say:[[0, "At normal speed, there is no time to move."], [3.6, "Set game speed to 0.3, and everything slows down."], [7.6, "Now there is time to step out of the way."], [11.8, "Back to 1, and the game carries on."]]},
+  held:{len:14.6, say:[[0, "Player presses Space is an event. It fires once."], [3.6, "The key is still down, but it only jumped once."], [7.2, "Is Q held? keeps asking. It is true while the key is down."], [11.8, "Let go, and it is false."]]},
+  room:{len:15.4, say:[[0, "The player walks to the exit, and Go to room 2 runs."], [6.6, "Room 1 is cleared away, and room 2 is built from its drawing."], [11.6, "The Score came along, so it is still 12."]]},
+  mood:{len:16.4, say:[[0, "One room, and one set of rules."], [3.6, "In bright light, with calm music, it feels safe."], [7.8, "Turn the light down and change the music. What do you expect now?"], [12.4, "No rule has changed. Only the feeling has."]]},
+  feel:{len:15.6, say:[[0, "The enemy takes 25 damage. Nothing shows it, and nothing is heard."], [5, "The numbers are right. It feels weak."], [7.8, "Now add a sound, a flash and a small shake."], [11.4, "It is still 25 damage. This time you can feel it."]]},
+  sound:{len:18.6, say:[[0, "A sound tells the player that something worked, even if they look away."], [5.4, "Change the pitch a little each time, and it never gets boring."], [9.8, "A sound can have a place. Walk closer, and it gets louder."], [14.2, "Walk away, and it fades. Players find things with their ears."]]},
+  noise:{len:17, say:[[0, "A wall is in the way. The guard cannot see the player."], [4.4, "The barrel falls. Everything inside this ring can hear it."], [8.6, "The guard is inside the ring, so it hears."], [11.8, "It goes to where the noise came from, not to where the player is."]]},
+  random:{len:13.2, say:[[0, "Random number, 1 to 6. Nobody knows what comes next."], [3.8, "It is 4 this time."], [6.4, "Run the block again for a new number: 2."], [9.6, "Need the same roll twice? Keep it in a variable."]]},
+  round:{len:13.6, say:[[0, "A Float can hold 2.7, but nobody has 2.7 lives."], [4, "Round to the nearest gives 3."], [7.6, "Round down always drops the part after the point."], [11, "Either way, the answer is an Integer."]]},
+  join:{len:12, say:[[0, "Some text, and a number that changes."], [3.4, "Join text puts them together into one piece of text."], [7.4, "Now it can go on the screen, or above the player's head."]]},
+  convert:{len:14.8, say:[[0, "Values can be turned into another type, but something may be lost."], [4.4, "3.7 becomes 3. The part after the point is gone."], [8.6, "The text \u201c12\u201d becomes the number 12."], [11.6, "\u201cten\u201d has no digits, so it becomes 0."]]}
+};
+/* What is heard in each film, 3D or drawn. See "sound for the films" for how to write one. */
+const CUES = {
+  position:[[3.8,"step",{to:6.6, every:.32}],[7.8,"step",{to:10, every:.32}],[12,"jump"],[13.1,"step",{loud:1.4}]],
+  object:[[3.9,"coin"],[4.8,"key"],[5.7,"wood",{loud:.7}],[6.6,"low",{loud:.7}],[7.5,"door"],[10,"magic",{loud:.8}]],
+  getc:[[.5,"plug",{to:1.9, every:.45, rise:.12}],[7.6,"click"],[8.5,"signal"],[12,"key"],[13.6,"hurt"]],
+  shot:[[1.6,"key"],[1.65,"appear"],[4.9,"laser"],[8.5,"hit"]],
+  push:[[1.7,"key"],[1.75,"whoosh"],[5.8,"key"],[5.85,"whoosh"],[8,"step",{to:9.1, every:.3}],[9.75,"key"],[9.8,"whoosh",{rate:1.2}],[10.25,"low"]],
+  sight:[[5.2,"signal"],[6.4,"wrong",{loud:.7}],[10.8,"step",{to:12.3, every:.32}],[12.4,"alarm",{loud:.8}],[14,"step",{to:16.1, every:.24, rate:.8}]],
+  area:[[3.6,"whoosh",{rate:.7}],[5.2,"tick",{to:6.5, every:.4, rise:.1}],[8.4,"boom"],[8.9,"hit",{to:12, every:1}]],
+  carry:[[4.4,"plug"],[7.8,"step",{to:11.5, every:.32}],[12.1,"unplug"],[12.6,"step"]],
+  instance:[[.2,"wood",{to:1, every:.35, loud:.6}],[2.7,"tick",{to:3.8, every:.5}],[7.4,"step",{to:9.2, every:.32}],[10,"coin",{to:10.5, every:.12, rise:.06, loud:.7}]],
+  dispatch:[[1.4,"hurt"],[1.7,"lose",{loud:.7}],[4.8,"signal",{rate:.75}],[9,"signal",{rate:.75}],[9.6,"unplug",{rate:.6}],[9.9,"gate"],[10.3,"power",{loud:.8}],[13.8,"tick"]],
+  chapter1:[[0,"tune:calm"],[2,"coin"],[3.4,"coin",{rate:1.12}],[4.8,"coin",{rate:1.25}],[6.4,"win"],[6.6,"magic",{to:7.9, every:.6, loud:.6}]],
+  chapter2:[[0,"tune:action"],[.2,"appear",{to:.7, every:.2, loud:.7}],[1.6,"laser",{to:3.7, every:1, loud:.8}],[2.05,"hit",{to:4.1, every:1, loud:.8}],[4,"appear",{to:4.6, every:.25, loud:.7}],[5,"laser",{to:7.1, every:1, loud:.8}],[5.45,"hit",{to:7.5, every:1, loud:.8}],[7.6,"win"]],
+  chapter3:[[0,"tune:boss"],[3,"laser"],[3.4,"hit"],[4.4,"laser"],[4.8,"hit"],[5,"whoosh"],[5.8,"laser"],[6.2,"hit"],[7.2,"laser"],[7.6,"hit"],[8.4,"boom"],[8.8,"jump"],[9.2,"win"]],
+  int:[[1.6,"coin",{to:3.7, every:1, rise:.06}],[5,"tick",{to:6.6, every:.3}],[7,"right"]],
+  float:[[1.2,"jump"],[3.4,"tick"],[7.7,"step",{loud:1.4}],[8,"tick",{to:9.1, every:.5, rise:.1}]],
+  bool:[[3.4,"tick"],[5.8,"gate"],[9.2,"gate",{rate:.85, loud:.9}],[10.4,"gate"]],
+  string:[[2.8,"plug"],[6.6,"appear",{loud:.6}],[7.4,"key",{to:9.2, every:.09, loud:.45}]],
+  set:[[5.4,"hurt"],[7.6,"hurt"],[11,"heal"]],
+  get:[[4.4,"signal"],[5.4,"plug"],[8.4,"signal"],[9.4,"plug"],[9.6,"signal"],[10.6,"plug"]],
+  cmp:[[.1,"step",{to:1.4, every:.32}],[4,"signal"],[5,"wrong"],[7.4,"coin"],[8.4,"signal"],[8.7,"right"],[11.4,"gate"],[12.5,"step",{to:14.5, every:.32}]],
+  math:[[1.4,"hit"],[3.8,"plug"],[6.8,"signal"],[7.4,"right",{loud:.8}],[11.4,"hit",{rate:.75, loud:1.2}]],
+  clamp:[[5,"heal"],[5.8,"error"],[8.2,"plug"],[9,"right"],[11.6,"hurt"],[13.9,"right"]],
+  list:[[5,"power",{to:9.7, every:2.3, loud:.7}],[5.5,"plug",{to:10.2, every:2.3}]],
+  repeat:[[5,"wood",{to:9.1, every:1, rise:.05, loud:.8}],[10.7,"click"],[11.6,"wood",{to:12.8, every:.28, rise:.05, loud:.7}]],
+  valid:[[1,"buzz",{loud:.5}],[5,"gone"],[9,"error"],[9.05,"lose",{loud:.5}],[13,"signal"],[13.8,"right"]],
+  target:[[5,"plug"],[8.2,"signal"],[8.8,"gone"],[11.8,"plug"],[12.8,"signal"],[13.4,"gone"]],
+  param:[[4.4,"signal"],[5.8,"heal"],[8.8,"signal",{rate:1.12}],[10.2,"heal",{rate:1.15}]],
+  ret:[[3.9,"signal"],[4.6,"tick",{to:6.1, every:.7, rise:.12, loud:1.4}],[7.8,"signal",{rate:1.25}],[8.6,"right",{loud:.8}],[10.8,"gate"],[11.6,"step",{to:13.9, every:.32}]],
+  damage:[[3.2,"tick",{to:5.3, every:1}],[8,"hit"],[12,"hit",{rate:.65, loud:1.3}],[12.05,"low",{loud:.8}]],
+  cooldown:[[1,"laser",{to:3.5, every:.4, loud:.7}],[6.4,"laser"],[8.8,"unplug",{to:10.3, every:.7}],[12.4,"right",{loud:.7}],[13,"laser"]],
+  enum:[[.4,"step",{to:4.8, every:.5}],[5.6,"what"],[6,"step",{to:8.5, every:.26}],[9,"hit"],[11,"right",{loud:.6}],[11.4,"step",{to:14, every:.5}]],
+  switch:[[4.6,"signal"],[5.8,"signal",{rate:1.25}],[6.6,"right",{loud:.7}],[8.4,"signal"],[9.6,"signal",{rate:1.5}],[10.4,"right",{loud:.7}]],
+  normal:[[4,"step",{to:7.9, every:.28}],[8,"wrong"],[12.6,"step",{to:16.5, every:.28}],[16.6,"right"]],
+  savefile:[[.6,"jump"],[1.3,"coin"],[4.4,"key"],[4.6,"plug"],[5.6,"right",{loud:.7}],[7.8,"unplug",{rate:.6}],[10.8,"power",{loud:.7}],[11.7,"right"]],
+  dialogue:[[.1,"step",{to:2.1, every:.32}],[2.4,"what",{loud:.8}],[8.6,"click"],[9.6,"coin",{to:10.1, every:.12, loud:.6}],[10.7,"power"]],
+  chance:[[4,"wood",{to:9, every:.7, loud:.8}],[5.5,"heal"],[7.6,"heal"]],
+  tween:[[3.4,"appear",{rate:1.4}],[6.6,"gate",{to:9.8, every:1.05, loud:.6}],[11,"low",{loud:.7}],[11.3,"signal"]],
+  slowmo:[[1,"laser"],[2.3,"hurt"],[3.8,"whoosh",{rate:.4}],[5.8,"laser",{rate:.35}],[8.4,"step",{to:9.7, every:.4, rate:.6}],[11.8,"whoosh",{rate:1.2}]],
+  held:[[1.8,"key"],[1.85,"jump"],[2.9,"step"],[6.4,"unplug",{loud:.7}],[8,"key"],[8.05,"step",{to:10.8, every:.22}],[11.7,"unplug",{loud:.7}]],
+  room:[[.4,"step",{to:5.6, every:.34}],[7,"room"],[7.9,"low",{to:8.9, every:.24, loud:.4, rise:.08}],[8.9,"coin",{loud:.6}],[9.1,"coin",{loud:.6, rate:1.1}]],
+  mood:[[3.8,"tune:calm"],[7.8,"tune:spooky"],[7.85,"low",{loud:.7}]],
+  feel:[[8.2,"hit",{to:10.7, every:1.2, loud:1.2}],[8.2,"low",{to:10.7, every:1.2, loud:.8}]],
+  sound:[[.6,"step",{to:5.4, every:.36, loud:.7}],[6,"coin",{rate:.9}],[7,"coin"],[8,"coin",{rate:1.1}],[10.2,"buzz",{loud:.45, pan:.6}],[10.8,"buzz",{loud:.6, pan:.5}],[11.4,"buzz",{loud:.8, pan:.4}],[12,"buzz",{loud:1, pan:.3}],[12.6,"buzz",{to:13.3, every:.6, loud:1.2}],[13.8,"buzz",{loud:1, pan:.2}],[14.4,"buzz",{loud:.75, pan:.4}],[15,"buzz",{loud:.55, pan:.5}],[15.6,"buzz",{loud:.4, pan:.6}],[16.2,"buzz",{loud:.28, pan:.7}],[16.8,"buzz",{loud:.2, pan:.7}],[17.4,"buzz",{loud:.14, pan:.7}]],
+  noise:[[4.9,"wood",{loud:1.4}],[4.95,"low"],[5.4,"step",{to:8.5, every:.4, loud:.5}],[8.4,"what"],[8.8,"step",{to:12.9, every:.42, rate:.8}],[13.1,"wrong",{loud:.5}]],
+  random:[[2.4,"tick",{to:3.6, every:.12}],[3.7,"right"],[6.6,"tick",{to:7.8, every:.12}],[7.9,"right"],[10,"plug"]],
+  round:[[4.4,"signal"],[5,"right",{loud:.7}],[8.2,"signal"],[8.9,"right",{loud:.7, rate:.9}],[10.8,"plug"]],
+  join:[[3.6,"whoosh",{loud:.6}],[4.6,"plug"],[7.6,"appear"],[7.8,"jump"]],
+  convert:[[3.6,"signal"],[4.8,"plug"],[8.2,"signal"],[9.6,"plug"],[11.4,"signal"],[12.6,"error"]],
+  variable:[[2.4,"whoosh",{rate:1.4, loud:.6}],[3.6,"hit"],[4,"plug"]],
+  exec:[[2,"key"],[3,"signal"],[4.5,"jump"],[5.5,"signal",{rate:1.12}],[6.7,"appear",{rate:.8}],[6.75,"jump",{rate:.6}]],
+  event:[[.2,"step",{to:2.4, every:.34}],[2.6,"coin"],[3.1,"signal"],[3.9,"plug"],[5.6,"step",{to:7.7, every:.34}]],
+  branch:[[2,"key"],[2.6,"signal"],[4.4,"door"],[5.8,"key"],[6.4,"signal",{rate:.84}],[8.2,"wrong"]],
+  loop:[[1.6,"signal",{to:7.1, every:1.8, rise:.06}],[2.5,"plug",{to:8, every:1.8, rise:.1}],[9,"right"]],
+  change:[[1.4,"power",{loud:.7}],[2.8,"plug"],[4,"what",{loud:.7}],[4.8,"right",{loud:.7}],[6.8,"gate"],[7.2,"unplug"],[9.2,"tick"]],
+  pick:[[2,"tick",{to:3.9, every:.2}],[4.4,"unplug"],[6,"tick",{to:8.4, every:.2}],[8.6,"right"],[9,"room"]],
+  index:[[.2,"tick"],[2.6,"click"],[4.2,"click",{rate:1.12}],[6,"click",{rate:1.25}],[6.6,"wrong"],[8.4,"whoosh",{loud:.6}],[9.2,"right"]],
+  remainder:[[2,"tick",{to:6.5, every:.18}],[5.68,"signal",{rate:1.5}],[6.6,"right"]],
+  wait:[[.1,"laser"],[.9,"signal"],[2,"tick",{to:5.9, every:.5}],[6,"signal",{rate:1.12}],[7,"right"]],
+  tick:[[2,"door"],[3,"tick",{to:5.9, every:.125, loud:.5}]],
+  comp:[[2.8,"plug"],[5,"plug",{rate:1.12}],[6.2,"low",{loud:.7}],[8,"plug",{rate:1.25}],[8.4,"whoosh",{to:10.6, every:1.05, loud:.35}]],
+  ref:[[2.4,"jump",{loud:.7}],[3.2,"hurt",{loud:.6}],[4,"signal"],[6.4,"hurt"]],
+  func:[[2,"signal"],[3.6,"hurt"],[4.9,"signal",{rate:.84}],[6.8,"signal"],[8.4,"hurt",{rate:.75, loud:1.2}],[9.7,"signal",{rate:.84}]],
+  delta:[[2,"step",{to:4.9, every:.25}],[5.1,"wrong"],[8,"step",{to:10.9, every:.25}],[11,"right"]],
+  state:[[3.2,"what"],[3.4,"alarm",{loud:.6}],[3.7,"step",{to:6.5, every:.26}],[7.4,"unplug"],[7.6,"step",{to:9.4, every:.42}]],
+  search:[[2,"signal"],[2.8,"plug"],[4.4,"signal",{rate:1.12}],[5.2,"plug",{rate:1.2}],[6.8,"signal",{rate:1.25}],[7.7,"unplug"],[9.2,"right"]],
+  klass:[[2,"appear",{to:3.1, every:.5, rise:.1}],[4.6,"click"],[5,"magic",{loud:.7}],[7.4,"hit"]],
+  self:[[2,"laser",{loud:.7}],[3.2,"hit"],[6,"laser",{loud:.7}],[7.2,"hit"]],
+  logic:[[2,"click"],[2.3,"right",{loud:.6}],[5,"click"],[5.3,"right",{loud:.8}],[8,"unplug"],[8.3,"wrong",{loud:.6}],[10,"click"]],
+  spawn:[[.02,"appear",{to:2.2, every:.7, loud:.7}],[3.6,"what",{loud:.7}],[5.4,"appear",{to:8.8, every:1.1, rise:.1}],[10,"right"]],
+  trigger:[[.4,"step",{to:2.7, every:.34}],[2,"magic",{loud:.8}],[3,"tick",{to:8.1, every:1, loud:1.4}],[8.5,"step",{to:9.9, every:.34}],[10,"unplug"]],
+  vec:[[2.6,"whoosh",{loud:.4}],[4,"tick"],[4.2,"whoosh",{loud:.4, rate:.8}],[5.4,"tick"],[6,"whoosh",{rate:1.2, loud:.7}],[7.4,"right"]],
+  iface:[[2,"laser",{loud:.7}],[3,"wood"],[4.8,"laser",{loud:.7}],[5.8,"boom"],[7.6,"laser",{loud:.7}],[8.6,"hit"],[8.7,"growl",{loud:.6}]]
 };
 
 const FILMS = {

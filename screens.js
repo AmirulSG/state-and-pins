@@ -93,7 +93,7 @@ function renderTop() {
     const o = levelOpen(i), d = S.l[i].solved;
     return `<li><button data-l="${i}" class="${d ? "done" : ""}" ${o ? "" : "disabled"} ${S.at === "level" && S.level === i ? 'aria-current="page"' : ""} title="${esc(l.title)}" aria-label="Level ${i + 1}: ${esc(l.title)}${d ? ", solved" : o ? "" : ", locked"}">${i + 1}</button></li>`;
   }).join("")}${CHAPTERS.map((c, k) => k === S.chap ? "" : `<li class="chap"><button data-chap="${k}" title="Chapter ${k + 1}: ${c.name}" aria-label="Show chapter ${k + 1}: ${c.name}">${c.from + 1}\u2013${c.to}</button></li>`).join("")}</ol></nav><nav class="navs" aria-label="Play, make and test"><button class="btn" id="arcBtn" ${cur("arcade")}>Arcade</button><button class="btn" id="bugBtn" ${cur("bug")}>Bug lab</button><button class="btn" id="gameBtn" ${cur("game")} ${gameOpen() ? "" : 'disabled aria-label="My Game, opens after level 8" title="Opens after level 8"'}>My Game</button><button class="btn" id="testBtn" ${cur("test")} ${testOpen() || testOpen(2) ? "" : `disabled aria-label="Test, opens after level ${CH1}" title="Opens after level ${CH1}"`}>Test</button></nav>
-  <div class="end"><button class="btn" id="guideBtn">Block guide</button><button class="btn" id="themeBtn" aria-pressed="${dark()}">Dark mode</button><button class="btn" id="sumBtn">My summary</button></div>`;
+  <div class="end"><button class="btn" id="guideBtn">Block guide</button><button class="btn" id="themeBtn" aria-pressed="${dark()}">Dark mode</button>${sndBtn()}<button class="btn" id="sumBtn">My summary</button></div>`;
   $("#guideBtn").onclick = () => openGuide();
   $("#themeBtn").onclick = () => { S.theme = dark() ? "light" : "dark"; save(); setTheme(); if (S.at === "home" && show3) { if ($("[data-hat]")) drawHats(); show3.paint(); } };
   $("#homeBtn").onclick = () => { go("home"); $("#homeBtn").focus({preventScroll:true}); tapMenu(); };
@@ -157,7 +157,7 @@ function renderHome() {
   $(".mm").onkeydown = e => { const l = $$("[data-m]:not(:disabled)"), at = l.indexOf(document.activeElement), d = {ArrowDown:1, ArrowUp:-1}[e.key]; if (d) { e.preventDefault(); l[(at + d + l.length) % l.length].focus(); } };
   $$("[data-lv]").forEach(b => b.onclick = () => go(+b.dataset.lv));
   $$("[data-tr]").forEach(b => b.onclick = () => openTrailer(+b.dataset.tr));
-  $$("[data-hat]").forEach(b => b.onclick = () => { S.hat = b.dataset.hat || null; save(); $$("[data-hat]").forEach(x => x.setAttribute("aria-pressed", x === b)); beep([[520, 780, 0, .09]]); });
+  $$("[data-hat]").forEach(b => b.onclick = () => { S.hat = b.dataset.hat || null; save(); $$("[data-hat]").forEach(x => x.setAttribute("aria-pressed", x === b)); sfx("appear"); });
   drawHats(); homeStage();
 }
 
@@ -182,7 +182,7 @@ function celebrate(title, id) {
   d.className = "cheer"; d.onclose = () => { if (back && back.isConnected) back.focus({preventScroll:true}); else main.focus({preventScroll:true}); if (S.at === "game") drawGame(); };
   $("#popYes").onclick = () => { S.hat = h.id; save(); d.close(); }; $("#popNo").onclick = () => d.close();
   if (S.at === "game" && world) still($("#cv"), world, {look:G().cfg.look, view:G().cfg.view});   // leaves a picture behind while the 3D canvas is borrowed
-  d.showModal(); clearFx(); get3D().reset(); beep([[523,523,0,.12],[659,659,.1,.12],[784,784,.2,.12],[1047,1047,.3,.3]], "triangle");
+  d.showModal(); clearFx(); get3D().reset(); sfx("tada");
   if (!calm.matches) for (let i = 0; i < 90; i++) FX.bits.push({x:150 + Math.random() * 180, y:90 - Math.random() * 120, y0:120 + Math.random() * 70, vx:(Math.random() - .5) * 60, vy:-20 - Math.random() * 60, t:.8 + Math.random() * 1.6, c:[k.coin, k.enemy, "#3ddbd9", "#7aa7ff", "#ff86d6"][i % 5]});
   let was = performance.now(); const loop = t => {
     if (!d.open || !$("#pv")) return; const dt = Math.min(.05, Math.max(0, (t - was) / 1000)), p = w.player; was = t;
@@ -298,7 +298,7 @@ function renderBug() {
 }
 function blame(id) {
   const b = BUGS[S.bug]; stopRun();
-  if (!id || b.at.includes(id)) { D.found = true; blamed = null; save(); renderBug(); $("#play").focus({preventScroll:true}); if (id) beep([[660,660,0,.09],[880,880,.09,.14]], "triangle"); return; }
+  if (!id || b.at.includes(id)) { D.found = true; blamed = null; save(); renderBug(); $("#play").focus({preventScroll:true}); if (id) sfx("right"); return; }
   if (!D.miss.includes(id)) D.miss.push(id); blamed = id; save(); refresh();
 }
 /* Hides which block failed. A crash still names the block that was running, as a real error message does. */
@@ -397,7 +397,7 @@ function renderWork() {
   const lock = () => { if (p.hints) { $("#wkHints").hidden = !planned(); $("#wkLock").hidden = planned(); } }; lock();
   $("#wkPlan").oninput = ev => { w.plan = ev.target.value; save(); lock(); }; $("#wkNote").oninput = ev => { w.note = ev.target.value; save(); };
   const done = () => $("#wkDone").textContent = x.test.every((_, i) => st.t[i]) ? "Every check passed. You have built this in a real engine." : ""; done();
-  ["s", "t"].forEach(k => $$(`[data-${k}]`, $(".proj")).forEach(c => c.onchange = () => { st[k][c.dataset[k]] = c.checked; save(); if (k === "t") { done(); if ($("#wkDone").textContent) beep([[523,523,0,.09],[659,659,.09,.09],[784,784,.18,.18]], "triangle"); } }));
+  ["s", "t"].forEach(k => $$(`[data-${k}]`, $(".proj")).forEach(c => c.onchange = () => { st[k][c.dataset[k]] = c.checked; save(); if (k === "t") { done(); if ($("#wkDone").textContent) sfx("tada"); } }));
   const shut = () => files.forEach((f, i) => { const b = $(`[data-copy="${i}"]`); b.disabled = !right(f.at, f.to); b.textContent = b.disabled ? "Fill the gaps to copy" : "Copy"; }); shut();
   $$("[data-copy]").forEach(b => b.onclick = async () => { const f = files[b.dataset.copy]; b.nextElementSibling.textContent = await copyText(f.c.replace(/\{\{(.+?)\}\}/g, (_, g) => g.split("::")[0].split("|")[0])) ? "Copied." : "Your browser blocked copying. Select the code and press Ctrl+C."; });
   $$("[data-g]").forEach(g => g.onchange = () => { if (g.value === "") delete st.g[g.dataset.g]; else st.g[g.dataset.g] = +g.value; g.classList.remove("no", "yes"); save(); shut(); });
@@ -451,7 +451,7 @@ function renderJam() {
       <p class="note">${S.kept ? "You already have two games, so this one builds on the game you have open. You can swap games on the My Game screen." : "An empty game does not delete the one you have. You can swap back on the My Game screen."}</p>` : '<p class="note">My Game opens after level 8. Until then, plan your game on paper: what triggers each rule, what it checks, and what it changes.</p><div class="bar"><button class="btn" id="jamAll">Draw three new cards</button></div>'}
       <h2 class="mt">A plan that works</h2><ol class="route jamr"><li><b>5 min</b><span>Say your idea in one sentence. If you cannot, make it smaller.</span></li><li><b>Half way</b><span>Have something that can be played, even if it is ugly.</span></li><li><b>Then</b><span>Watch somebody play it. Do not explain anything.</span></li><li><b>Last</b><span>Change the one thing that confused them most. Stop adding.</span></li></ol>`
       : '<div class="bar"><button class="btn main" id="jamAll">Draw three cards</button></div>'}</div>`;
-  $("#jamAll").onclick = () => { S.jam = {used:{}, on:false, note:""}; JAMS.forEach(([k]) => S.jam[k] = pickCard(k, S.jam)); save(); renderJam(); beep([[392,523,0,.08],[523,659,.09,.08],[659,784,.18,.1]], "triangle"); const s = $("[data-swap]"); if (s) s.focus({preventScroll:true}); };
+  $("#jamAll").onclick = () => { S.jam = {used:{}, on:false, note:""}; JAMS.forEach(([k]) => S.jam[k] = pickCard(k, S.jam)); save(); renderJam(); sfx("power"); const s = $("[data-swap]"); if (s) s.focus({preventScroll:true}); };
   $$("[data-swap]").forEach(b => b.onclick = () => { const k = b.dataset.swap; j[k] = pickCard(k, j, j[k]); j.used[k] = true; save(); renderJam(); });
   const start = fresh => { if (fresh) { S.kept = S.game; S.game = blankGame(); } j.on = true; S.gameIntro = true; go("game"); };
   if ($("#jamNew")) $("#jamNew").onclick = () => start(true); if ($("#jamOld")) $("#jamOld").onclick = () => start(false);
@@ -561,7 +561,7 @@ function startClock(mins) {
   clearInterval(clockTick); const el = $("#clock"); if (!mins) { el.hidden = true; return; }
   clockEnd = Date.now() + mins * 60000; el.hidden = false; el.classList.remove("up");
   el.innerHTML = '<b role="timer" aria-label="Time left"></b><button class="btn" id="clockAdd">1 more minute</button><button class="btn" id="clockOff">Stop</button>';
-  const draw = () => { const s = Math.max(0, Math.ceil((clockEnd - Date.now()) / 1000)), up = !s; $("b", el).textContent = up ? "Time is up" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; if (up && !el.classList.contains("up")) beep([[660,660,0,.2],[660,660,.3,.2],[880,880,.6,.4]], "triangle"); el.classList.toggle("up", up); };
+  const draw = () => { const s = Math.max(0, Math.ceil((clockEnd - Date.now()) / 1000)), up = !s; $("b", el).textContent = up ? "Time is up" : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; if (up && !el.classList.contains("up")) sfx("win"); el.classList.toggle("up", up); };
   draw(); clockTick = setInterval(draw, 250); $("#clockOff").onclick = () => startClock(0); $("#clockAdd").onclick = () => { clockEnd = Math.max(clockEnd, Date.now()) + 60000; draw(); };
 }
 /* Three quick presses of Main menu show or hide the lecturer controls. */
@@ -613,7 +613,7 @@ function askHtml(k, order) {
 function bindAsk(k, el, done) {
   const x = LESSONS[k]; let tries = 0;
   $$("[data-a]", el).forEach(b => b.onclick = () => {
-    const i = +b.dataset.a, ok = i === x.ask[2]; if (!tries++) { S.asks[k] = {ok, at:Date.now()}; save(); }   // the first answer is what the warm-up goes by
+    const i = +b.dataset.a, ok = i === x.ask[2]; sfx(ok ? "right" : "wrong"); if (!tries++) { S.asks[k] = {ok, at:Date.now()}; save(); }   // the first answer is what the warm-up goes by
     $$("[data-a]", el).forEach(o => { o.classList.toggle("yes", ok && o === b); if (o === b && !ok) o.classList.add("tried"); });
     $(".fb", el).innerHTML = `<b>${ok ? "Yes." : "Not quite."}</b> ${esc(ok ? x.ask[3] : (x.no && x.no[i]) || "Have another go.")}`;
     if (ok && done) { done(tries === 1); done = null; }
@@ -625,9 +625,10 @@ function lessonHtml(k, head) {
     ${head === "h2" ? "" : known ? `<p class="eng"><b>In Unreal:</b> ${esc(x.ue)}<br><b>In Unity:</b> ${esc(x.cs)}</p>` : `<p class="note">Solve level ${x.lv + 1} to see what Unreal and Unity call it.</p>`}</div>
     ${x.demo ? `<section class="demo" aria-label="${FILMS[k] || CLIPS[k] ? "Watch, then try it" : "Try it"}">${FILMS[k] || CLIPS[k] ? `<div class="views" role="group" aria-label="Show"><button data-dv="film" aria-pressed="true">Watch</button><button data-dv="try" aria-pressed="false">Try it</button></div>${filmHtml(k)}<div class="try" hidden>` : '<h3>Try it</h3><div class="try">'}<div class="ctl"></div><div class="out" aria-live="polite"></div></div></section>` : ""}${x.ask ? askHtml(k) : ""}</div>`;
 }
-const filmHtml = k => `<div class="film">${CLIPS[k] ? `<video src="clips/${k}.mp4" muted playsinline preload="metadata" width="960" height="540" aria-hidden="true"></video>` : '<svg class="scene" viewBox="0 0 300 128" aria-hidden="true"></svg>'}<p class="cap" aria-live="polite"></p><div class="fbar"><button class="btn main" data-fp>Play</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Move through the animation"><button class="btn" data-ft hidden>Try it yourself</button></div></div>`;
+const filmHtml = k => `<div class="film">${CLIPS[k] ? `<video src="clips/${k}.mp4" muted playsinline preload="${/^chapter/.test(k) ? "auto" : "metadata"}" width="960" height="540" aria-hidden="true"></video>` : '<svg class="scene" viewBox="0 0 300 128" aria-hidden="true"></svg>'}<p class="cap" aria-live="polite"></p><div class="fbar"><button class="btn main" data-fp>Play</button><input type="range" min="0" max="100" step="1" value="0" aria-label="Move through the animation">${sndBtn()}<button class="btn" data-ft hidden>Try it yourself</button></div></div>`;
 /* The same controls for a 3D film. gone runs if the file is not there. Returns a function that stops it. */
-function bindClip(f, el, gone) {
+function bindClip(k, el, gone) {
+  const f = CLIPS[k], box = $(".film .film", el) || $(".film", el); let heard = -.01, want = false;
   const v = $("video", el), cap = $(".cap", el), btn = $("[data-fp]", el), bar = $(".fbar input", el), more = $("[data-ft]", el), stops = f.say.map((_, i) => (f.say[i + 1] ? f.say[i + 1][0] : f.len) - .1); let said = -1;
   const over = () => v.ended || v.currentTime >= f.len - .2;
   const draw = () => {
@@ -635,23 +636,32 @@ function bindClip(f, el, gone) {
     bar.value = Math.round(t / f.len * 100); bar.setAttribute("aria-valuetext", `${i + 1} of ${f.say.length}: ${f.say[i][1]}`);
     btn.textContent = !v.paused && !v.ended ? "Pause" : over() ? "Watch again" : calm.matches ? t > .1 ? "Next" : "Start" : t > .1 ? "Carry on" : "Play"; if (more) more.hidden = !over();
   };
-  const tick = () => { if (!v.isConnected) return v.pause(); draw(); if (!v.paused && !v.ended) requestAnimationFrame(tick); };
+  const busy = () => box.classList.toggle("loading", want && !v.error && v.readyState < 3);   // the picture stays empty until enough of the file has arrived, so say so
+  const tick = () => { if (!v.isConnected || !el.isConnected) { v.pause(); return quietAll(); } draw(); if (v.currentTime !== heard) { playCues(k, heard, v.currentTime); heard = v.currentTime; } if (!v.paused && !v.ended) requestAnimationFrame(tick); };
   btn.onclick = () => {
     if (!v.paused && !v.ended) return v.pause();
     if (calm.matches) { v.currentTime = over() ? 0 : stops.find(q => q > v.currentTime + .05) || stops[stops.length - 1]; return; }
     if (over()) v.currentTime = 0;
-    v.play().catch(() => {});
+    want = true; busy(); v.play().catch(() => { want = false; busy(); draw(); });
   };
-  v.onplay = tick; v.onpause = v.onended = v.onseeked = draw; v.onclick = () => btn.click(); v.onerror = gone;
+  const rest = () => { quietAll(); draw(); };
+  v.onplay = () => { heard = v.currentTime || -.01; tick(); }; v.onpause = v.onended = rest; v.onseeked = () => { heard = v.currentTime || -.01; draw(); }; v.onclick = () => btn.click(); v.onerror = () => { want = false; busy(); gone(); };
+  v.onwaiting = v.onplaying = v.oncanplay = v.onloadeddata = busy;
   bar.oninput = () => { v.pause(); v.currentTime = Math.min(f.len - .05, bar.value / 100 * f.len); };
-  draw(); return () => v.pause();
+  draw(); drawMute(); return () => { v.pause(); quietAll(); };
 }
 /* The trailer for a chapter, from the main menu. */
 function openTrailer(ci) {
-  const d = $("#clip"), f = CLIPS["chapter" + (ci + 1)];
-  d.innerHTML = `<div class="film"><div class="dhead"><h2 id="clipH">Chapter ${ci + 1}: ${esc(CHAPTERS[ci].name)}</h2><button class="btn" id="clipX">Close</button></div>${filmHtml("chapter" + (ci + 1))}</div>`;
-  const stop = bindClip(f, d, () => { $("video", d).remove(); $(".fbar", d).remove(); $(".cap", d).textContent = CHAPTERS[ci].is + " The film for it is in the clips folder, which is not next to this page."; });
-  $("#clipX").onclick = () => d.close(); d.onclose = () => { stop(); d.innerHTML = ""; const b = $(`[data-tr="${ci}"]`); if (b) b.focus(); }; d.showModal(); $("[data-fp]", d).focus(); if (!calm.matches) $("[data-fp]", d).click();
+  const d = $("#clip"), k = "chapter" + (ci + 1); let stop = () => {}, tries = 0;
+  const show = () => {
+    d.innerHTML = `<div class="film"><div class="dhead"><h2 id="clipH">Chapter ${ci + 1}: ${esc(CHAPTERS[ci].name)}</h2><button class="btn" id="clipX">Close</button></div>${filmHtml(k)}</div>`;
+    $("#clipX").onclick = () => d.close();
+    stop = bindClip(k, d, () => {
+      if (!d.open) return; if (!tries++) { show(); return setTimeout(() => { if (d.open && $("[data-fp]", d)) $("[data-fp]", d).click(); }, 400); }   // a slow or busy network often manages it the second time
+      stop(); $("video", d).remove(); $(".fbar", d).innerHTML = '<button class="btn main" id="clipAgain">Try again</button>'; $(".cap", d).textContent = CHAPTERS[ci].is + " The film for it did not load. It is kept in the clips folder, which has to be next to this page."; $("#clipAgain").onclick = () => { tries = 0; show(); $("[data-fp]", d).focus(); $("[data-fp]", d).click(); }; $("#clipAgain").focus();
+    });
+  };
+  show(); d.onclose = () => { stop(); d.innerHTML = ""; const b = $(`[data-tr="${ci}"]`); if (b) b.focus(); }; d.showModal(); $("[data-fp]", d).focus(); if (!calm.matches) $("[data-fp]", d).click();
 }
 /* Plays a film inside el. With reduced motion switched on, each press shows the next still picture instead. */
 function bindFilm(k, el) {
@@ -661,18 +671,18 @@ function bindFilm(k, el) {
     const i = f.say.filter(c => t >= c[0]).length - 1; if (i !== said) { said = i; seen = 0; cap.textContent = f.say[i][1]; } bar.setAttribute("aria-valuetext", `${i + 1} of ${f.say.length}: ${f.say[i][1]}`);
     const end = t >= f.len - .06; btn.textContent = on ? "Pause" : end ? "Watch again" : calm.matches ? t ? "Next" : "Start" : t ? "Carry on" : "Play"; $("[data-ft]", el).hidden = !end;
   };
-  const tick = now => { if (!on) return; if (!svg.isConnected) { on = false; return; } const d = Math.max(0, Math.min(.1, (now - last) / 1000)), end = f.say[said + 1] ? f.say[said + 1][0] : f.len; last = now; seen += d; t = t + d < end || seen >= read[said] ? Math.min(f.len, t + d) : end - .001;   // wait on the last picture until the caption can be read
-    if (t >= f.len) on = false; draw(); if (on) requestAnimationFrame(tick); };
+  const tick = now => { if (!on) return; if (!svg.isConnected) { on = false; return quietAll(); } const was = t || -.01; const d = Math.max(0, Math.min(.1, (now - last) / 1000)), end = f.say[said + 1] ? f.say[said + 1][0] : f.len; last = now; seen += d; t = t + d < end || seen >= read[said] ? Math.min(f.len, t + d) : end - .001;   // wait on the last picture until the caption can be read
+    playCues(k, was, t); if (t >= f.len) { on = false; quietAll(); } draw(); if (on) requestAnimationFrame(tick); };
   btn.onclick = () => {
-    if (on) { on = false; return draw(); }
+    if (on) { on = false; quietAll(); return draw(); }
     if (t >= f.len - .06) t = 0;
     else if (calm.matches) t = stops.find(q => q > t + .01) || f.len;
     if (calm.matches) return draw();
     on = true; last = performance.now(); draw(); requestAnimationFrame(tick);
   };
   bar.oninput = () => { on = false; t = bar.value / 100 * f.len; draw(); };
-  const view = v => { on = false; draw(); showView(el, v); };
-  bindViews(el, view); draw();
+  const view = v => { on = false; quietAll(); draw(); showView(el, v); };
+  bindViews(el, view); draw(); drawMute();
 }
 const showView = (el, v) => { $$("[data-dv]", el).forEach(b => b.setAttribute("aria-pressed", b.dataset.dv === v)); $(".film", el).hidden = v !== "film"; $(".try", el).hidden = v === "film"; };
 const bindViews = (el, view) => { $$("[data-dv]", el).forEach(b => b.onclick = () => view(b.dataset.dv)); $("[data-ft]", el).onclick = () => { view("try"); $('[data-dv="try"]', el).focus(); }; };
@@ -680,7 +690,7 @@ function bindLesson(k, el) {
   const x = LESSONS[k]; if (x.ask) bindAsk(k, el);
   if (!x.demo) return;
   if (FILMS[k]) bindFilm(k, el);
-  else if (CLIPS[k]) { const stop = bindClip(CLIPS[k], el, () => { showView(el, "try"); $(".views", el).remove(); }); bindViews(el, v => { stop(); showView(el, v); }); }
+  else if (CLIPS[k]) { const stop = bindClip(k, el, () => { showView(el, "try"); $(".views", el).remove(); }); bindViews(el, v => { stop(); showView(el, v); }); }
   const s = clone(x.demo.s), out = $(".out", el), draw = () => out.innerHTML = x.demo.view(s), uid = "c" + el.id;
   $(".ctl", el).innerHTML = x.demo.ctl.map(([t, a, label, ...o], i) => {
     const id = `${uid}-${k}-${i}`, l = `<label for="${id}">${esc(label || "")}</label>`;
@@ -691,7 +701,7 @@ function bindLesson(k, el) {
   }).join("");
   $$("[data-i]", el).forEach(c => {
     const [t, a, fn, ...o] = x.demo.ctl[+c.dataset.i];
-    if (t === "do") c.onclick = () => { fn(s); draw(); };
+    if (t === "do") c.onclick = () => { fn(s, el); draw(); };
     else if (t === "flip") c.onclick = () => { s[a] = !s[a]; c.setAttribute("aria-checked", s[a]); if (o[0]) o[0](s); draw(); };
     else if (t === "pick") c.onchange = () => { s[a] = c.value; draw(); };
     else c.oninput = () => { if (t === "text") s[a] = c.value; else { if (c.value === "" || isNaN(c.value)) return; let v = Math.max(o[0], Math.min(o[1], +c.value)); if (!o[2]) v = Math.round(v); s[a] = v; if (o[3]) o[3](s); } draw(); };
@@ -792,10 +802,10 @@ function connect(a, b) {
   if (A.n === B.n) return say("", "A block cannot be wired to itself.", "Choose a pin on a different block, or press Escape to cancel.");
   if ((F.type === "exec") !== (T.type === "exec")) return say("", "Those two pins do different jobs.", "Event flow pins (arrows) say when something happens. Data pins carry a value. Join an arrow to an arrow, or data to data.");
   D.wires = D.wires.filter(w => { const [x, y] = w.split(">"); return !(F.type === "exec" ? x === f : y === t); });
-  D.wires.push(f + ">" + t);
+  D.wires.push(f + ">" + t); sfx("plug", {rate:F.type === "exec" ? 1 : 1.25});
   picked = null; edited();
 }
-function unwire(ref) { D.wires = D.wires.filter(w => !w.split(">").includes(ref)); picked = null; edited(); const b = $(`[data-p="${ref}"]`); if (b) b.focus(); }
+function unwire(ref) { sfx("unplug"); D.wires = D.wires.filter(w => !w.split(">").includes(ref)); picked = null; edited(); const b = $(`[data-p="${ref}"]`); if (b) b.focus(); }
 
 function startDrag(e) {
   if (e.button) return;
@@ -1014,7 +1024,8 @@ function drawMatch(d, heads) {
   $("#mCheck").onclick = () => {
     if (!Object.keys(mt.at).length) { mt.note = "Put at least one line on a row first."; return again("#mCheck"); }
     Object.keys(mt.at).forEach(i => { if (mt.at[i] === +i) mt.ok[i] = true; else delete mt.at[i]; });
-    const good = Object.keys(mt.ok).length; if (good === n) { beep([[660,660,0,.09],[880,880,.09,.14]], "triangle"); return finish("done"); }
+    const good = Object.keys(mt.ok).length; if (good === n) { sfx("tada"); return finish("done"); }
+    sfx(good ? "plug" : "wrong");
     mt.hold = null; mt.note = `${good} of ${n} match so far. The others are back in the list. Look for a name that appears on both sides.`; again("#mCheck");
   };
 }
@@ -1085,7 +1096,8 @@ function drawState(cur) {
 const atEnd = () => sim && pos >= sim.steps.length - 1;
 function advance() {
   if (!sim || atEnd()) { picked = null; sim = L.type === "parts" ? simulateParts(L, D.parts) : simulate(L, D.wires, D.ops); if (S.at === "bug" && !D.found) veil(sim); pos = -1; }
-  pos++;
+  pos++; const lit = sim.steps[pos];
+  if (atEnd()) sfx(sim.ok ? "right" : "wrong"); else if (lit && lit.node) sfx("signal", {rate:2 ** ([0,2,4,7,9][pos % 5] / 12 + Math.min(1, Math.floor(pos / 5))), loud:.7});   // each block sounds a little higher than the one before, so the order can be heard
   if (atEnd()) {
     clearInterval(timer); timer = null;
     if (S.at === "bug") {

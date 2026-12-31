@@ -250,7 +250,7 @@ function stopGame(stay) {   // stay: keep the large view open, to show the win o
   if (!stay) setBig(false);
   if (!playing) return;
   playing = false; if (!S.guest) setTimeout(() => { if (S.at !== "game" || S.guest || playing || gameErr || $("dialog[open]")) return; const was = mechNew; checkMechs(); if (mechNew !== was) refresh(); }, 400);
-  if (world) world.asking = null; showAsk(); tuneOn = null; checkTip(true); setPause(false, true); $("#gPause") && ($("#gPause").hidden = true); Object.keys(held).forEach(k => delete held[k]);
+  if (world) world.asking = null; showAsk(); quietAll(); checkTip(true); setPause(false, true); $("#gPause") && ($("#gPause").hidden = true); Object.keys(held).forEach(k => delete held[k]);
   if ($("#gPlay")) $("#gPlay").textContent = stay ? "Play again" : "Play";
   if ($("#gStage")) cover();
   if (!stay && $("#cv")) { FX.bits = []; drawGame(); }   // no half-finished "+1" left on the level
@@ -321,6 +321,8 @@ function flash(ev, ids) {
   if (G().tab !== ev) return;
   ["ev", ...ids].forEach(id => { const el = $(`[data-n="${id}"]`); if (!el) return; el.classList.add("active"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("active"), 450); });
 }
+/* Nothing should go on sounding in a tab that nobody is looking at. The game starts its loops again by itself. */
+addEventListener("visibilitychange", () => { if (document.hidden) quietAll(); });
 function gameTick(dt) {
   const dir = Object.values(held).reduce((a, [x, y]) => ({x:a.x + x, y:a.y + y}), {x:0, y:0});
   const hit = (pressed ? [["action", null]] : []).concat(fired ? [["fire", null]] : [], keyTaps.splice(0).flatMap(([k, up]) => G().cfg.funcs.filter(f => f.key === k && f.up === up && ownKey(f)).flatMap(f => f.of ? world.things.filter(t => t.k === f.of).map(t => [f.id, t]) : [[f.id, null]]))); pressed = fired = false;
@@ -328,10 +330,10 @@ function gameTick(dt) {
   world.marks.splice(0).forEach(([x, y]) => dust(x, y, LOOKS[G().cfg.look].coin, 4));
 }
 function frame(t) {
-  if (!playing || paused || S.at !== "game") return;
+  if (!playing || paused || S.at !== "game") return quietAll();
   const dt = Math.min(.25, Math.max(0, (t - last) / 1000)); stepFx(dt); last = t;
   for (let d = dt * world.rate; d > 1e-6 && playing && !world.asking; d -= .05) gameTick(Math.min(.05, d));   // a slow computer draws fewer frames, so it takes more steps in each one and a second stays a second
-  if (playing) playTune(world.tune, world.rate); drawGame(); drawHud();
+  if (playing) { playTune(world.tune, world.rate * world.tuneFast, world.tuneLoud, G().cfg.tune); playLoops(world); } drawGame(); drawHud();
   if (playing) requestAnimationFrame(frame);
 }
 const asksKey = k => Object.values(G().rules).some(r => r.nodes.some(n => n.b === "held" && r.ops[n.id] === k));   // a key that some Is a key held? block wants to know about
@@ -444,7 +446,7 @@ function homeStage() {
       const goal = w.things.filter(o => o.k === "coin").sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0], foe = enemies().find(e => Math.hypot(e.x - p.x, e.y - p.y) < 44);
       cx += (Math.max(80, Math.min(450, p.x)) - cx) * Math.min(1, dt * 3.2); const own = Object.values(keys); if (own.length) mine = 4; mine -= dt;   // it plays itself again four seconds after the last key
       if (foe && mine <= 0 && !p.z) { p.vz = 155; p.z = .01; }
-      moveWorld(w, dt, mine > 0 ? own.reduce((a, [x, y]) => ({x:a.x + x, y:a.y + y}), {x:0, y:0}) : goal ? {x:goal.x - p.x, y:goal.y - p.y} : {x:0, y:0}).forEach(([k, o]) => { if (k === "coin") { pop(o, LOOKS[homeLook()].coin); if (mine > 0) beep([[880,1320,0,.09]]); w.things = w.things.filter(q => q !== o); w.left--; w.score++; } });
+      moveWorld(w, dt, mine > 0 ? own.reduce((a, [x, y]) => ({x:a.x + x, y:a.y + y}), {x:0, y:0}) : goal ? {x:goal.x - p.x, y:goal.y - p.y} : {x:0, y:0}).forEach(([k, o]) => { if (k === "coin") { pop(o, LOOKS[homeLook()].coin); if (mine > 0) sfx("coin"); w.things = w.things.filter(q => q !== o); w.left--; w.score++; } });
       top(); stepFx(dt); paintIt();
     }
     requestAnimationFrame(tick);
@@ -481,7 +483,7 @@ function renderTest() {
   const {ready, right, lock} = QKIND[q.kind]($("#q"), v);
   $("#check").onclick = () => {
     const miss = ready(); if (miss) { $("#need").textContent = miss; return; }
-    const ok = right(); T().marks[i] = ok; lock(); $("#need").textContent = "";
+    const ok = right(); T().marks[i] = ok; lock(); sfx(ok ? "right" : "wrong"); $("#need").textContent = "";
     const box = $("#verdict"); box.hidden = false; box.className = "strip " + (ok ? "win" : "guide");
     box.innerHTML = `<div><b>${ok ? "Correct." : "Not this time."}</b><span>${esc(typeof q.why === "function" ? q.why(v) : q.why)}${ok ? "" : q.at ? " The Bug lab is good practice for this." : ` Level ${q.lv + 1} covers this.`}</span></div>`;
     const b = $("#check"); b.textContent = i === Q().length - 1 ? "See my results" : "Next question"; b.focus();
