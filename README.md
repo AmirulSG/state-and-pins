@@ -1,6 +1,6 @@
 # State & Pins
 
-**Learn the logic behind games by wiring blocks, watching them run, and building a small game of your own.**
+**Learn the logic behind games by wiring nodes, watching them run, and building a small game of your own.**
 
 [Open State & Pins](https://amirulsg.github.io/state-and-pins/). It is free, with nothing to install and no sign-up.
 
@@ -8,29 +8,41 @@
 
 State & Pins teaches programming logic to people who want to make games. It was made for Level 3 Games Development learners (age 16 and over) who are about to start Unreal Engine 5 Blueprints or Unity C#, and it works for anyone new to programming.
 
-Learners do not type code to begin with. They join blocks together, press Play, and see each value change. Once a rule works, they can read the same rule as a Blueprint and as Unity C#.
+Learners do not type code to begin with. They join nodes together, press Play, and see each value change. Once it works, they can read the same thing as a Blueprint and as Unity C#.
 
 ## What is inside
 
 | Part | What it does |
 | --- | --- |
 | **28 levels** | Each one is a game rule that is broken or missing. Learners read a short lesson, predict what will happen, build it, and then match it to Unreal and Unity. Early levels show each step, help fades as they go on, and every level ends with a harder question. |
-| **My Game** | An editor with over 100 kinds of block. Learners write the rules for a small 3D game, draw its rooms, and make their own objects, functions and variables. An Enum gives them a simple state machine. |
+| **My Game** | An editor that works like Unreal's Blueprints, with over 100 kinds of node and a plain sentence under each name. Learners program a small 3D game and draw its rooms. They make their own classes, each with its own components, events and functions. |
 | **Models, colours and sounds** | Optional tools inside My Game. Learners build a model from parts or bring in a `.glb`, `.obj` or `.stl` file, animate it with keys, mix their own colours, and make, record or bring in sounds. |
 | **Mechanics** | 16 things to build in My Game, such as a dash, a shop, a boss fight, and guards that can see or hear. Each has hints that open one at a time. |
-| **Block guide** | 75 short lessons on data types and blocks. Most have a film with sound, and something to try. An idea map shows how they connect. |
-| **Bug lab** | 10 broken games. Learners make the bug happen, find the block to blame, and fix it. |
+| **Node guide** | 75 short lessons on data types and nodes. Most have a film with sound, and something to try. An idea map shows how they connect. |
+| **Bug lab** | 10 broken games. Learners make the bug happen, find the node to blame, and fix it. |
 | **Arcade** | 10 finished games to play, then open up and change. |
 | **Tests** | One for each of the first two chapters. Learners predict, repair and wire things, as well as answering questions. |
 | **Take it further** | 7 projects for Unreal Engine 5 and Unity 6, "two ways to build it" questions, and a game jam. |
 
-![A solved level: blocks for a shopkeeper, joined by wires, next to the live game state](images/level.jpg)
+![A solved level: nodes for a shopkeeper, joined by wires, next to the live game state](images/level.jpg)
 
-![My Game: the rule for "An enemy hears a noise"](images/my-game.jpg)
+![My Game: the event that throws a disc when F is pressed](images/my-game.jpg)
+
+## The My Game editor
+
+It uses the names and the layout of Unreal Engine 5, so that Unreal looks familiar when learners move on.
+
+- **Classes.** Everything in a game is made from a class. Learners start from a ready-made one, copy one, or build their own.
+- **Components.** Static Mesh, Box Collision, Health and Damage can be added or removed. Character Movement walks about. Projectile Movement flies in the direction it was spawned, and can bounce, stop or slow down.
+- **Events.** These start on their own, such as Event BeginPlay, On Begin Overlap or a key press. Learners can add custom events.
+- **Functions.** These run when they are called. They can take inputs of any type.
+- **Variables.** These include arrays, references, and an Enum with a Switch for simple state machines.
+
+The first game is small on purpose. Everything extra waits behind a button that says More.
 
 ![The animation editor, with a robot that waves its arm](images/making.jpg)
 
-![Playing a game made in My Game, where taking a coin makes a noise that a guard hears](images/playing.jpg)
+![Playing a game made in My Game, where the player has just thrown a disc](images/playing.jpg)
 
 ## Ideas it covers
 
@@ -61,8 +73,8 @@ Plain HTML, CSS and JavaScript, with no libraries, no build step and no server. 
 | `index.html` | Notes for lecturers, and the order that the files load in |
 | `styles.css` | Colours, sizes and layout |
 | `levels.js` | Data types, pictures and the 28 levels |
-| `game-rules.js` | What each block does, the world of My Game, goals, arcade games and mechanics |
-| `engine-code.js` | How a rule turns into a Blueprint and into Unity C# |
+| `game-rules.js` | What each node does, the world of My Game, goals, arcade games and mechanics |
+| `engine-code.js` | How an event turns into a Blueprint and into Unity C# |
 | `lessons.js` | Lessons, films, test questions, bugs, engine projects and lesson plans |
 | `screens.js` | Saving, moving around, and most of the screens |
 | `my-game.js` | The My Game editor |

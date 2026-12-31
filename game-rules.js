@@ -27,7 +27,7 @@ function runner(L, wires, ops, st, emit) {
 
   const read = (n, pid) => {
     const p = n.ins.find(x => x.id === pid), w = W.find(x => x.t === n.id + "." + pid);
-    if (!w) halt(n.id + "." + pid, `${p.label} on ${n.title} has nothing wired to it. It needs ${TYPES[p.type].is} before this block can work.${p.tip ? " " + p.tip : ""}`);
+    if (!w) halt(n.id + "." + pid, `${p.label} on ${n.title} has nothing wired to it. It needs ${TYPES[p.type].is} before this node can work.${p.tip ? " " + p.tip : ""}`);
     const {n:sn, p:sp} = pinIn(L, w.f);
     if (!fits(sp.type, p.type)) {
       used.push(w.id);
@@ -35,7 +35,7 @@ function runner(L, wires, ops, st, emit) {
       halt(n.id + "." + pid, `${p.label} needs ${TYPES[p.type].is} (${TYPES[p.type].name}). ${sn.title} ${sn.kind === "value" ? "is" : "sends"} ${/^[IOE]/.test(TYPES[sp.type].name) ? "an" : "a"} ${TYPES[sp.type].name}. The data does not fit, so the game cannot use it.${p.fix || (L.edit && sp.type === "float" && p.type === "int" ? " Send it through Round first, which turns a Float into a whole number." : "")}`);
     }
     if (p.of && sp.of && p.of !== sp.of) { used.push(w.id); halt(n.id + "." + pid, `This needs a name from the list of ${p.of}, but the wire brings one from ${sp.of}. Two Enums are two different types, even when the same name is on both lists.`); }
-    if (++depth > 20) halt(n.id + "." + pid, "These data wires go round in a circle, so no block ever gets a value to start from. Trace them back and remove one.");
+    if (++depth > 20) halt(n.id + "." + pid, "These data wires go round in a circle, so no node ever gets a value to start from. Trace them back and remove one.");
     const v = r.seen[w.f] = compute(sn, sp);
     depth--;
     used.push(w.id);
@@ -53,9 +53,9 @@ function runner(L, wires, ops, st, emit) {
       const v = n.from(pid => read(n, pid), stop(n), st, {at:pid => numAt(n, pid), give:pid => wired(n, pid) ? read(n, pid) : pinVal(n, pid, ops), opt:ops[n.id], pid:p.id, wired:pid => wired(n, pid), halt:stop(n)});
       if (n.say) { r.vals[n.id] = v; push(n.id, n.say(v)); } return v;
     }
-    if (n.kind === "all") { if (!ops[n.id]) halt(n.id, "This block does not know what to collect. Choose one from its menu."); return st.things.filter(t => t.k === ops[n.id] && !t.spent); }
+    if (n.kind === "all") { if (!ops[n.id]) halt(n.id, "This node does not know which class to collect. Choose one from its menu."); return st.things.filter(t => t.k === ops[n.id] && !t.spent); }
     if (n.kind === "action") {
-      if (!r.made[n.id]) halt(n.id + "." + p.id, `${p.label} only holds something after ${n.title} has run. Send the event flow through that block first.`);
+      if (!r.made[n.id]) halt(n.id + "." + p.id, `${p.label} only holds something after ${n.title} has run. Send the event flow through that node first.`);
       return r.made[n.id];
     }
     if (n.kind === "get") return n.vid ? varOf(st, n.vid) : st[n.key];
@@ -73,26 +73,26 @@ function runner(L, wires, ops, st, emit) {
       push(n.id, `The joined text is ${show(t)}.`); return t;
     }
     if (n.kind === "logic") {
-      if (n.ins.length > 1 && !ops[n.id]) halt(n.id, "This block does not know which question to ask. Choose \"both are true\" or \"at least one is true\" from its menu.");
+      if (n.ins.length > 1 && !ops[n.id]) halt(n.id, "This node does not know which question to ask. Choose \"both are true\" or \"at least one is true\" from its menu.");
       const a = read(n, "a"), v = n.ins.length < 2 ? !a : ops[n.id] === "and" ? [a, read(n, "b")].every(Boolean) : [a, read(n, "b")].some(Boolean); r.vals[n.id] = v;
       push(n.id, `${n.title}: the answer is ${v}.`); return v;
     }
     if (n.kind === "loop") {
-      if (!(n.id in r.item)) halt(n.id + "." + p.id, p.label + " only holds something while the loop is running. This block asked for it after the loop had finished.");
+      if (!(n.id in r.item)) halt(n.id + "." + p.id, p.label + " only holds something while the loop is running. This node asked for it after the loop had finished.");
       return p.id === "i" ? r.item[n.id + ".i"] : r.item[n.id];
     }
     if (n.kind === "getc") {
       const want = n.want || ops[n.id], a = read(n, "a");
-      if (!want) halt(n.id, "This block does not know which component to look for. Choose one from its menu.");
-      if (!a) halt(n.id + ".a", "There is no object here to look inside. The wire is giving this block nothing.");
-      if (a.kind === "comp") halt(n.id + ".a", `Get component searches inside a whole object, but it was given the ${a.label}. Give it the object that owns the component.`);
+      if (!want) halt(n.id, "This node does not know which component to look for. Choose one from its menu.");
+      if (!a) halt(n.id + ".a", `There is no ${L.edit ? "actor" : "object"} here to look inside. The wire is giving this node nothing.`);
+      if (a.kind === "comp") halt(n.id + ".a", L.edit ? `${n.title} searches inside a whole actor, but it was given the ${a.label}. Give it the actor that owns the component.` : `Get component searches inside a whole object, but it was given the ${a.label}. Give it the object that owns the component.`);
       const v = a.comps[want] || null;
-      push(n.id, v ? `The ${a.label} has a ${want} component.` : `The ${a.label} has no ${want} component, so this gives back nothing.`);
+      const word = L.edit ? COMP[want] || want : want; push(n.id, v ? `The ${a.label} has a ${word} component.` : `The ${a.label} has no ${word} component, so this gives back nothing.`);
       return v;
     }
     if (n.kind === "valid") {
       const a = read(n, "a"), o = a && (a.owner || a), v = a != null && !(L.edit && o.kind === "actor" && o !== st.player && !st.things.includes(o)); r.vals[n.id] = v;   // an object that has left the game does not count
-      push(n.id, `Is it there? The answer is ${v}.`);
+      push(n.id, `${L.edit ? n.title : "Is it there?"}${L.edit ? ":" : ""} The answer is ${v}.`);
       return v;
     }
     const a = n.key ? st[n.key] : read(n, "a"), b = n.two ? read(n, "b") : n.text != null ? textIn(n) : numIn(n), op = n.op || (n.ops && ops[n.id] in n.ops ? ops[n.id] : "");
@@ -110,8 +110,8 @@ function runner(L, wires, ops, st, emit) {
     run(nodeIn(L, w.t.split(".")[0]), w.id);
   };
   const run = (n, via) => {
-    if (++count > 60) halt(n.id, "The signal keeps coming back to this block and never finishes. Look for a wire that leads backwards.");
-    if (++work.n > 3000) halt(n.id, "This rule is trying to do thousands of things at once. Lower the number on a loop, or use fewer loops inside each other.");
+    if (++count > 60) halt(n.id, "The signal keeps coming back to this node and never finishes. Look for a wire that leads backwards.");
+    if (++work.n > 3000) halt(n.id, "This event is trying to do thousands of things at once. Lower the number on a loop, or use fewer loops inside each other.");
     r.visited.push(n.id);
     const done = msg => { used.push(via); push(n.id, msg); };
     if (n.kind === "branch") {
@@ -130,7 +130,7 @@ function runner(L, wires, ops, st, emit) {
       fire(n, "done");
     } else if (n.kind === "repeat") {
       const times = Math.max(0, Math.min(20, numIn(n)));
-      done(`Repeat ${times} times.`);
+      done(L.edit ? `The loop body will run ${times} times.` : `Repeat ${times} times.`);
       const base = count;
       for (let i = 0; i < times; i++) { count = base; fire(n, "body"); }
       fire(n, "done");
@@ -140,7 +140,7 @@ function runner(L, wires, ops, st, emit) {
       fire(n, to);
     } else if (n.kind === "wait") {   // the signal is parked here until enough time has gone by, then resume() carries on from the same block
       const secs = Math.max(n.go ? .05 : 0, n.num ? numIn(n) : read(n, "n")), list = st.later || (st.later = []);
-      if (r.args) halt(n.id, "A function has to finish straight away, so it cannot wait. Put the Wait in the rule that calls it, after the Call block.");
+      if (r.args) halt(n.id, "A function has to finish straight away, so it cannot wait. Put the Wait in the rule that calls it, after the Call node.");
       if (list.some(x => x.id === n.id && x.key === L.key && x.self === st.self)) return done(n.go ? `${n.title} has not finished yet, so the new signal is ignored.` : "This Wait is still counting, so the new signal is ignored.");
       const told = n.go && n.go(st, pid => read(n, pid), {at:pid => numAt(n, pid), halt:stop(n), secs});   // go: a block that starts something and then waits for it, such as Glide to
       list.push(Object.assign({id:n.id, key:L.key, at:Math.round(((st.clock || 0) + secs) * 1000) / 1000}, n.keep && n.keep(st, r)));
@@ -168,7 +168,7 @@ function runner(L, wires, ops, st, emit) {
       list.forEach(id => { const f = nodeIn(L, id); push(f.id, `${f.title}.`); fire(f, "out"); });
     } else if (n.kind === "call") {
       const f = nodeIn(L, n.fn), arg = {}; n.ins.slice(1).forEach(p => arg[p.id] = read(n, p.id));
-      if (r.args) halt(n.id, `${f.title} is calling itself from the inside, so it would never finish. Keep the Call blocks outside the function.`);
+      if (r.args) halt(n.id, `${f.title} is calling itself from the inside, so it would never finish. Keep the Call nodes outside the function.`);
       done(`The call hands over ${n.ins.slice(1).map(p => `${p.label} = ${show(arg[p.id])}`).join(" and ")}.`);
       r.sent[n.id] = r.args = arg; push(f.id, `${f.title} starts.`); fire(f, "out");
       r.args = null; push(n.id, `${f.title} has finished, so the signal goes back to the call.`); fire(n, "out");
@@ -229,19 +229,24 @@ const LOOKS = {
    also the kind (k) of every one in the level. So ob1 is the class, and each thing whose k is "ob1" is an instance of it.
    comps lists the components it starts with. count is how many land at random. In a drawn room, ob1 is the letter A, ob2 is B, and so on.
    The rules of an object are in rules as "ob1_touch" and so on (see OB_EVENTS), and its functions are in cfg.funcs with of:"ob1". */
-const MAX_OBJS = 8, PARTS = ["Mesh","Collider","Movement","Health","Damage"], MINDS = {chase:"chase the player", wander:"wander around", still:"stand still", flee:"run away", patrol:"walk back and forth", guard:"stand guard, and chase if the player comes near", follow:"follow the player, but keep a little way back", search:"go to the last noise it heard", ahead:"go straight ahead"};
-const SHAPES = {crate:"Crate", barrel:"Barrel", chest:"Chest", spikes:"Spikes", pad:"Pad", turret:"Turret", bolt:"Lightning bolt", person:"Person", gem:"Gem", orb:"Orb", coin:"Coin", enemy:"Spiky ball", medkit:"Medkit", key:"Key", door:"Door", wall:"Wall"};
+/* COMP: what each component is called on the screen. Saved games use the short names. A class has Movement or Projectile, and never both. */
+const COMP = {Mesh:"Static Mesh", Collider:"Box Collision", Movement:"Character Movement", Projectile:"Projectile Movement", Health:"Health", Damage:"Damage"};
+/* Projectile Movement: dir is where it flies when it is spawned, hit is what a wall does to it, keep is its bounciness, drag is its friction, and life is its life span in seconds, where 0 means for ever. */
+const FLY = {dir:{front:"Forward, the way its spawner faces", at:"Towards the player", away:"Away from the player", right:"Right", down:"Down", left:"Left", up:"Up", any:"A random direction"}, hit:{bounce:"It bounces", stop:"It stops", gone:"It is destroyed"}};
+const MAX_OBJS = 8, PARTS = ["Mesh","Collider","Movement","Projectile","Health","Damage"], MINDS = {chase:"chase the player", wander:"wander around", still:"stand still", flee:"run away", patrol:"walk back and forth", guard:"stand guard, and chase if the player comes near", follow:"follow the player, but keep a little way back", search:"go to the last noise it heard", ahead:"go straight ahead"};
+const SHAPES = {crate:"Crate", barrel:"Barrel", chest:"Chest", spikes:"Spikes", pad:"Pad", turret:"Turret", bolt:"Lightning bolt", person:"Person", gem:"Gem", orb:"Orb", disc:"Disc", coin:"Coin", enemy:"Spiky ball", medkit:"Medkit", key:"Key", door:"Door", wall:"Wall"};
 const COLOURS = ["red","orange","yellow","green","blue","purple","white"], has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const isOb = k => /^ob[1-8]$/.test(k), objsOf = cfg => (cfg && cfg.objs) || [], objOf = (cfg, id) => objsOf(cfg).find(o => o.id === id);
 const markOf = id => String.fromCharCode(64 + +id[2]), obOf = m => /^[A-H]$/.test(m) ? "ob" + (m.charCodeAt(0) - 64) : null;
-const kindName = (cfg, k) => isOb(k) ? (objOf(cfg, k) || {name:"Object"}).name : LABEL[k];
+const kindName = (cfg, k) => isOb(k) ? (objOf(cfg, k) || {name:"Actor"}).name : LABEL[k];
 function cleanOb(o, had) {
   if (!o || typeof o !== "object" || typeof o.id !== "string" || !isOb(o.id) || had.length >= MAX_OBJS || had.some(x => x.id === o.id)) return null;
   const num = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v / step) * step)) : def, one = (k, list, def) => typeof k === "string" && has(list, k) ? k : def;
+  const comps = PARTS.filter(p => Array.isArray(o.comps) && o.comps.includes(p) && !(p === "Movement" && o.comps.includes("Projectile"))), flies = comps.includes("Projectile"), y = o.fly && typeof o.fly === "object" ? o.fly : {};
   const model = o.model ? cleanModel(o.model) : null, anims = o.anims ? cleanAnims(o.anims, model) : [];
-  return {id:o.id, name:obName(had, typeof o.name === "string" && o.name.trim() || "My object"), shape:o.shape === "own" && model ? "own" : one(o.shape, SHAPES, "orb"), tint:COLOURS.includes(o.tint) || /^m[1-8]$/.test(o.tint) ? o.tint : "", size:num(o.size, .5, 4, 1, .5),
-    comps:PARTS.filter(p => Array.isArray(o.comps) && o.comps.includes(p)), solid:o.solid === true, speed:num(o.speed, 0, 12, 2, .5), mind:one(o.mind, MINDS, "wander"), hp:num(o.hp, 1, 1000, 30, 1), damage:num(o.damage, 0, 1000, 10, 1),
-    against:o.against === "enemy" ? "enemy" : "player", count:num(o.count, 0, 10, 0, 1), ...(model ? {model} : {}), ...(anims.length ? {anims} : {})};
+  return {id:o.id, name:obName(had, typeof o.name === "string" && o.name.trim() || "My class"), shape:o.shape === "own" && model ? "own" : one(o.shape, SHAPES, "orb"), tint:COLOURS.includes(o.tint) || /^m[1-8]$/.test(o.tint) ? o.tint : "", size:num(o.size, .5, 4, 1, .5),
+    comps, solid:o.solid === true, speed:num(o.speed, 0, flies ? 20 : 12, 2, .5), mind:one(o.mind, MINDS, "wander"), hp:num(o.hp, 1, 1000, 30, 1), damage:num(o.damage, 0, 1000, 10, 1),
+    against:o.against === "enemy" ? "enemy" : "player", count:num(o.count, 0, 10, 0, 1), ...(flies ? {fly:{dir:one(y.dir, FLY.dir, "front"), hit:one(y.hit, FLY.hit, "bounce"), keep:Math.round(num(y.keep, 0, 1, 1, .1) * 10) / 10, drag:Math.round(num(y.drag, 0, 5, 0, .1) * 10) / 10, life:num(y.life, 0, 30, 3, .5)}} : {}), ...(model ? {model} : {}), ...(anims.length ? {anims} : {})};
 }
 const cleanObs = list => (Array.isArray(list) ? list : []).reduce((all, o) => { const c = cleanOb(o, all); return c ? all.concat(c) : all; }, []);
 /* A name that no other object has. Coin, Enemy and so on are taken, because the menus list them too. */
@@ -264,12 +269,15 @@ function thing(k, x, y, cfg) {
   const o = isOb(k) ? objOf(cfg, k) : null, names = o ? o.comps : ["Mesh","Collider"].concat(EXTRA[k] || []), label = o ? o.name : LABEL[k];
   const t = {kind:"actor", k, x, y, z:0, vz:0, label, vx:0, vy:0, fx:1, fy:0, kx:0, ky:0, touching:false, size:1, mind:null, tint:null,
     get damage() { const c = this.comps.Damage; return c ? c.on ? c.amount : 0 : null; }, set damage(v) { if (this.comps.Damage) this.comps.Damage.amount = v; }, say:"", sayT:0, top:20, w:80, d:80, no:1,   // w, d and no are for trigger boxes. fx and fy: the way it faces. kx and ky: a push that is still sliding
-    comps:Object.fromEntries(names.map(n => [n, Object.assign({kind:"comp", name:n, label:`${n} component on the ${label}`, on:true}, n === "Movement" ? {speed:o ? o.speed : k === "shot" ? 9 : 2} : n === "Health" ? {hp:o ? o.hp : k === "enemy" ? 20 : 100} : n === "Damage" ? {amount:o ? o.damage : 10} : {})]))};
+    comps:Object.fromEntries(names.map(n => [n, Object.assign({kind:"comp", name:n, label:`${COMP[k === "shot" && n === "Movement" ? "Projectile" : n]} component on the ${label}`, on:true}, n === "Movement" || n === "Projectile" ? {speed:o ? o.speed : k === "shot" ? 9 : 2} : n === "Health" ? {hp:o ? o.hp : k === "enemy" ? 20 : 100} : n === "Damage" ? {amount:o ? o.damage : 10} : {})]))};
   /* side: whose shots it fires, and whose it ignores. paint: its colour in the design. block: the player cannot walk through it. */
-  if (o) Object.assign(t, {own:true, uid:++lastUid, shape:o.shape, tint:o.shape === "own" ? null : o.tint || null, paint:o.shape === "own" ? null : o.tint || null, ...(o.shape === "own" ? {model:o.model} : {}), ...((o.anims || []).some(a => Object.keys(a.keys).length) ? {anims:o.anims, anim:null} : {}), size:o.size, mind:o.mind, top:o.hp, fx:0, fy:1, block:o.solid && names.includes("Collider"), side:!names.includes("Damage") ? "" : o.against === "player" ? "them" : "us"});
+  if (k === "shot") Object.defineProperty(t.comps, "Projectile", {value:t.comps.Movement});   // a shot flies, so it answers to both names
+  if (o) Object.assign(t, {own:true, uid:++lastUid, ...(o.fly ? {fly:o.fly} : {}), shape:o.shape, tint:o.shape === "own" ? null : o.tint || null, paint:o.shape === "own" ? null : o.tint || null, ...(o.shape === "own" ? {model:o.model} : {}), ...((o.anims || []).some(a => Object.keys(a.keys).length) ? {anims:o.anims, anim:null} : {}), size:o.size, mind:o.mind, top:o.hp, fx:0, fy:1, block:o.solid && names.includes("Collider"), side:!names.includes("Damage") ? "" : o.against === "player" ? "them" : "us"});
   Object.values(t.comps).forEach(c => Object.defineProperty(c, "owner", {value:t}));   // hidden, so saving and copying never go in circles
   return t;
 }
+/* The way an object faces, in degrees. 0 is right, 90 is down, 180 is left and 270 is up, which is how Unreal counts it from above. */
+const turnOf = o => (Math.round(Math.atan2(o.fy, o.fx) * 1800 / Math.PI) / 10 + 360) % 360, turnTo = (o, deg) => { const a = deg * Math.PI / 180; o.fx = Math.cos(a); o.fy = Math.sin(a); o.sent = o.turned = true; };   // sent: its first direction has been decided
 const isOn = (t, c) => !!t.comps[c] && t.comps[c].on, low = t => t.own ? t.label : t.label.toLowerCase(), sizeOf = t => t.own ? 14 : SIZE[t.k];   // low: its name in the middle of a sentence. sizeOf: how close counts as touching
 const kindWord = k => k === "zone" ? "trigger box" : LABEL[k].toLowerCase();
 /* Walls and doors block the way for as long as their Collider is on, and so do solid objects that learners make. */
@@ -324,16 +332,18 @@ function enterRoom(w, n) {
   objsOf(c).forEach(o => { for (let i = 0; i < o.count; i++) spawn(w, o.id); });
   (c.boxes || []).forEach((b, i) => { if ((b.room || 1) !== n) return; const t = thing("zone", b.x * SQ, b.y * SQ); Object.assign(t, {w:b.w * SQ, d:b.d * SQ, no:i + 1, label:"Trigger box " + (i + 1)}); t.comps.Mesh.on = b.show; w.things.push(t); });
 }
+/* A projectile starts on top of whatever spawned it, so the two ignore each other until they are apart. After that, it can come back and hit. */
+const leaving = (t, o) => !!t.fly && t.from === o && !t.clear;
 /* Moves a round object in small steps, so nothing fast can jump through a wall, and slides it along any wall it meets.
    Gives back the way the wall pushed it, or null. m keeps it that far from the edge of the floor. */
 function travel(w, t, dx, dy, r, m) {
-  const n = w.solid.length ? Math.ceil(Math.hypot(dx, dy) / 10) || 1 : 1, lim = (v, z) => Math.max(m, Math.min(z - m, v)); let hit = null;
+  const n = w.solid.length ? Math.ceil(Math.hypot(dx, dy) / 10) || 1 : 1, lim = (v, z) => Math.max(m, Math.min(z - m, v)); let hit = null; w.bump = null;   // bump: the solid thing that it met
   for (let i = 0; i < n; i++) {
     t.x = lim(t.x + dx / n, ARENA.w); t.y = lim(t.y + dy / n, ARENA.h);
-    w.solid.filter(s => s !== t && Math.abs(s.x - t.x) < 40 * s.size + 20 && Math.abs(s.y - t.y) < 40 * s.size + 20).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y)).forEach(s => {   // nearest first, so a row of walls feels smooth
+    w.solid.filter(s => s !== t && !leaving(t, s) && Math.abs(s.x - t.x) < 40 * s.size + 20 && Math.abs(s.y - t.y) < 40 * s.size + 20).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y)).forEach(s => {   // nearest first, so a row of walls feels smooth
       const h = SQ / 2 * s.size, x = Math.max(s.x - h, Math.min(s.x + h, t.x)), y = Math.max(s.y - h, Math.min(s.y + h, t.y)), a = t.x - x, b = t.y - y, d = Math.hypot(a, b); if (d >= r) return;
-      if (d > .001) { t.x = x + a / d * r; t.y = y + b / d * r; hit = [a / d, b / d]; return; }
-      const [ox, oy] = [[s.x - h - r - t.x, 0], [s.x + h + r - t.x, 0], [0, s.y - h - r - t.y], [0, s.y + h + r - t.y]].sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]))[0]; t.x += ox; t.y += oy; hit = [Math.sign(ox), Math.sign(oy)];   // it was put inside a wall
+      if (d > .001) { t.x = x + a / d * r; t.y = y + b / d * r; hit = [a / d, b / d]; w.bump = s; return; }
+      const [ox, oy] = [[s.x - h - r - t.x, 0], [s.x + h + r - t.x, 0], [0, s.y - h - r - t.y], [0, s.y + h + r - t.y]].sort((p, q) => Math.abs(p[0] + p[1]) - Math.abs(q[0] + q[1]))[0]; t.x += ox; t.y += oy; hit = [Math.sign(ox), Math.sign(oy)]; w.bump = s;   // it was put inside a wall
     });
   }
   return hit;
@@ -383,6 +393,20 @@ const WAYS = {
   ahead(w, t) { const [a, b] = facing(t); return {x:t.x + a * 400, y:t.y + b * 400}; },
   search(w, t) { const g = t.heardAt; return !g || Math.hypot(g.x - t.x, g.y - t.y) < 9 ? STAY : headFor(w, t, g); }
 };
+/* One step of Projectile Movement. Gives back true if it flew into something solid, or into the edge of the room. */
+function flyOn(w, t, dt) {
+  const f = t.fly, c = t.comps.Projectile, p = w.player, go = {right:0, down:90, left:180, up:270}[f.dir];
+  if (!t.sent) {
+    const x = p.x - t.x, y = p.y - t.y; if (go != null) turnTo(t, go); else if (f.dir === "any") [t.fx, t.fy] = [t.vx, t.vy]; else if (f.dir !== "front" && Math.hypot(x, y) > 1) turnTo(t, Math.atan2(y, x) * 180 / Math.PI + (f.dir === "away" ? 180 : 0)); t.sent = true;
+  }
+  t.age = (t.age || 0) + dt; if (f.life && t.age >= f.life) { t.spent = true; return false; }
+  const [a, b] = facing(t), v = c.speed * 36 * dt, r = t.block ? 19 : Math.min(17, 12 * t.size), n = travel(w, t, a * v, b * v, r, r); let x = a, y = b, hit = false;
+  for (const [i, j] of [n, t.x <= r && [1, 0], t.x >= ARENA.w - r && [-1, 0], t.y <= r && [0, 1], t.y >= ARENA.h - r && [0, -1]].filter(Boolean)) { const q = x * i + y * j; if (q < -.001) { hit = true; x -= 2 * q * i; y -= 2 * q * j; } }
+  if (hit && v > 0) { if (f.hit === "gone") t.spent = true; else if (f.hit === "stop") c.speed = 0; else { t.fx = x; t.fy = y; c.speed *= f.keep; } }
+  if (f.drag) c.speed *= Math.exp(-f.drag * dt); if ((f.drag || f.keep < 1) && c.speed < .2) c.speed = 0;
+  const o = t.from; if (o && !t.clear && Math.hypot(o.x - t.x, o.y - t.y) > 14 * t.size + 12 * o.size + (t.block || o.block ? 14 : 4)) t.clear = true;
+  return hit && v > 0;
+}
 /* Moves everything, then reports which events happened, each as [event, object, shot]. An event of a learner's object is [event, that object, whatever touched it]. */
 function moveWorld(w, dt, dir) {
   const on = isOn, p = w.player, uses = {}, used = k => k in uses ? uses[k] : uses[k] = !w.game || isUsed(w.game, k), edge = t => 14 * Math.max(1, t.size), wide = t => Math.min(17, 12 * t.size), out = [];
@@ -405,6 +429,8 @@ function moveWorld(w, dt, dir) {
     if (t.heldBy) carry(w, t);
     if (t.kx || t.ky) { const f = Math.exp(-7 * dt), g = (1 - f) / 7; travel(w, t, t.kx * g, t.ky * g, t.block ? 19 : t === p || t.k === "enemy" || t.own ? wide(t) : 10, edge(t)); t.kx *= f; t.ky *= f; if (Math.hypot(t.kx, t.ky) < 6) t.kx = t.ky = 0; }
   });
+  const meets = (t, e) => t.block && e.block ? Math.max(Math.abs(e.x - t.x), Math.abs(e.y - t.y)) < SQ / 2 * (t.size + e.size) + 2.5 : t.block ? gapTo(t, SQ * t.size, SQ * t.size, e) < wide(e) + 2.5 : e.block ? gapTo(e, SQ * e.size, SQ * e.size, t) < wide(t) + 2.5 : Math.hypot(e.x - t.x, e.y - t.y) < 14 * t.size + 13 * e.size && Math.abs(e.z - t.z) < 18 * t.size;
+  const walls = (t, hit) => { if (!t.own) return; if (hit && (t.fly || !t.bumped) && used(t.k + "_wall")) out.push([t.k + "_wall", t, w.bump]); t.bumped = hit; };
   w.things.forEach(t => {
     if (t.k === "shot") {
       const x = t.x, y = t.y, v = on(t, "Movement") ? t.comps.Movement.speed * 36 * dt : 0; t.x += t.fx * v; t.y += t.fy * v; t.life -= dt;
@@ -415,31 +441,40 @@ function moveWorld(w, dt, dir) {
       if (hit) { t.spent = true; if (!hit.own) out.push(hit === p ? ["ouch", t] : ["shot", hit, t]); else { w.marks.push([x, y]); if (!hit.side || hit.side !== side) out.push([hit.k + "_hit", hit, t]); } } return;
     }
     if (t.k === "wall") return;
+    if (t.fly && on(t, "Projectile") && !t.gl && !t.heldBy) { walls(t, flyOn(w, t, dt)); if (t.spent) return; }
     if ((t.k === "enemy" || t.own) && on(t, "Movement") && !t.gl && !t.heldBy) {
       const v = t.comps.Movement.speed * 36 * dt, mind = t.mind || (w.chase ? "chase" : "wander"), m = t.block ? 20 * t.size : edge(t), wd = t.block ? 19 : wide(t), to = mind === "chase" ? chaseTo(w, t) : mind === "flee" ? {x:2 * t.x - p.x, y:2 * t.y - p.y} : has(WAYS, mind) ? WAYS[mind](w, t) : null;
       if (to && to.stay) { /* it is where it wants to be */ }
-      else if (to) { const l = Math.hypot(to.x - t.x, to.y - t.y) || 1; if (l > 4) { t.fx = (to.x - t.x) / l; t.fy = (to.y - t.y) / l; const bump = travel(w, t, t.fx * v * .8, t.fy * v * .8, wd, mind === "flee" ? m : 0); if (to.turn && bump) t.dir = -t.dir; } }
+      else if (to) { const l = Math.hypot(to.x - t.x, to.y - t.y) || 1; if (l > 4) { t.fx = (to.x - t.x) / l; t.fy = (to.y - t.y) / l; const bump = travel(w, t, t.fx * v * .8, t.fy * v * .8, wd, mind === "flee" ? m : 0); walls(t, !!bump); if (to.turn && bump) t.dir = -t.dir; } }
       else if (mind !== "still") {   // wandering, and also chasing when there is no way through to the player
         const n = travel(w, t, t.vx * v, t.vy * v, wd, m), q = n ? t.vx * n[0] + t.vy * n[1] : 0; if (q < 0) { t.vx -= 2 * q * n[0]; t.vy -= 2 * q * n[1]; }
+        walls(t, !!n || t.x <= m || t.x >= ARENA.w - m || t.y <= m || t.y >= ARENA.h - m);
         if (t.x <= m || t.x >= ARENA.w - m) t.vx = Math.abs(t.vx) * (t.x <= m ? 1 : -1); if (t.y <= m || t.y >= ARENA.h - m) t.vy = Math.abs(t.vy) * (t.y <= m ? 1 : -1);
         t.fx = t.vx; t.fy = t.vy;
       }
     }
-    const hit = t.heldBy ? t.touching : p.heldBy === t || on(p, "Collider") && on(t, "Collider") && (t.k === "zone" ? inBox(t, p) : blocks(t) ? gapTo(t, SQ * t.size, SQ * t.size, p) < wide(p) + 2.5 : Math.hypot(p.x - t.x, p.y - t.y) < sizeOf(t) * t.size + 12 * p.size && (t.k !== "enemy" && !t.own || Math.abs(p.z - t.z) < 18 * t.size));
+    const hit = leaving(t, p) ? false : t.heldBy ? t.touching : p.heldBy === t || on(p, "Collider") && on(t, "Collider") && (t.k === "zone" ? inBox(t, p) : blocks(t) ? gapTo(t, SQ * t.size, SQ * t.size, p) < wide(p) + 2.5 : Math.hypot(p.x - t.x, p.y - t.y) < sizeOf(t) * t.size + 12 * p.size && (t.k !== "enemy" && !t.own || Math.abs(p.z - t.z) < 18 * t.size));
     if (hit && !t.touching) out.push(t.own ? [t.k + "_touch", t, p] : [t.k, t]);
     t.touching = hit;
     if (t.own && foes.length && on(t, "Collider") && used(t.k + "_foe")) {
-      const now = foes.filter(e => e !== t && on(e, "Collider") && (t.block ? gapTo(t, SQ * t.size, SQ * t.size, e) < wide(e) + 2.5 : Math.hypot(e.x - t.x, e.y - t.y) < 14 * t.size + 13 * e.size && Math.abs(e.z - t.z) < 18 * t.size)), met = t.met || [];
+      const now = foes.filter(e => e !== t && !leaving(t, e) && !leaving(e, t) && on(e, "Collider") && meets(t, e)), met = t.met || [];
       now.forEach(e => { if (!met.includes(e)) out.push([t.k + "_foe", t, e]); }); t.met = now;
     }
     if (t.comps.Health) { const hp = t.comps.Health.hp; t.top = Math.max(t.top, hp); if (hp <= 0 && !t.beaten) out.push(t.own ? [t.k + "_dead", t, null] : ["defeat", t]); t.beaten = hp <= 0; }
   });
+  /* Two of the learner's own classes meeting. Both are told, even if one of them was destroyed by the hit. */
+  if (w.things.some(t => t.own && used(t.k + "_other"))) {
+    const own = w.things.filter(t => t.own && on(t, "Collider")), now = new Map(own.map(t => [t, []]));
+    own.forEach((a, i) => own.slice(i + 1).forEach(b => { if (!leaving(a, b) && !leaving(b, a) && meets(a, b)) { now.get(a).push(b); now.get(b).push(a); } }));
+    own.forEach(t => { const had = t.near || []; if (used(t.k + "_other")) now.get(t).forEach(e => { if (!had.includes(e)) out.push([t.k + "_other", t, e]); }); t.near = now.get(t); });
+  }
   if (!p.heldBy && !p.gl && w.solid.some(s => s.own || s.gl)) travel(w, p, 0, 0, wide(p), edge(p));   // a solid object that moved may be standing on the player
   if (w.things.some(t => t.anims)) stepAnims(w, dt);
   w.msgT = Math.max(0, w.msgT - dt);
   w.acc += dt;
   if (w.acc >= 1) { w.acc -= 1; w.time++; out.push(["tick", null]); w.things.forEach(t => { if (t.own && used(t.k + "_tick")) out.push([t.k + "_tick", t, null]); }); }
   w.later.filter(x => x.at <= w.clock + 1e-6).sort((a, b) => a.at - b.at).forEach(x => out.push(["later", x]));   // Wait blocks that have finished counting
+  if (w.game) w.things.forEach(t => { if (t.own && t.begun && used(t.k + "_frame")) out.push([t.k + "_frame", t, null]); });
   if (w.game && isUsed(w.game, "frame")) out.push(["frame", null]);
   return out;
 }
@@ -456,7 +491,7 @@ function moveWorld(w, dt, dir) {
 const MAX_MATS = 8, FINISHES = {plain:"Matt", shiny:"Shiny", glow:"Glowing"}, WEAR = {floor:"Floor", wall:"Walls", player:"Player", enemy:"Enemies", coin:"Coins"};
 const matsOf = cfg => (cfg && cfg.mats) || [], matOf = (cfg, id) => matsOf(cfg).find(m => m.id === id), colourName = (cfg, k) => (matOf(cfg, k) || {name:k}).name, isHex = v => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
 const MAX_PARTS = 12, KINDS = {box:"Box", ball:"Ball", cyl:"Cylinder", cone:"Cone", wedge:"Ramp"}, PINS = {mid:["Its middle", 0, 0, 0], low:["The bottom", 0, -1, 0], top:["The top", 0, 1, 0], hinge:["The back edge, like a lid", 0, -1, -1], left:["The left side", -1, 0, 0], right:["The right side", 1, 0, 0], back:["The back", 0, 0, -1]};
-const MAX_ANIMS = 4, MAX_KEYS = 12, ENDS = {loop:"It starts again", stay:"It stays like that", back:"It goes back to how it was"}, AUTO = {"":"Only when a block plays it", always:"All the time", move:"While the object is moving"}, EASES = {smooth:"Smooth, slower at each key", steady:"Steady, the same all the way"};
+const MAX_ANIMS = 4, MAX_KEYS = 12, ENDS = {loop:"It starts again", stay:"It stays like that", back:"It goes back to how it was"}, AUTO = {"":"Only when a node plays it", always:"All the time", move:"While the actor is moving"}, EASES = {smooth:"Smooth, slower at each key", steady:"Steady, the same all the way"};
 const MAX_MESHES = 6, MESH_TRIS = 700;
 const plainText = (v, n) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, "").trim().slice(0, n) : "";
 const numIn = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(Math.round(v / step) * step * 100) / 100)) : def;
@@ -555,8 +590,11 @@ const ANIM_IDEAS = {Spin:{len:2, end:"loop", ease:"steady", keys:{all:[stand(0),
   Shake:{len:.4, end:"back", ease:"steady", keys:{all:[stand(0), stand(.1, null, [-3, 0, 0]), stand(.2, null, [3, 0, 0]), stand(.3, null, [-3, 0, 0]), stand(.4)]}}, Fall:{len:.7, end:"stay", ease:"smooth", keys:{all:[stand(0), stand(.7, [-90, 0, 0])]}}, Empty:{len:1, end:"back", ease:"smooth", keys:{}}};
 
 /* ---------- My Game: the blocks learners can add ---------- */
-const RULES = {start:"Game starts", newroom:"Player arrives in a room", action:"Player presses Space", fire:"Player presses F", coin:"Player touches a coin", enemy:"Player touches an enemy", medkit:"Player touches a medkit", key:"Player touches a key", door:"Player touches a door", exit:"Player touches the exit", zone:"Player enters a trigger box",
-  shot:"A shot hits an enemy", ouch:"A shot hits the player", defeat:"An enemy runs out of HP", hear:"An enemy hears a noise", tick:"Every second", frame:"Every frame", func:"My function"};
+/* The events of the whole game have the names that Unreal gives them. RULE_IS says what each one means in plain words. */
+const RULES = {start:"Event BeginPlay", newroom:"On Level Loaded", action:"Input Space Bar", fire:"Input F", coin:"On Begin Overlap (Coin)", enemy:"On Begin Overlap (Enemy)", medkit:"On Begin Overlap (Medkit)", key:"On Begin Overlap (Key)", door:"On Hit (Door)", exit:"On Begin Overlap (Exit)", zone:"On Begin Overlap (Trigger Box)",
+  shot:"On Hit (Enemy)", ouch:"On Hit (Player)", defeat:"On Death (Enemy)", hear:"On Hear Noise (Enemy)", tick:"Timer (Every Second)", frame:"Event Tick", func:"My function"};
+const RULE_IS = {start:"The game starts", newroom:"The player arrives in a room", action:"The player presses Space", fire:"The player presses F", coin:"The player touches a coin", enemy:"The player touches an enemy", medkit:"The player touches a medkit", key:"The player touches a key", door:"The player walks into a door", exit:"The player touches the exit", zone:"The player enters a trigger box",
+  shot:"A shot hits an enemy", ouch:"A shot hits the player", defeat:"An enemy runs out of HP", hear:"An enemy hears a noise", tick:"Runs once every second", frame:"Runs on every frame"};
 const EVENTS = Object.keys(RULES).filter(k => k !== "func");
 /* The base game is kept small on purpose. Everything else is optional, and stays behind a More button until a game uses it. */
 const MORE = ["newroom","tick","frame","zone","key","door","fire","shot","ouch","defeat","hear"], MORE_OBS = ["key","door","wall","shot"];
@@ -567,36 +605,42 @@ function inPlay(g, k) {
   return k === "zone" ? g.cfg.boxes.length > 0 : k === "key" ? drawn("k") : k === "door" ? drawn("d") : k === "wall" ? drawn("#") : ["shot", "ouch", "defeat"].includes(k) ? has(["shoot"]) || Object.values(g.rules).some(r => r.nodes.some(n => n.b === "spawnat" && r.ops[n.id] === "shot")) : k === "hear" ? has(["noise"]) : false;
 }
 const LIST_BLOCKS = ["len","item","pick","without","inlist","find"];
-const isExtra = (g, b) => !b.includes(":") && !BASIC.has(b) && !(b === "getob" && inPlay(g, "shot")) && !(/^anim/.test(b) && allAnims(g.cfg).length) && !(b === "tint" && matsOf(g.cfg).length) && !(LIST_BLOCKS.includes(b) && g.cfg.vars.some(v => isList(v.type))) && !(b === "rooms" && g.cfg.rooms.length > 1);
+const isExtra = (g, b) => !b.includes(":") && !BASIC.has(b) && !(["spawnat", "vel"].includes(b) && objsOf(g.cfg).some(o => o.fly)) && !(b === "getob" && inPlay(g, "shot")) && !(/^anim/.test(b) && allAnims(g.cfg).length) && !(b === "tint" && matsOf(g.cfg).length) && !(LIST_BLOCKS.includes(b) && g.cfg.vars.some(v => isList(v.type))) && !(b === "rooms" && g.cfg.rooms.length > 1);
 /* The optional blocks that some text names, so that a hint can say where they are. */
 const tucked = (g, text) => PALETTE.flatMap(([, l]) => l).filter(b => isExtra(g, b)).map(b => BLOCKS[b].title).filter(t => new RegExp("\\b" + t.replace(/[^\w ,]/g, ".") + "(?!\\w)").test(text));
 /* What can happen to an object that a learner made. Each object has a rule for every one of these, kept as "ob1_touch" and so on.
    In all of them, the block This object is the one it happened to. OB_PIN names whatever touched it. */
-const OB_EVENTS = {begin:"It appears", touch:"The player touches it", foe:"An enemy touches it", hit:"A shot hits it", dead:"It runs out of HP", hear:"It hears a noise", tick:"Every second"}, OB_PIN = {touch:"Player", foe:"Enemy", hit:"Shot", hear:"Noise from"};
+const OB_EVENTS = {begin:"Event BeginPlay", touch:"On Begin Overlap (Player)", foe:"On Begin Overlap (Enemy)", other:"On Begin Overlap (Class)", hit:"On Hit (Shot)", wall:"On Hit (Wall)", dead:"On Death", hear:"On Hear Noise", tick:"Timer (Every Second)", frame:"Event Tick"};
+const OB_IS = {begin:"It appears in the game", touch:"The player touches it", foe:"An enemy touches it", other:"Another of your classes touches it", hit:"A shot hits it", wall:"It moves into something solid", dead:"It runs out of HP", hear:"It hears a noise", tick:"Runs once every second", frame:"Runs on every frame"};
+const OB_PIN = {touch:"Player", foe:"Enemy", other:"Other Actor", hit:"Shot", wall:"Other Actor", hear:"Noise from"};
 const obEvent = k => { const m = /^(ob[1-8])_([a-z]+)$/.exec(k); return m && has(OB_EVENTS, m[2]) ? {of:m[1], on:m[2]} : null; };
 const obKeys = (cfg, id) => objsOf(cfg).filter(o => !id || o.id === id).flatMap(o => Object.keys(OB_EVENTS).map(e => o.id + "_" + e));
-const evName = k => obEvent(k) ? OB_EVENTS[obEvent(k).on] : RULES[k], small = t => t[0].toLowerCase() + t.slice(1);
+const evName = k => obEvent(k) ? OB_EVENTS[obEvent(k).on] : RULES[k], evIs = k => obEvent(k) ? OB_IS[obEvent(k).on] : RULE_IS[k], small = t => t[0].toLowerCase() + t.slice(1);
 /* The object that a rule or a function belongs to. "" means it belongs to the whole game. */
 const ownerOf = (cfg, k) => obEvent(k) ? obEvent(k).of : isFn(k) ? (fnOf(cfg, k) || {}).of || "" : "";
 /* Functions belong to one game. They live in cfg.funcs as {id, name, on, key, up, ins}, and their blocks are in rules under the same id.
+   As in Unreal, there are two kinds. ev:true is a custom event: it sits in the Event Graph, it may start on a key or on another event, and it can hold
+   nodes that take time, such as Delay. One without it is a function: it only runs when it is called, and it has to finish straight away.
    One with of:"ob1" belongs to that object. It starts on that object's own events, and a Call block needs to know which one should run it.
    on is an event and key is a key on the keyboard. Either one starts the function, and so does a Call block. up means "when the key is let go".
    The first function is always "func", because games made before there could be several use it.
    ins are its inputs, as {id, name, type, val}. Each one is a pin on the function and on every Call block. val is the default: what the input
    holds when nothing hands it a value. Games made before inputs could be edited have none listed, and get Number and Object. */
-const MAX_FUNCS = 10, MAX_OWN = 4, MAX_INS = 6, FN_KEYS = [" ","e","q","r","f","g","t","c","x","z","v","b","1","2","3","4"], keyName = k => k === " " ? "Space" : k.toUpperCase();
+const MAX_FUNCS = 16, MAX_OWN = 8, MAX_INS = 6, FN_KEYS = [" ","e","q","r","f","g","t","c","x","z","v","b","1","2","3","4"], keyName = k => k === " " ? "Space" : k.toUpperCase();
 const FN_EVENTS = EVENTS.filter(k => k !== "action" && k !== "fire");   // Space and F are in the list of keys instead
 const isFn = k => k === "func" || /^fn\d+$/.test(k), funcsOf = cfg => cfg.funcs || [cleanFunc({id:"func"}, [])], fnOf = (cfg, id) => funcsOf(cfg).find(f => f.id === id);
 const ruleKeys = cfg => EVENTS.concat(obKeys(cfg), funcsOf(cfg).map(f => f.id));
-const ruleName = (cfg, k) => { const of = ownerOf(cfg, k); return (of ? kindName(cfg, of) + ": " : "") + (isFn(k) ? (fnOf(cfg, k) || {name:RULES.func}).name : of ? small(evName(k)) : RULES[k]); };
+const ruleName = (cfg, k) => { const of = ownerOf(cfg, k); return (of ? kindName(cfg, of) + ": " : "") + (isFn(k) ? (fnOf(cfg, k) || {name:RULES.func}).name : evName(k)); };
 function cleanFunc(f, had, objs) {
   if (!f || typeof f !== "object" || typeof f.id !== "string" || !isFn(f.id) || had.some(x => x.id === f.id)) return null;
   const of = typeof f.of === "string" ? f.of : "", mates = had.filter(x => (x.of || "") === of), events = of ? Object.keys(OB_EVENTS).map(e => of + "_" + e) : FN_EVENTS;
   if (mates.length >= (of ? MAX_OWN : MAX_FUNCS) || of && (f.id === "func" || !(objs || []).some(o => o.id === of))) return null;
-  return Object.assign({id:f.id, name:varName(mates, typeof f.name === "string" && f.name.trim() || RULES.func, null), on:events.includes(f.on) ? f.on : "", key:FN_KEYS.includes(f.key) ? f.key : "", up:f.up === true, ins:cleanIns(f)}, of ? {of} : {});
+  return Object.assign({id:f.id, name:varName(mates, typeof f.name === "string" && f.name.trim() || RULES.func, null), on:events.includes(f.on) ? f.on : "", key:FN_KEYS.includes(f.key) ? f.key : "", up:f.up === true, ins:cleanIns(f)}, of ? {of} : {}, f.ev === true || events.includes(f.on) || FN_KEYS.includes(f.key) ? {ev:true} : {});
 }
+/* Nodes that take time. Unreal keeps these out of functions, so a function that has one is really a custom event. */
+const SLOW = ["wait","glide","ask"], isSlow = r => !!r && r.nodes.some(n => SLOW.includes(n.b)), isEv = f => !!f && !!f.ev;
 function cleanIns(f) {
-  if (!Array.isArray(f.ins)) return [{id:"num", name:"Number", type:"int", val:typeof f.num === "number" && isFinite(f.num) ? Math.max(-1000, Math.min(1000, Math.round(f.num))) : 1}, {id:"obj", name:"Object", type:"ref", val:null}];
+  if (!Array.isArray(f.ins)) return [{id:"num", name:"Number", type:"int", val:typeof f.num === "number" && isFinite(f.num) ? Math.max(-1000, Math.min(1000, Math.round(f.num))) : 1}, {id:"obj", name:"Actor", type:"ref", val:null}];
   return f.ins.reduce((all, p) => {
     if (!p || typeof p.id !== "string" || !/^(num|obj|in\d{1,3})$/.test(p.id) || !IN_TYPES.includes(p.type) || all.length >= MAX_INS || all.some(x => x.id === p.id)) return all;
     return all.concat({id:p.id, name:varName(all, typeof p.name === "string" && p.name.trim() || "Input", null), type:p.type, val:convert(["number", "string", "boolean"].includes(typeof p.val) ? p.val : null, p.type)});
@@ -611,7 +655,7 @@ function startWith(f, w, obj) {
 const cleanFuncs = (list, objs) => (Array.isArray(list) ? list : [{id:"func"}]).reduce((all, f) => { const c = cleanFunc(f, all, objs); return c ? all.concat(c) : all; }, []);
 /* What each event hands over: the name of its object pin. */
 const TOUCHED = {coin:"Touched coin", enemy:"Touched enemy", medkit:"Touched medkit", key:"Touched key", door:"Touched door", exit:"Touched exit", zone:"Touched box", shot:"Enemy hit", ouch:"Shot", defeat:"Enemy", hear:"Enemy"}, TOUCH = Object.keys(TOUCHED);
-const evPins = (ev, cfg) => [OUT].concat(TOUCHED[ev] || OB_PIN[(obEvent(ev) || {}).on] ? P("touched", "ref", TOUCHED[ev] || OB_PIN[obEvent(ev).on]) : [], ev === "zone" ? P("no", "int", "Box number") : ev === "newroom" ? P("room", "int", "Room number") : ev === "shot" ? P("by", "ref", "Shot") : ev === "hear" ? P("by", "ref", "Noise from") : ev === "frame" ? P("delta", "float", "Delta seconds") : isFn(ev) ? (fnOf(cfg, ev) || {ins:[]}).ins.map(p => Object.assign(P(p.id, p.type, p.name), {arg:true})) : []);
+const evPins = (ev, cfg) => [OUT].concat(TOUCHED[ev] || OB_PIN[(obEvent(ev) || {}).on] ? P("touched", "ref", TOUCHED[ev] || OB_PIN[obEvent(ev).on]) : [], ev === "zone" ? P("no", "int", "Box number") : ev === "newroom" ? P("room", "int", "Room number") : ev === "shot" ? P("by", "ref", "Shot") : ev === "hear" ? P("by", "ref", "Noise from") : (obEvent(ev) || {on:ev}).on === "frame" ? P("delta", "float", "Delta seconds") : isFn(ev) ? (fnOf(cfg, ev) || {ins:[]}).ins.map(p => Object.assign(P(p.id, p.type, p.name), {arg:true})) : []);
 const isWired = (g, k) => !!g.rules[k] && g.rules[k].wires.some(w => w.startsWith("ev.out>"));
 /* The functions that one event starts. Space and F are events as well as keys. */
 const listeners = (g, ev) => funcsOf(g.cfg).filter(f => (f.on === ev || !f.up && (ev === "action" ? f.key === " " : ev === "fire" && f.key === "f")) && isWired(g, f.id));
@@ -623,36 +667,37 @@ const getter = (title, type, key, does) => ({title, kind:"get", key, col:1, info
 const amount = (type, label) => Object.assign(P("n", type, label), {opt:true});
 /* Target pins say which object, or which component, a block works on. */
 const TIP = {
-  object:"Wire in an object, such as the Touched pin on the event, or Player.",
-  Health:"Wire Player into Get component, choose Health, and wire that in here.",
-  Movement:"Wire an object into Get component, choose Movement, and wire that in here."
+  object:"Wire in an actor, such as the Touched pin on the event, or Player.",
+  Health:"Wire Get Player Character into Get Component by Class, choose Health, and wire that in here.",
+  Movement:"Wire an actor into Get Component by Class, choose Character Movement or Projectile Movement, and wire that in here.",
+  flies:"Wire in an actor that has Projectile Movement, such as the New actor pin on Spawn Actor from Class, or Self."
 };
 /* What the sound menus list. SFX, LOOPS and TUNES, in the Sound section, say what each one sounds like. */
 const SOUND_OPS = {coin:"coin", laser:"laser", hit:"hit", power:"power-up", door:"door", alarm:"alarm", low:"low thud", jump:"jump", boom:"explosion", whoosh:"whoosh", step:"footstep", heal:"heal", magic:"magic", growl:"growl", click:"click", win:"win fanfare", lose:"sad ending"};
 const LOOP_OPS = {engine:"engine", fire:"crackling fire", heart:"heartbeat", wind:"wind", hum:"machine hum", clock:"ticking clock", off:"off"}, MIX_OPS = {fast:"speed", loud:"volume"};
-const target = want => Object.assign(P("t", "ref", want === "object" ? "Target object" : want ? `Target ${want}` : "Target component"), {tip:TIP[want] || TIP.Movement});
-function theComp(read, halt, want, title) {
+const target = want => Object.assign(P("t", "ref", want === "object" || want === "flies" ? "Target actor" : want ? `Target ${want}` : "Target component"), {tip:TIP[want] || TIP.Movement});
+function theComp(read, halt, want, title, also) {   // also: another component that will do
   const c = read("t");
-  if (!c) halt("t", `${title} was given nothing, because that object has no such component. In a real game this is an error. Check with "Is it there?" first, or choose an object that has one.`);
-  if (c.kind === "actor") halt("t", `${title} works on a component, but it was given the whole ${c.label}. Use Get component${want ? `, set to ${want},` : ""} and wire its answer in here.`);
-  if (want && c.name !== want) halt("t", `This is the ${c.label}. ${want === "Health" ? "HP is kept in the Health component" : "Speed is kept in the Movement component"}, so choose ${want} on Get component.`);
+  if (!c) halt("t", `${title} was given nothing, because that actor has no such component. In a real game this is an error. Check with "Is Valid" first, or choose an actor that has one.`);
+  if (c.kind === "actor") halt("t", `${title} works on a component, but it was given the whole ${c.label}. Use Get Component by Class${want ? `, set to ${COMP[want]},` : ""} and wire its answer in here.`);
+  if (want && c.name !== want && c.name !== also) halt("t", c.name === "Projectile" ? `This is the ${c.label}. A projectile only flies, so ${title} does not work on it.` : `This is the ${c.label}. ${want === "Health" ? "HP is kept in the Health component" : "Speed is kept in the movement component"}, so choose ${COMP[want]} on Get Component by Class.`);
   return c;
 }
 function theObject(read, halt, title) {
   const o = read("t");
-  if (!o) halt("t", `${title} was given nothing, so it does not know which object to work on.`);
-  if (o.kind === "comp") halt("t", `${title} works on a whole object, but it was given only the ${o.label}. Wire in the object itself.`);
+  if (!o) halt("t", `${title} was given nothing, so it does not know which actor to work on.`);
+  if (o.kind === "comp") halt("t", `${title} works on a whole actor, but it was given only the ${o.label}. Wire in the actor itself.`);
   return o;
 }
 function theOther(read, halt, title, todo) {   // the second object that some blocks need, on pin b
-  const b = read("b"); if (!b) halt("b", `${title} was given nothing to ${todo}.`); if (b.kind === "comp") halt("b", `${title} needs a whole object here, but it was given only the ${b.label}. Wire in the object itself.`); return b;
+  const b = read("b"); if (!b) halt("b", `${title} was given nothing to ${todo}.`); if (b.kind === "comp") halt("b", `${title} needs a whole actor here, but it was given only the ${b.label}. Wire in the actor itself.`); return b;
 }
 const beside = (id, type, label, def, min, max, step) => Object.assign(P(id, type, label), {opt:true, num:{def, min, max, step}});   // a number typed beside its pin
 const AT = () => [beside("x", "float", "X", 6, 0, WIDE, .5), beside("y", "float", "Y", 4, 0, DEEP, .5)];
 const where = o => `X ${show(Math.round(o.x / SQ * 10) / 10)}, Y ${show(Math.round(o.y / SQ * 10) / 10)}`, sized = v => Math.max(.5, Math.min(4, v));
 function theHarm(read, halt, title) {
   const c = read("t"); if (c && c.kind === "comp" && c.name === "Damage") return c.owner;   // the component itself will do, too
-  const o = theObject(() => c, halt, title); if (o.damage == null) halt("t", `${title} needs an object that has a Damage component. The ${o.label} has none.${o.own ? " You can add one to it in Objects." : ""}`);
+  const o = theObject(() => c, halt, title); if (o.damage == null) halt("t", `${title} needs an actor that has a Damage component. The ${o.label} has none.${o.own ? " You can add one to it in Classes." : ""}`);
   return o;
 }
 /* Each function makes its own Call block, stored in rules as "call:fn7", or just "call" for the first one. A function may call another,
@@ -661,20 +706,20 @@ const openKey = (id, me) => me ? id + "#" + me.uid : id;   // two crates can bot
 /* The object that runs a function of its own: whatever is wired into Target, or else the object that this rule belongs to. */
 function whoRuns(f, w, x) {
   const name = kindName(w.cfg, f.of), me = x.wired("self") ? x.give("self") : w.self;
-  if (!x.wired("self") && (!me || me.k !== f.of)) x.halt("self", `${f.name} belongs to the ${name}, and there can be several of them. Wire one into this pin, so the game knows which one should run it. Get nearest and For each item can both find one.`);
-  if (!me) x.halt("self", `${f.name} was given nothing, so there is no ${name} to run it. Check with "Is it there?" first.`);
-  if (me.kind === "comp") x.halt("self", `${f.name} runs on a whole ${name}, but it was given only the ${me.label}. Wire in the object itself.`);
+  if (!x.wired("self") && (!me || me.k !== f.of)) x.halt("self", `${f.name} belongs to the ${name}, and there can be several of them. Wire one into this pin, so the game knows which one should run it. Find Nearest Actor and For Each Loop can both find one.`);
+  if (!me) x.halt("self", `${f.name} was given nothing, so there is no ${name} to run it. Check with "Is Valid" first.`);
+  if (me.kind === "comp") x.halt("self", `${f.name} runs on a whole ${name}, but it was given only the ${me.label}. Wire in the actor itself.`);
   if (me.k !== f.of) x.halt("self", `This is the ${me.label}, which has no function called ${f.name}. That one belongs to the ${name}.`);
   return me;
 }
 function callBlock(f, cfg) {
-  return act("Call " + f.name, f.of ? `Tells one ${kindName(cfg, f.of)} to run ${f.name}. In its own rules, an empty target means This object` : `Runs the blocks in ${f.name}`, (w, read, x) => {
+  return act("Call " + f.name, f.of ? `Tells one ${kindName(cfg, f.of)} to run ${f.name}. In its own events, an empty target means Self` : `Runs the nodes in ${f.name}`, (w, read, x) => {
     const name = id => ruleName(w.game.cfg, id.split("#")[0]), me = f.of ? whoRuns(f, w, x) : null, key = openKey(f.id, me), at = w.open.indexOf(key), give = {};
     f.ins.forEach(p => {
       const pid = callPin(p), v = give[p.id] = p.type === "ref" && !x.wired(pid) ? w.player : x.give(pid);
-      if (p.type === "ref" && v && v.kind === "comp") x.halt(pid, `${p.name} hands over a whole object, but it was given only the ${v.label}. Wire in the object itself.`);
+      if (p.type === "ref" && v && v.kind === "comp") x.halt(pid, `${p.name} hands over a whole actor, but it was given only the ${v.label}. Wire in the actor itself.`);
     });
-    if (at === w.open.length - 1 && at >= 0) x.halt("", `${f.name} is calling itself from the inside, so it would never finish. Take this block out, or call ${f.name} from another rule.`);
+    if (at === w.open.length - 1 && at >= 0) x.halt("", `${f.name} is calling itself from the inside, so it would never finish. Take this node out, or call ${f.name} from another event.`);
     if (at >= 0) x.halt("", `These functions call each other in a circle, so they would never finish: ${w.open.slice(at).concat(key).map(name).join(", then ")}. Take one of the calls out.`);
     const was = w.given, self = w.self; w.open.push(key); w.given = give; w.self = me; let res;
     try { res = runRule(w.game, f.id, w); if (res.err) throw Object.assign(res.err, {rule:res.err.rule || f.id}); } finally { w.open.pop(); w.given = was; w.self = self; }
@@ -684,233 +729,246 @@ function callBlock(f, cfg) {
 }
 const listed = a => a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`;
 const spawner = (k, word) => act("Spawn " + word, "Adds one at a random spot", (w, read, x) => {
-  if (crowded(w)) return "There are already 60 objects in the game, so nothing more was added.";
+  if (crowded(w)) return "There are already 60 actors in the game, so nothing more was added.";
   x.out(spawn(w, k)); w.spawned++; return `One ${LABEL[k].toLowerCase()} appears.`;
 }, {outs:[OUT, P("made", "ref", "New " + k)], help:"spawn"});
 /* ---- lists ----
    Their pins take on the type of whatever list is wired in, or of the item, as Unreal's array nodes do. See adapt(). */
-const NOT_A_LIST = {int:"This pin needs a whole list, but it was given one number. Count objects only says how many there are. Get all gives you the objects themselves, and then Get item picks one of them.", ref:"This pin needs a list, but it was given one object. Get all makes a list of objects."};
+const NOT_A_LIST = {int:"This pin needs a whole array, but it was given one number. Count Actors of Class only says how many there are. Get All Actors of Class gives you the actors themselves, and then Get Array Item picks one of them.", ref:"This pin needs an array, but it was given one actor. Get All Actors of Class makes an array of actors."};
 const itemPin = (id, e, label) => Object.assign(P(id, e, label), e === "ref" ? {tip:TIP.object} : {opt:true}, e === "int" ? {num:{def:1, min:-1000, max:1000}} : e === "string" ? {typed:""} : {});
 const listPin = () => Object.assign(P("l", "refs", "List"), {no:NOT_A_LIST});
 function noItem(l, i, halt) {
-  if (!l.length) halt("i", "This list is empty, so there is no item to find. Check that its Length is greater than 0 first.");
-  if (i < 0 || i >= l.length) halt("i", `This list has ${l.length === 1 ? "1 item, at index 0" : `${l.length} items, at index 0 to ${l.length - 1}`}. There is nothing at index ${show(i)}, so a real game would stop here with an error.`);
+  if (!l.length) halt("i", "This array is empty, so there is no item to find. Check that its Length is greater than 0 first.");
+  if (i < 0 || i >= l.length) halt("i", `This array has ${l.length === 1 ? "1 item, at index 0" : `${l.length} items, at index 0 to ${l.length - 1}`}. There is nothing at index ${show(i)}, so a real game would stop here with an error.`);
 }
 const listy = (title, does, from, ins, out, extra) => Object.assign({title, does, kind:"getp", col:2, wild:true, many:true, ins:[listPin(), ...ins], outs:[out], from, help:"index"}, extra);   // gives: whether the answer is one item, or another list
-const theItem = (read, x, halt) => { const v = x.give("x"); if (v === undefined) return read("x"); if (v && v.kind === "comp") halt("x", `This list holds whole objects, but it was given only the ${v.label}. Wire in the object itself.`); return v; };
+const theItem = (read, x, halt) => { const v = x.give("x"); if (v === undefined) return read("x"); if (v && v.kind === "comp") halt("x", `This array holds whole actors, but it was given only the ${v.label}. Wire in the actor itself.`); return v; };
 const KEEP = (w, r) => ({touched:w.touched, by:w.by, self:w.self, given:w.given, made:{...r.made}, item:{...r.item}});   // what a parked signal has to remember
 const MANY = {coin:"coins", enemy:"enemies", medkit:"medkits", key:"keys", door:"doors", wall:"walls", shot:"shots", exit:"exits", zone:"trigger boxes"};
 const KIND_OPS = {enemy:"enemy", coin:"coin", medkit:"medkit", key:"key", door:"door", wall:"wall", shot:"shot", exit:"exit", zone:"trigger box"};
 const BLOCKS = {
-  score:getter("Get score", "int", "score", "The game's own score. No target needed."), left:getter("Get coins left", "int", "left", "How many coins are still in the game."), time:getter("Get seconds", "int", "time", "How long this game has been running."),
-  player:getter("Player", "ref", "player", "A reference to the player object."),
-  self:Object.assign(getter("This object", "ref", "self", "The one that this rule is running for."), {help:"self"}),
+  score:getter("Get Score", "int", "score", "The game's own score. No target needed."), left:getter("Get Coins Left", "int", "left", "How many coins are still in the game."), time:getter("Get Game Time in Seconds", "int", "time", "How long this game has been running."),
+  player:getter("Get Player Character", "ref", "player", "A reference to the player."),
+  self:Object.assign(getter("Self", "ref", "self", "The actor that this event is running on."), {help:"self"}),
   hp:{title:"Get HP", does:"Reads HP from a Health component", kind:"getp", help:"get", col:2, ins:[target("Health")], outs:[P("v","int","HP")], from:(read, halt) => theComp(read, halt, "Health", "Get HP").hp},
-  getspeed:{title:"Get speed", does:"Reads speed from a Movement component", kind:"getp", help:"get", col:2, ins:[target("Movement")], outs:[P("v","float","Speed")], from:(read, halt) => theComp(read, halt, "Movement", "Get speed").speed},
-  all:{title:"Get all", does:"Makes a list of objects", kind:"all", help:"list", col:1, ops:MANY, plain:true, ins:[], outs:[P("v","refs","List")]},
-  rooms:{title:"Get all rooms", does:"A list of every room number", kind:"getp", help:"room", col:1, ins:[], outs:[P("v","ints","List")], from:(read, halt, w) => Array.from({length:Math.max(1, (w.cfg.rooms || []).length)}, (_, i) => i + 1)},
-  len:listy("Length", "How many items the list holds", read => read("l").length, [], P("v","int","Length")),
-  item:listy("Get item", "Reads the item at one index. The first is 0", (read, halt, w, x) => { const l = read("l"), i = x.at("i"); noItem(l, i, halt); return l[i]; }, [beside("i","int","Index",0,0,99)], P("v","ref","Item"), {gives:"item"}),
-  pick:listy("Random item", "Picks one item by chance", (read, halt, w) => { const l = read("l"); if (!l.length) halt("l", "This list is empty, so there is nothing to pick from. Check that its Length is greater than 0 first."); return l[Math.floor((w.dice ? w.dice() : Math.random()) * l.length)]; }, [], P("v","ref","Item"), {gives:"item", help:"pick"}),
-  without:listy("List without", "A copy of the list with one item left out", (read, halt, w, x) => { const l = read("l"), o = theItem(read, x, halt); return l.filter(y => y !== o); }, [P("x","ref","Leave out")], P("v","refs","New list"), {gives:"list", help:"pick"}),
-  inlist:listy("Is it in the list?", "True if the list holds this item", (read, halt, w, x) => { const l = read("l"); return l.includes(theItem(read, x, halt)); }, [P("x","ref","Item")], P("v","bool","Answer"), {help:"change"}),
-  find:listy("Find in list", "The index of an item, or \u22121 if it is not there", (read, halt, w, x) => { const l = read("l"); return l.indexOf(theItem(read, x, halt)); }, [P("x","ref","Item")], P("v","int","Index")),
+  getspeed:{title:"Get Max Speed", does:"Reads how fast the target can move", kind:"getp", help:"get", col:2, ins:[target("Movement")], outs:[P("v","float","Speed")], from:(read, halt) => Math.round(theComp(read, halt, "Movement", "Get Max Speed", "Projectile").speed * 100) / 100},
+  all:{title:"Get All Actors of Class", does:"An array of every one in the room", kind:"all", help:"list", col:1, ops:MANY, plain:true, ins:[], outs:[P("v","refs","List")]},
+  rooms:{title:"Get All Rooms", does:"An array of every room number", kind:"getp", help:"room", col:1, ins:[], outs:[P("v","ints","List")], from:(read, halt, w) => Array.from({length:Math.max(1, (w.cfg.rooms || []).length)}, (_, i) => i + 1)},
+  len:listy("Length", "How many items the array holds", read => read("l").length, [], P("v","int","Length")),
+  item:listy("Get Array Item", "Reads the item at one index. The first is 0", (read, halt, w, x) => { const l = read("l"), i = x.at("i"); noItem(l, i, halt); return l[i]; }, [beside("i","int","Index",0,0,99)], P("v","ref","Item"), {gives:"item"}),
+  pick:listy("Random Array Item", "Picks one item by chance", (read, halt, w) => { const l = read("l"); if (!l.length) halt("l", "This array is empty, so there is nothing to pick from. Check that its Length is greater than 0 first."); return l[Math.floor((w.dice ? w.dice() : Math.random()) * l.length)]; }, [], P("v","ref","Item"), {gives:"item", help:"pick"}),
+  without:listy("Array Without Item", "A copy of the array with one item left out", (read, halt, w, x) => { const l = read("l"), o = theItem(read, x, halt); return l.filter(y => y !== o); }, [P("x","ref","Leave out")], P("v","refs","New array"), {gives:"list", help:"pick"}),
+  inlist:listy("Contains Item", "True if the array holds this item", (read, halt, w, x) => { const l = read("l"); return l.includes(theItem(read, x, halt)); }, [P("x","ref","Item")], P("v","bool","Answer"), {help:"change"}),
+  find:listy("Find Item", "The index of an item, or \u22121 if it is not there", (read, halt, w, x) => { const l = read("l"); return l.indexOf(theItem(read, x, halt)); }, [P("x","ref","Item")], P("v","int","Index")),
   cmp:{title:"Compare", does:"Asks a question about two values", kind:"cmp", wild:true, col:2, ops:OPS, num:{def:0, pin:"n"}, ins:[P("a","int","Number"), amount("int","Compare with")], outs:[P("v","bool","Answer")]},
-  logic:{title:"And, Or", does:"Joins two yes or no answers", kind:"logic", help:"logic", col:2, ops:{and:"both are true", or:"at least one is true"}, plain:true, ins:[P("a","bool","First"), P("b","bool","Second")], outs:[P("v","bool","Answer")]},
-  not:{title:"Not", does:"Swaps true and false", kind:"logic", help:"logic", col:2, ins:[P("a","bool","Boolean")], outs:[P("v","bool","Opposite")]},
-  rand:{title:"Random number", does:"Picks a whole number from 1 to this one", kind:"rand", help:"random", col:1, num:{def:6, min:1, max:1000, pin:"n"}, ins:[amount("int","Highest")], outs:[P("v","int","Number")]},
-  join:{title:"Join text", does:"Puts a value after some text", kind:"join", help:"join", wild:true, col:2, text:"Score: ", pin:"n", ins:[P("a","string","Value"), amount("string","Text before it")], outs:[P("v","string","Text")]},
-  dist:{title:"Get distance", does:"Squares from one object to another", kind:"getp", help:"position", col:2, ins:[Object.assign(P("t","ref","From object"), {tip:TIP.object}), Object.assign(P("b","ref","To object"), {tip:TIP.object})], outs:[P("v","float","Distance")],
-    from:(read, halt) => { const a = theObject(read, halt, "Get distance"), b = read("b"); if (!b) halt("b", "Get distance was given nothing to measure to."); if (b.kind === "comp") halt("b", `Get distance measures to a whole object, but it was given only the ${b.label}.`); return Math.round(Math.hypot(a.x - b.x, a.y - b.y) / SQ * 100) / 100; }},
-  getpos:{title:"Get position", does:"Where an object is, in squares", kind:"getp", help:"position", col:2, ins:[target("object")], outs:[P("x","float","X"), P("y","float","Y")], from:(read, halt, w, x) => Math.round(theObject(read, halt, "Get position")[x.pid] / SQ * 100) / 100},
-  getdmg:{title:"Get damage", does:"How much damage an object carries", kind:"getp", help:"damage", col:2, ins:[target("object")], outs:[P("v","int","Damage")], from:(read, halt) => theHarm(read, halt, "Get damage").damage},
-  inside:{title:"Is it in the box?", does:"True while the target is in that trigger box", kind:"getp", help:"trigger", col:2, ops:{1:"trigger box 1", 2:"trigger box 2", 3:"trigger box 3", 4:"trigger box 4"}, plain:true, ins:[target("object")], outs:[P("v","bool","Answer")],
+  logic:{title:"AND, OR Boolean", does:"Joins two yes or no answers", kind:"logic", help:"logic", col:2, ops:{and:"both are true", or:"at least one is true"}, plain:true, ins:[P("a","bool","First"), P("b","bool","Second")], outs:[P("v","bool","Answer")]},
+  not:{title:"NOT Boolean", does:"Swaps true and false", kind:"logic", help:"logic", col:2, ins:[P("a","bool","Boolean")], outs:[P("v","bool","Opposite")]},
+  rand:{title:"Random Integer in Range", does:"Picks a whole number from 1 to this one", kind:"rand", help:"random", col:1, num:{def:6, min:1, max:1000, pin:"n"}, ins:[amount("int","Highest")], outs:[P("v","int","Number")]},
+  join:{title:"Append", does:"Puts a value after some text", kind:"join", help:"join", wild:true, col:2, text:"Score: ", pin:"n", ins:[P("a","string","Value"), amount("string","Text before it")], outs:[P("v","string","Text")]},
+  dist:{title:"Get Distance To", does:"Squares from one actor to another", kind:"getp", help:"position", col:2, ins:[Object.assign(P("t","ref","From actor"), {tip:TIP.object}), Object.assign(P("b","ref","To actor"), {tip:TIP.object})], outs:[P("v","float","Distance")],
+    from:(read, halt) => { const a = theObject(read, halt, "Get Distance To"), b = read("b"); if (!b) halt("b", "Get Distance To was given nothing to measure to."); if (b.kind === "comp") halt("b", `Get Distance To measures to a whole actor, but it was given only the ${b.label}.`); return Math.round(Math.hypot(a.x - b.x, a.y - b.y) / SQ * 100) / 100; }},
+  getpos:{title:"Get Actor Location", does:"Where an actor is, in squares", kind:"getp", help:"position", col:2, ins:[target("object")], outs:[P("x","float","X"), P("y","float","Y")], from:(read, halt, w, x) => Math.round(theObject(read, halt, "Get Actor Location")[x.pid] / SQ * 100) / 100},
+  getdmg:{title:"Get Damage", does:"How much damage an actor carries", kind:"getp", help:"damage", col:2, ins:[target("object")], outs:[P("v","int","Damage")], from:(read, halt) => theHarm(read, halt, "Get Damage").damage},
+  inside:{title:"Is Overlapping Trigger Box", does:"True while the target is in that trigger box", kind:"getp", help:"trigger", col:2, ops:{1:"trigger box 1", 2:"trigger box 2", 3:"trigger box 3", 4:"trigger box 4"}, plain:true, ins:[target("object")], outs:[P("v","bool","Answer")],
     from:(read, halt, w, x) => {
-      const o = theObject(read, halt, "Is it in the box?"); if (!x.opt) halt("", "Choose which trigger box to check from the menu on this block.");
+      const o = theObject(read, halt, "Is Overlapping Trigger Box"); if (!x.opt) halt("", "Choose which trigger box to check from the menu on this node.");
       if (+x.opt > (w.game ? w.game.cfg.boxes.length : 0)) halt("", `This game has no trigger box ${x.opt}. Add one in Level.`);
       const b = w.things.find(t => t.k === "zone" && t.no === +x.opt); return !!b && b.comps.Collider.on && inBox(b, o);
     }},
   /* ---- time ---- */
-  wait:{title:"Wait", does:"Holds the signal, then lets it carry on", kind:"wait", col:2, num:{def:1, min:0, max:60, step:.1, pin:"n"}, ins:[IN, amount("float","Seconds")], outs:[OUT], keep:KEEP},
-  once:{title:"Do once", does:"Lets one signal through, then no more", kind:"once", col:2, ins:[IN], outs:[OUT]},
-  switch:{title:"Switch", does:"One route for each number", kind:"switch", col:2, ins:[IN, Object.assign(P("v","int","Number"), {no:{enum:"This Switch works on numbers. An Enum has a Switch of its own, with one route for each name. Look under Your variables."}})], outs:[P("r1","exec","1"), P("r2","exec","2"), P("r3","exec","3"), P("r4","exec","4"), P("other","exec","Anything else")], which:v => v >= 1 && v <= 4 ? "r" + v : "other"},
+  wait:{title:"Delay", does:"Waits, then lets the signal carry on", kind:"wait", col:2, num:{def:1, min:0, max:60, step:.1, pin:"n"}, ins:[IN, amount("float","Seconds")], outs:[OUT], keep:KEEP},
+  once:{title:"Do Once", does:"Lets one signal through, then no more", kind:"once", col:2, ins:[IN], outs:[OUT]},
+  switch:{title:"Switch on Int", does:"One route for each number", kind:"switch", col:2, ins:[IN, Object.assign(P("v","int","Number"), {no:{enum:"This Switch works on numbers. An Enum has a Switch of its own, with one route for each name. Look under Your variables."}})], outs:[P("r1","exec","1"), P("r2","exec","2"), P("r3","exec","3"), P("r4","exec","4"), P("other","exec","Anything else")], which:v => v >= 1 && v <= 4 ? "r" + v : "other"},
   /* ---- fighting ---- */
-  shoot:act("Fire a shot", "Sends one out from the target. New shot is a reference to it", (w, read, x) => {
-    const o = theObject(read, x.halt, "Fire a shot"); if (!x.opt) x.halt("", "Choose which way to fire from the menu on this block.");
+  shoot:act("Spawn Projectile", "Fires a shot from the target. New Shot is a reference to it", (w, read, x) => {
+    const o = theObject(read, x.halt, "Spawn Projectile"); if (!x.opt) x.halt("", "Choose which way to fire from the menu on this node.");
     if (w.things.filter(t => t.k === "shot").length >= 40) return "There are already 40 shots in the air, so nothing was fired.";
-    const to = x.opt === "aim" ? read("b") : null, aim = to && (to.owner || to); if (aim === o) x.halt("b", `The ${low(o)} is aiming at itself. Wire a different object into Aim at.`);
+    const to = x.opt === "aim" ? read("b") : null, aim = to && (to.owner || to); if (aim === o) x.halt("b", `The ${low(o)} is aiming at itself. Wire a different actor into Aim at.`);
     const l = aim ? Math.hypot(aim.x - o.x, aim.y - o.y) || 1 : 1, a = Math.atan2(aim ? (aim.y - o.y) / l : o.fy, aim ? (aim.x - o.x) / l : o.fx) + x.at("turn") * Math.PI / 180, s = thing("shot", o.x, o.y);
     if (o.own && aim) { o.fx = (aim.x - o.x) / l; o.fy = (aim.y - o.y) / l; }   // it turns to look at what it fires at
     Object.assign(s, {fx:Math.cos(a), fy:Math.sin(a), life:4, from:o, damage:x.at("damage")}); s.comps.Movement.speed = Math.max(1, Math.min(20, x.at("speed")));
     w.things.push(s); if (o === w.player) w.fired++; x.out(s); return `A shot leaves the ${low(o)}.${x.opt === "aim" && !aim ? " There was nothing to aim at, so it flies the way the " + low(o) + " faces." : ""}`;
-  }, {ins:[IN, target("object"), Object.assign(P("b","ref","Aim at"), {tip:"Get nearest is a good way to find something to aim at. To fire straight ahead, choose \"the way it faces\"."}), beside("speed","float","Speed",9,1,20,.5), beside("damage","int","Damage",10,0,1000), beside("turn","float","Turn",0,-180,180,5)], outs:[OUT, P("made","ref","New shot")], ops:{face:"the way it faces", aim:"at the Aim at object"}, pre:"face", plain:true, big:true, help:"shot"}),
-  push:act("Push object", "Shoves the target a short way", (w, read, x) => {
-    const o = theObject(read, x.halt, "Push object"); if (!x.opt) x.halt("", "Choose which way to push from the menu on this block.");
+  }, {ins:[IN, target("object"), Object.assign(P("b","ref","Aim at"), {tip:"Find Nearest Actor is a good way to find something to aim at. To fire straight ahead, choose \"the way it faces\"."}), beside("speed","float","Speed",9,1,20,.5), beside("damage","int","Damage",10,0,1000), beside("turn","float","Turn",0,-180,180,5)], outs:[OUT, P("made","ref","New Shot")], ops:{face:"the way it faces", aim:"at the Aim at actor"}, pre:"face", plain:true, big:true, help:"shot"}),
+  push:act("Launch Character", "Shoves the target a short way", (w, read, x) => {
+    const o = theObject(read, x.halt, "Launch Character"); if (!x.opt) x.halt("", "Choose which way to push from the menu on this node.");
     if (o.k === "wall" || o.k === "door") return `The ${low(o)} is fixed in place, so it does not move.`;
-    const e = x.opt === "face" ? null : read("b"), b = e && (e.owner || e); if (b === o) x.halt("b", `The ${low(o)} cannot be pushed away from itself. Wire a different object into Other object.`);
+    const e = x.opt === "face" ? null : read("b"), b = e && (e.owner || e); if (b === o) x.halt("b", `The ${low(o)} cannot be pushed away from itself. Wire a different actor into Other actor.`);
     let a = o.fx, c = o.fy; if (b) { const l = Math.hypot(o.x - b.x, o.y - b.y) || 1, s = x.opt === "away" ? 1 : -1; a = (o.x - b.x) / l * s; c = (o.y - b.y) / l * s; }
     const v = Math.max(-8, Math.min(8, x.num)) * SQ * 7; o.kx = a * v; o.ky = c * v; w.pushed = (w.pushed || 0) + 1; return `The ${low(o)} is pushed ${show(Math.max(-8, Math.min(8, x.num)))} squares.`;
-  }, {num:{def:2, min:0, max:8, step:.5, pin:"n"}, ins:[IN, target("object"), Object.assign(P("b","ref","Other object"), {tip:"This is what the target is pushed away from or towards. To push it the way it faces, choose that from the menu."}), amount("float","Squares")], ops:{face:"the way it faces", away:"away from the other object", to:"towards the other object"}, pre:"face", plain:true, help:"push"}),
+  }, {num:{def:2, min:0, max:8, step:.5, pin:"n"}, ins:[IN, target("object"), Object.assign(P("b","ref","Other actor"), {tip:"This is what the target is pushed away from or towards. To push it the way it faces, choose that from the menu."}), amount("float","Squares")], ops:{face:"the way it faces", away:"away from the other actor", to:"towards the other actor"}, pre:"face", plain:true, help:"push"}),
   /* ---- finding things ---- */
-  near:{title:"Get nearest", does:"Finds the closest one to the target", kind:"getp", help:"search", col:2, ops:KIND_OPS, pre:"enemy", plain:true, ins:[target("object")], outs:[P("v","ref","Nearest")],
-    from:(read, halt, w, x) => { const o = theObject(read, halt, "Get nearest"); if (!x.opt) halt("", "Choose what to look for from the menu on this block."); return w.things.filter(t => t.k === x.opt && t !== o && !t.spent).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0] || null; }},
-  getob:{title:"Get object", does:"A reference to the first one of this kind in the room", kind:"getp", help:"ref", col:1, ops:KIND_OPS, pre:"enemy", plain:true, ins:[], outs:[P("v","ref","Object")],
-    from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose what to look for from the menu on this block."); return w.things.find(t => t.k === x.opt && !t.spent) || null; }},
-  count:{title:"Count objects", does:"How many are in the room now", kind:"getp", help:"list", col:1, ops:MANY, pre:"enemy", plain:true, ins:[], outs:[P("v","int","How many")], from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose what to count from the menu on this block."); return w.things.filter(t => t.k === x.opt && !t.spent).length; }},
+  near:{title:"Find Nearest Actor", does:"The one that is closest to the target", kind:"getp", help:"search", col:2, ops:KIND_OPS, pre:"enemy", plain:true, ins:[target("object")], outs:[P("v","ref","Nearest")],
+    from:(read, halt, w, x) => { const o = theObject(read, halt, "Find Nearest Actor"); if (!x.opt) halt("", "Choose what to look for from the menu on this node."); return w.things.filter(t => t.k === x.opt && t !== o && !t.spent).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y))[0] || null; }},
+  getob:{title:"Get Actor of Class", does:"A reference to the first one in the room", kind:"getp", help:"ref", col:1, ops:KIND_OPS, pre:"enemy", plain:true, ins:[], outs:[P("v","ref","Actor")],
+    from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose what to look for from the menu on this node."); return w.things.find(t => t.k === x.opt && !t.spent) || null; }},
+  count:{title:"Count Actors of Class", does:"How many of this class are in the room now", kind:"getp", help:"list", col:1, ops:MANY, pre:"enemy", plain:true, ins:[], outs:[P("v","int","How many")], from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose what to count from the menu on this node."); return w.things.filter(t => t.k === x.opt && !t.spent).length; }},
   /* ---- the level ---- */
-  room:getter("Get room", "int", "room", "The number of the room the player is in."),
-  goroom:act("Go to room", "Loads that room from the start", (w, read, x) => {
-    const all = Math.max(1, (w.cfg.rooms || []).length); if (x.num < 1 || x.num > all) x.halt(x.wired("n") ? "n" : "", `There is no room ${show(x.num)}. ${all === 1 ? "This game only has room 1. Draw another in Level." : `This game has rooms 1 to ${all}. To stop at the last one, compare Get room with ${all} first.`}`);
+  room:getter("Get Current Room", "int", "room", "The number of the room the player is in."),
+  goroom:act("Open Level", "Loads a room from the start", (w, read, x) => {
+    const all = Math.max(1, (w.cfg.rooms || []).length); if (x.num < 1 || x.num > all) x.halt(x.wired("n") ? "n" : "", `There is no room ${show(x.num)}. ${all === 1 ? "This game only has room 1. Draw another in Level." : `This game has rooms 1 to ${all}. To stop at the last one, compare Get Current Room with ${all} first.`}`);
     enterRoom(w, x.num); w.moves = (w.moves || 0) + 1; return `Room ${x.num} is loaded.`;
   }, {num:{def:2, min:1, max:MAX_ROOMS, pin:"n"}, ins:[IN, amount("int","Room")], help:"room"}),
-  spawnat:act("Spawn object at", "Adds one at X and Y", (w, read, x) => {
-    if (!x.opt) x.halt("", "Choose what to spawn from the menu on this block."); if (crowded(w) || w.things.length > 170) return "There are already 60 objects in the game, so nothing more was added.";
-    const by = w.self || w.player, t = thing(x.opt, 0, 0, w.cfg); if (x.opt === "shot" && w.things.filter(o => o.k === "shot").length >= 40) return "There are already 40 shots in the air, so nothing more was added.";
-    if (x.opt === "shot" || t.mind === "ahead") [t.fx, t.fy] = facing(by); if (x.opt === "shot") { t.life = 4; t.from = by; if (by === w.player) w.fired++; }   // it flies the way its maker faces
-    setSpot(t, x.at("x"), x.at("y")); addThing(w, t); x.out(t); w.spawned++; return `${/^[aeiou]/i.test(t.label) ? "An" : "A"} ${low(t)} appears at ${where(t)}.`;
-  }, {ins:[IN, ...AT()], outs:[OUT, P("made","ref","New object")], ops:{coin:"coin", medkit:"medkit", key:"key", enemy:"enemy", wall:"wall", door:"door", shot:"shot", exit:"exit"}, pre:"coin", plain:true, help:"spawn"}),
+  spawnat:act("Spawn Actor from Class", "Makes a new actor from a class", (w, read, x) => {
+    if (!x.opt) x.halt("", "Choose what to spawn from the menu on this node."); if (crowded(w) || w.things.length > 170) return "There are already 60 actors in the game, so nothing more was added.";
+    const b = x.wired("b") ? read("b") : null, at = b && (b.owner || b); if (x.wired("b") && !at) x.halt("b", "Spawn Actor from Class was given nothing here, so it does not know where to put the new actor.");
+    const by = at || w.self || w.player, t = thing(x.opt, 0, 0, w.cfg), shot = x.opt === "shot"; if (shot && w.things.filter(o => o.k === "shot").length >= 40) return "There are already 40 shots in the air, so nothing more was added.";
+    if (at || shot || t.fly || t.mind === "ahead") [t.fx, t.fy] = facing(by); if (shot) t.life = 4; if (shot || t.fly) { t.from = by; if (by === w.player) w.fired++; }   // it faces the way its maker faces
+    if (x.wired("turn")) turnTo(t, read("turn"));
+    if (at) { t.x = at.x; t.y = at.y; } else setSpot(t, x.at("x"), x.at("y")); addThing(w, t); x.out(t); w.spawned++; return `${/^[aeiou]/i.test(t.label) ? "An" : "A"} ${low(t)} appears at ${at ? `the ${low(at)}` : where(t)}.`;
+  }, {ins:[IN, ...AT(), Object.assign(P("b","ref","At actor"), {opt:true, tip:"Wire in Get Player Character, or Self. The new actor then appears there and faces the same way, and X and Y are not used."}), Object.assign(P("turn","float","Rotation"), {opt:true, tip:"The way it faces, in degrees. 0 is right, 90 is down, 180 is left and 270 is up. Leave it empty to face the same way as its spawner."})], outs:[OUT, P("made","ref","New actor")], ops:{coin:"coin", medkit:"medkit", key:"key", enemy:"enemy", wall:"wall", door:"door", shot:"shot", exit:"exit"}, pre:"coin", plain:true, big:true, help:"spawn"}),
+  /* ---- direction ---- */
+  vel:act("Set Velocity", "Sends a projectile off in a direction, at a speed", (w, read, x) => {
+    const g = read("t"), o = g && g.kind === "comp" && g.owner.comps.Projectile === g ? g.owner : theObject(() => g, x.halt, "Set Velocity"), c = o.comps.Projectile; if (!x.opt) x.halt("", "Choose a direction from the menu on this node.");
+    if (!c) x.halt("t", `Set Velocity works on an actor that has Projectile Movement. The ${low(o)} has none.${o.own ? " You can add it in Classes." : o.k === "player" || o.k === "enemy" ? " To shove it, use Launch Character." : ""}`);
+    const e = ["at","away","same"].includes(x.opt) ? theOther(read, x.halt, "Set Velocity", x.opt === "same" ? "copy the direction of" : "aim at") : null; if (e === o) x.halt("b", `The ${low(o)} cannot aim at itself. Wire a different actor into Other actor.`);
+    if (x.opt === "face") o.sent = true; else turnTo(o, x.opt === "angle" ? x.at("angle") : x.opt === "same" ? turnOf(e) : Math.atan2(e.y - o.y, e.x - o.x) * 180 / Math.PI + (x.opt === "away" ? 180 : 0));
+    c.speed = Math.max(0, Math.min(20, x.at("speed"))); return `The ${low(o)} now flies at speed ${show(c.speed)}, facing ${show(turnOf(o))} degrees.`;
+  }, {ins:[IN, target("flies"), Object.assign(P("b","ref","Other actor"), {tip:"Only the choices about the other actor use this."}), beside("speed","float","Speed",9,0,20,.5), beside("angle","float","Angle",0,-360,360,5)], ops:{face:"the way it faces", same:"the way the other actor faces", at:"towards the other actor", away:"away from the other actor", angle:"at the angle"}, pre:"face", plain:true, big:true, help:"shot"}),
+  getrot:{title:"Get Actor Rotation", does:"The way it faces. 0 is right, 90 is down", kind:"getp", help:"position", col:2, ins:[target("object")], outs:[P("v","float","Rotation")], from:(read, halt) => turnOf(theObject(read, halt, "Get Actor Rotation"))},
+  setrot:act("Set Actor Rotation", "Turns the target. 0 is right, 90 is down", (w, read, x) => { const o = theObject(read, x.halt, "Set Actor Rotation"); turnTo(o, x.num); return `The ${low(o)} now faces ${show(turnOf(o))} degrees.`; }, {num:{def:0, min:-360, max:360, step:5, pin:"n"}, ins:[IN, target("object"), amount("float","Rotation")], help:"position"}),
+  lookrot:{title:"Find Look at Rotation", does:"The rotation that points at another actor", kind:"getp", help:"position", col:2, ins:[Object.assign(target("object"), {label:"From actor"}), P("b","ref","To actor")], outs:[P("v","float","Rotation")], from:(read, halt) => { const a = theObject(read, halt, "Find Look at Rotation"), b = theOther(read, halt, "Find Look at Rotation", "point at"); return turnOf({fx:b.x - a.x, fy:b.y - a.y}); }},
   /* ---- feedback for the player ---- */
-  tint:act("Set colour", "Paints the target", (w, read, x) => { const o = theObject(read, x.halt, "Set colour"); if (!x.opt) x.halt("", "Choose a colour from the menu on this block."); o.tint = x.opt === "none" ? o.paint || null : x.opt; return `The ${low(o)} is ${x.opt === "none" ? "back to its own colour" : "now " + colourName(w.cfg, x.opt)}.`; },
+  tint:act("Set Material", "Paints the target in a colour", (w, read, x) => { const o = theObject(read, x.halt, "Set Material"); if (!x.opt) x.halt("", "Choose a colour from the menu on this node."); o.tint = x.opt === "none" ? o.paint || null : x.opt; return `The ${low(o)} is ${x.opt === "none" ? "back to its own colour" : "now " + colourName(w.cfg, x.opt)}.`; },
     {ins:[IN, target("object")], ops:{red:"red", orange:"orange", yellow:"yellow", green:"green", blue:"blue", purple:"purple", white:"white", none:"its own colour"}, pre:"red", plain:true, help:"feel"}),
-  anim:act("Play animation", "Starts one that you made for the target", (w, read, x) => {
-    const o = theObject(read, x.halt, "Play animation"); if (!allAnims(w.cfg).length) x.halt("", "There is nothing to play yet. Open one of your objects in the Objects folder, select Animations and make one."); if (!x.opt) x.halt("", "Choose an animation from the menu on this block.");
-    const a = animOf(w.cfg, x.opt), of = x.opt.slice(0, 3); if (o.k !== of) x.halt("t", `${a.name} belongs to the ${kindName(w.cfg, of)}, but the target is the ${low(o)}. An animation only works on the kind of object it was made for.`);
-    if (!Object.keys(a.keys).length) x.halt("", `${a.name} has no keys yet, so nothing would move. Open the ${kindName(w.cfg, of)}, select Animations and add some.`); o.anim = {id:a.id, at:w.clock || 0}; return `The ${low(o)} plays ${a.name}. ${{loop:"It goes on until Stop animation.", stay:"It stays like that at the end.", back:`It takes ${show(a.len)} ${a.len === 1 ? "second" : "seconds"}.`}[a.end]}`;
+  anim:act("Play Animation", "Starts one that you made for the target", (w, read, x) => {
+    const o = theObject(read, x.halt, "Play Animation"); if (!allAnims(w.cfg).length) x.halt("", "There is nothing to play yet. Open one of your classes, select Animations and make one."); if (!x.opt) x.halt("", "Choose an animation from the menu on this node.");
+    const a = animOf(w.cfg, x.opt), of = x.opt.slice(0, 3); if (o.k !== of) x.halt("t", `${a.name} belongs to the ${kindName(w.cfg, of)}, but the target is the ${low(o)}. An animation only works on the class it was made for.`);
+    if (!Object.keys(a.keys).length) x.halt("", `${a.name} has no keys yet, so nothing would move. Open the ${kindName(w.cfg, of)}, select Animations and add some.`); o.anim = {id:a.id, at:w.clock || 0}; return `The ${low(o)} plays ${a.name}. ${{loop:"It goes on until Stop Animation.", stay:"It stays like that at the end.", back:`It takes ${show(a.len)} ${a.len === 1 ? "second" : "seconds"}.`}[a.end]}`;
   }, {ins:[IN, target("object")], ops:{}, plain:true, help:"anim"}),
-  animoff:act("Stop animation", "The target goes back to how it usually looks", (w, read, x) => { const o = theObject(read, x.halt, "Stop animation"), was = o.anim; if (o.own) o.anim = null; return was ? `The ${low(o)} stops, and goes back to how it usually looks.` : `The ${low(o)} was not playing one.`; }, {ins:[IN, target("object")], help:"anim"}),
-  say:act("Say", "Shows text above the target", (w, read, x) => { const o = theObject(read, x.halt, "Say"); o.say = x.text; o.sayT = 2.5; return `The ${low(o)} says ${show(x.text)}.`; }, {text:"Hello!", pin:"n", ins:[IN, target("object"), Object.assign(amount("string","Text"), {fix:" Send it through Join text first, which turns any value into text."})], help:"feel"}),
-  sound:act("Play sound", "Plays one short sound", (w, read, x) => { if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); if (w.heard.length < 6) w.heard.push(x.opt); return `The ${soundName(w.cfg, x.opt)} sound plays.`; }, {ins:[IN], ops:SOUND_OPS, pre:"coin", plain:true, help:"sound"}),
-  soundat:act("Play sound at", "Louder when the player is near", (w, read, x) => {
-    const o = theObject(read, x.halt, "Play sound at"); if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); if (w.heard.length < 6) w.heard.push({n:x.opt, x:o.x, y:o.y});
+  animoff:act("Stop Animation", "The target goes back to how it usually looks", (w, read, x) => { const o = theObject(read, x.halt, "Stop Animation"), was = o.anim; if (o.own) o.anim = null; return was ? `The ${low(o)} stops, and goes back to how it usually looks.` : `The ${low(o)} was not playing one.`; }, {ins:[IN, target("object")], help:"anim"}),
+  say:act("Show Speech Bubble", "Shows text above the target", (w, read, x) => { const o = theObject(read, x.halt, "Show Speech Bubble"); o.say = x.text; o.sayT = 2.5; return `The ${low(o)} says ${show(x.text)}.`; }, {text:"Hello!", pin:"n", ins:[IN, target("object"), Object.assign(amount("string","Text"), {fix:" Send it through Append first, which turns any value into text."})], help:"feel"}),
+  sound:act("Play Sound 2D", "Plays one short sound", (w, read, x) => { if (!x.opt) x.halt("", "Choose a sound from the menu on this node."); if (w.heard.length < 6) w.heard.push(x.opt); return `The ${soundName(w.cfg, x.opt)} sound plays.`; }, {ins:[IN], ops:SOUND_OPS, pre:"coin", plain:true, help:"sound"}),
+  soundat:act("Play Sound at Location", "Louder when the player is near", (w, read, x) => {
+    const o = theObject(read, x.halt, "Play Sound at Location"); if (!x.opt) x.halt("", "Choose a sound from the menu on this node."); if (w.heard.length < 6) w.heard.push({n:x.opt, x:o.x, y:o.y});
     const d = Math.round(Math.hypot(o.x - w.player.x, o.y - w.player.y) / SQ * 10) / 10; return `The ${soundName(w.cfg, x.opt)} sound plays at the ${low(o)}, ${show(d)} squares from the player.`;
   }, {ins:[IN, target("object")], ops:SOUND_OPS, pre:"alarm", plain:true, help:"sound"}),
-  pitched:act("Play sound with pitch", "Pitch 1 is normal, and 2 is higher", (w, read, x) => {
-    if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); const rate = Math.max(.25, Math.min(4, x.at("pitch"))), loud = Math.max(0, Math.min(1, x.at("loud"))); if (w.heard.length < 6) w.heard.push({n:x.opt, rate, loud});
+  pitched:act("Play Sound with Pitch", "Pitch 1 is normal, and 2 is higher", (w, read, x) => {
+    if (!x.opt) x.halt("", "Choose a sound from the menu on this node."); const rate = Math.max(.25, Math.min(4, x.at("pitch"))), loud = Math.max(0, Math.min(1, x.at("loud"))); if (w.heard.length < 6) w.heard.push({n:x.opt, rate, loud});
     return `The ${soundName(w.cfg, x.opt)} sound plays with pitch ${show(Math.round(rate * 100) / 100)} and volume ${show(Math.round(loud * 100) / 100)}.`;
   }, {ins:[IN, beside("pitch","float","Pitch",1,.25,4,.05), beside("loud","float","Volume",1,0,1,.1)], ops:SOUND_OPS, pre:"coin", plain:true, help:"sound"}),
-  looped:act("Loop a sound", "Goes on until you turn it off", (w, read, x) => {
-    const o = theObject(read, x.halt, "Loop a sound"); if (!x.opt) x.halt("", "Choose a sound from the menu on this block."); o.loop = x.opt === "off" ? null : x.opt; return o.loop ? `The ${LOOP_OPS[x.opt]} sound goes on and on, from the ${low(o)}.` : `The ${low(o)} goes quiet.`;
+  looped:act("Spawn Sound Attached", "Loops a sound on the target, until you turn it off", (w, read, x) => {
+    const o = theObject(read, x.halt, "Spawn Sound Attached"); if (!x.opt) x.halt("", "Choose a sound from the menu on this node."); o.loop = x.opt === "off" ? null : x.opt; return o.loop ? `The ${LOOP_OPS[x.opt]} sound goes on and on, from the ${low(o)}.` : `The ${low(o)} goes quiet.`;
   }, {ins:[IN, target("object")], ops:LOOP_OPS, pre:"engine", plain:true, help:"sound"}),
-  noise:act("Make a noise", "Tells every enemy inside the ring", (w, read, x) => {
-    const o = theObject(read, x.halt, "Make a noise"), r = Math.max(0, Math.min(15, x.num)), near = w.things.filter(t => t !== o && t.k === "enemy" && Math.hypot(t.x - o.x, t.y - o.y) <= r * SQ).length; if (w.noises.length < 6) { w.noises.push({x:o.x, y:o.y, r, from:o}); w.effects.push({k:"noise", x:o.x, y:o.y, size:r}); }
+  noise:act("Make Noise", "Tells every enemy inside the ring", (w, read, x) => {
+    const o = theObject(read, x.halt, "Make Noise"), r = Math.max(0, Math.min(15, x.num)), near = w.things.filter(t => t !== o && t.k === "enemy" && Math.hypot(t.x - o.x, t.y - o.y) <= r * SQ).length; if (w.noises.length < 6) { w.noises.push({x:o.x, y:o.y, r, from:o}); w.effects.push({k:"noise", x:o.x, y:o.y, size:r}); }
     return `A noise from the ${low(o)} reaches ${show(r)} squares. ${near === 1 ? "1 enemy is" : near + " enemies are"} close enough to hear it.`;
   }, {num:{def:4, min:0, max:15, step:.5, pin:"n"}, ins:[IN, target("object"), amount("float","Squares")], help:"noise"}),
-  shake:act("Shake the camera", "1 is small, 5 is very big", (w, read, x) => { w.shook = Math.max(0, Math.min(5, x.num)); return `The camera shakes with strength ${show(w.shook)}.`; }, {num:{def:2, min:0, max:5, step:.5, pin:"n"}, ins:[IN, amount("float","Strength")], help:"feel"}),
+  shake:act("Start Camera Shake", "1 is small, 5 is very big", (w, read, x) => { w.shook = Math.max(0, Math.min(5, x.num)); return `The camera shakes with strength ${show(w.shook)}.`; }, {num:{def:2, min:0, max:5, step:.5, pin:"n"}, ins:[IN, amount("float","Strength")], help:"feel"}),
   /* ---- looking around ---- */
-  see:{title:"Can it see it?", does:"True if no wall is in the way", kind:"getp", help:"sight", col:2, ins:[Object.assign(P("t","ref","From object"), {tip:TIP.object}), Object.assign(P("b","ref","To object"), {tip:TIP.object}), beside("n","float","Within squares",5,.5,14,.5)], outs:[P("v","bool","Answer")],
-    from:(read, halt, w, x) => { const a = theObject(read, halt, "Can it see it?"), b = theOther(read, halt, "Can it see it?", "look for"); return a === b || Math.hypot(a.x - b.x, a.y - b.y) <= x.at("n") * SQ && clearWay({solid:w.things.filter(solid)}, a, b, 1); }},
-  trace:{title:"Look ahead", does:"The first thing in front of the target", kind:"getp", help:"sight", col:2, ins:[target("object"), beside("n","float","Squares",5,.5,14,.5)], outs:[P("v","ref","First thing there")], from:(read, halt, w, x) => firstAhead(w, theObject(read, halt, "Look ahead"), x.at("n") * SQ)},
-  isa:{title:"Is it a\u2026?", does:"Checks what kind of object this is", kind:"getp", help:"sight", col:2, ops:{player:"player", enemy:"enemy", coin:"coin", medkit:"medkit", key:"key", door:"door", wall:"wall", shot:"shot", exit:"exit", zone:"trigger box"}, pre:"enemy", plain:true, ins:[Object.assign(P("a","ref","Object"), {tip:TIP.object})], outs:[P("v","bool","Answer")],
-    from:(read, halt, w, x) => { const a = read("a"); if (!x.opt) halt("", "Choose a kind of object from the menu on this block."); return !!a && (a.owner || a).k === x.opt; }},
-  within:{title:"Get all within", does:"A list of what is close to the target", kind:"getp", help:"area", col:2, ops:MANY, pre:"enemy", plain:true, ins:[target("object"), beside("n","float","Squares",2,.5,14,.5)], outs:[P("v","refs","List")],
-    from:(read, halt, w, x) => { const o = theObject(read, halt, "Get all within"), d = t => Math.hypot(t.x - o.x, t.y - o.y); if (!x.opt) halt("", "Choose what to look for from the menu on this block."); return w.things.filter(t => t.k === x.opt && t !== o && !t.spent && d(t) <= x.at("n") * SQ).sort((a, b) => d(a) - d(b)); }},
-  ahead:{title:"Get spot ahead", does:"The place in front of the target", kind:"getp", help:"sight", col:2, ins:[target("object"), beside("n","float","Squares",1.5,0,14,.5)], outs:[P("x","float","X"), P("y","float","Y")],
-    from:(read, halt, w, x) => { const o = theObject(read, halt, "Get spot ahead"), [a, b] = facing(o), v = x.pid === "x" ? o.x + a * x.at("n") * SQ : o.y + b * x.at("n") * SQ; return Math.round(Math.max(0, Math.min(x.pid === "x" ? WIDE : DEEP, v / SQ)) * 100) / 100; }},
-  held:{title:"Is a key held?", does:"True while the player holds it down", kind:"getp", help:"held", col:1, ops:Object.fromEntries(FN_KEYS.map(k => [k, keyName(k)])), pre:"e", plain:true, ins:[], outs:[P("v","bool","Answer")], from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose a key from the menu on this block."); return !!w.keys && w.keys.has(x.opt); }},
-  chance:{title:"Chance", does:"True this often, at random", kind:"getp", help:"chance", col:1, ins:[beside("n","int","Percent",25,0,100,5)], outs:[P("v","bool","Answer")], from:(read, halt, w, x) => (w.dice ? w.dice() : Math.random()) * 100 < x.at("n"), say:v => `The answer is ${v} this time.`},
-  choose:{title:"Choose number", does:"One number if true, another if false", kind:"getp", help:"chance", same:["a","b"], wild:true, col:2, ins:[P("c","bool","Condition"), beside("a","int","If true",10,-1000,1000), beside("b","int","If false",1,-1000,1000)], outs:[P("v","int","Answer")], from:(read, halt, w, x) => read("c") ? x.at("a") : x.at("b")},
+  see:{title:"Line of Sight To", does:"True if no wall is in the way", kind:"getp", help:"sight", col:2, ins:[Object.assign(P("t","ref","From actor"), {tip:TIP.object}), Object.assign(P("b","ref","To actor"), {tip:TIP.object}), beside("n","float","Within squares",5,.5,14,.5)], outs:[P("v","bool","Answer")],
+    from:(read, halt, w, x) => { const a = theObject(read, halt, "Line of Sight To"), b = theOther(read, halt, "Line of Sight To", "look for"); return a === b || Math.hypot(a.x - b.x, a.y - b.y) <= x.at("n") * SQ && clearWay({solid:w.things.filter(solid)}, a, b, 1); }},
+  trace:{title:"Line Trace", does:"The first thing in front of the target", kind:"getp", help:"sight", col:2, ins:[target("object"), beside("n","float","Squares",5,.5,14,.5)], outs:[P("v","ref","First thing there")], from:(read, halt, w, x) => firstAhead(w, theObject(read, halt, "Line Trace"), x.at("n") * SQ)},
+  isa:{title:"Is of Class", does:"True if the actor was made from this class", kind:"getp", help:"sight", col:2, ops:{player:"player", enemy:"enemy", coin:"coin", medkit:"medkit", key:"key", door:"door", wall:"wall", shot:"shot", exit:"exit", zone:"trigger box"}, pre:"enemy", plain:true, ins:[Object.assign(P("a","ref","Actor"), {tip:TIP.object})], outs:[P("v","bool","Answer")],
+    from:(read, halt, w, x) => { const a = read("a"); if (!x.opt) halt("", "Choose a class from the menu on this node."); return !!a && (a.owner || a).k === x.opt; }},
+  within:{title:"Sphere Overlap Actors", does:"Everything of one class that is close to the target", kind:"getp", help:"area", col:2, ops:MANY, pre:"enemy", plain:true, ins:[target("object"), beside("n","float","Squares",2,.5,14,.5)], outs:[P("v","refs","List")],
+    from:(read, halt, w, x) => { const o = theObject(read, halt, "Sphere Overlap Actors"), d = t => Math.hypot(t.x - o.x, t.y - o.y); if (!x.opt) halt("", "Choose what to look for from the menu on this node."); return w.things.filter(t => t.k === x.opt && t !== o && !t.spent && d(t) <= x.at("n") * SQ).sort((a, b) => d(a) - d(b)); }},
+  ahead:{title:"Get Location Ahead", does:"The place in front of the target", kind:"getp", help:"sight", col:2, ins:[target("object"), beside("n","float","Squares",1.5,0,14,.5)], outs:[P("x","float","X"), P("y","float","Y")],
+    from:(read, halt, w, x) => { const o = theObject(read, halt, "Get Location Ahead"), [a, b] = facing(o), v = x.pid === "x" ? o.x + a * x.at("n") * SQ : o.y + b * x.at("n") * SQ; return Math.round(Math.max(0, Math.min(x.pid === "x" ? WIDE : DEEP, v / SQ)) * 100) / 100; }},
+  held:{title:"Is Input Key Down", does:"True while the player holds it down", kind:"getp", help:"held", col:1, ops:Object.fromEntries(FN_KEYS.map(k => [k, keyName(k)])), pre:"e", plain:true, ins:[], outs:[P("v","bool","Answer")], from:(read, halt, w, x) => { if (!x.opt) halt("", "Choose a key from the menu on this node."); return !!w.keys && w.keys.has(x.opt); }},
+  chance:{title:"Random Bool with Weight", does:"True this often, at random", kind:"getp", help:"chance", col:1, ins:[beside("n","int","Percent",25,0,100,5)], outs:[P("v","bool","Answer")], from:(read, halt, w, x) => (w.dice ? w.dice() : Math.random()) * 100 < x.at("n"), say:v => `The answer is ${v} this time.`},
+  choose:{title:"Select", does:"One number if true, another if false", kind:"getp", help:"chance", same:["a","b"], wild:true, col:2, ins:[P("c","bool","Condition"), beside("a","int","If true",10,-1000,1000), beside("b","int","If false",1,-1000,1000)], outs:[P("v","int","Answer")], from:(read, halt, w, x) => read("c") ? x.at("a") : x.at("b")},
   /* ---- time ---- */
   cool:{title:"Cooldown", does:"Lets a signal through, then makes the next one wait", kind:"cool", help:"cooldown", col:2, num:{def:1, min:.1, max:60, step:.1, pin:"n"}, ins:[IN, amount("float","Seconds")], outs:[P("go","exec","Ready"), P("no","exec","Not yet")]},
-  glide:{title:"Glide to", does:"Slides the target to X and Y, then carries on", kind:"wait", help:"tween", col:2, num:{def:2, min:.1, max:60, step:.1, pin:"n"}, ins:[IN, target("object"), ...AT(), amount("float","Seconds")], outs:[OUT], keep:KEEP,
+  glide:{title:"Move Actor To", does:"Slides the target to X and Y, then carries on", kind:"wait", help:"tween", col:2, num:{def:2, min:.1, max:60, step:.1, pin:"n"}, ins:[IN, target("object"), ...AT(), amount("float","Seconds")], outs:[OUT], keep:KEEP,
     go:(w, read, x) => {
-      const o = theObject(read, x.halt, "Glide to"), to = {}; setSpot(to, x.at("x"), x.at("y")); o.heldBy = null; o.kx = o.ky = 0;
+      const o = theObject(read, x.halt, "Move Actor To"), to = {}; setSpot(to, x.at("x"), x.at("y")); o.heldBy = null; o.kx = o.ky = 0;
       o.gl = {x0:o.x, y0:o.y, x:to.x, y:to.y, at:w.clock || 0, secs:x.secs}; return `The ${low(o)} sets off for ${where(to)}. It takes ${show(x.secs)} ${x.secs === 1 ? "second" : "seconds"}, and then the signal carries on.`;
     }},
-  slow:act("Set game speed", "1 is normal, 0.3 is slow motion", (w, read, x) => { w.rate = Math.max(.1, Math.min(3, x.num)); return w.rate === 1 ? "The game runs at its normal speed." : `The whole game now runs at ${show(w.rate)} times its normal speed.`; }, {num:{def:.3, min:.1, max:3, step:.1, pin:"n"}, ins:[IN, amount("float","Speed")], help:"slowmo"}),
+  slow:act("Set Global Time Dilation", "How fast time runs. 1 is normal, 0.3 is slow motion", (w, read, x) => { w.rate = Math.max(.1, Math.min(3, x.num)); return w.rate === 1 ? "The game runs at its normal speed." : `The whole game now runs at ${show(w.rate)} times its normal speed.`; }, {num:{def:.3, min:.1, max:3, step:.1, pin:"n"}, ins:[IN, amount("float","Speed")], help:"slowmo"}),
   /* ---- objects that belong together ---- */
-  attach:act("Attach object", "The target is carried by the other object", (w, read, x) => {
-    const o = theObject(read, x.halt, "Attach object"), b = theOther(read, x.halt, "Attach object", "attach it to");
+  attach:act("Attach Actor to Actor", "The target is carried by the other actor", (w, read, x) => {
+    const o = theObject(read, x.halt, "Attach Actor to Actor"), b = theOther(read, x.halt, "Attach Actor to Actor", "attach it to");
     if (["wall","door","exit","zone"].includes(o.k)) return `The ${low(o)} is fixed in place, so nothing can carry it.`;
-    for (let q = b; q; q = q.heldBy) if (q === o) x.halt("b", q === b ? `The ${low(o)} cannot be attached to itself. Wire a different object into To object.` : `The ${low(b)} is already being carried by the ${low(o)}, so this would go round in a circle.`);
+    for (let q = b; q; q = q.heldBy) if (q === o) x.halt("b", q === b ? `The ${low(o)} cannot be attached to itself. Wire a different actor into To actor.` : `The ${low(b)} is already being carried by the ${low(o)}, so this would go round in a circle.`);
     o.heldBy = b; o.gl = null; o.kx = o.ky = 0; carry(w, o); return `The ${low(o)} is attached to the ${low(b)}, and goes wherever that goes.`;
-  }, {ins:[IN, target("object"), Object.assign(P("b","ref","To object"), {tip:"This is the object that does the carrying, such as Player."})], help:"carry"}),
-  letgo:act("Let go", "The target is no longer carried", (w, read, x) => {
-    const o = theObject(read, x.halt, "Let go"), h = o.heldBy; if (!h) return `Nothing is carrying the ${low(o)}.`;
+  }, {ins:[IN, target("object"), Object.assign(P("b","ref","To actor"), {tip:"This is the actor that does the carrying, such as Player."})], help:"carry"}),
+  letgo:act("Detach from Actor", "The target is no longer carried", (w, read, x) => {
+    const o = theObject(read, x.halt, "Detach from Actor"), h = o.heldBy; if (!h) return `Nothing is carrying the ${low(o)}.`;
     o.heldBy = null; o.z = 0; if (o === w.player || w.things.some(s => s !== o && s !== h && solid(s) && Math.abs(s.x - o.x) < 30 * s.size && Math.abs(s.y - o.y) < 30 * s.size)) { o.x = h.x; o.y = h.y; }   // never left inside a wall
     return `The ${low(o)} is put down.`;
   }, {ins:[IN, target("object")], help:"carry"}),
-  face:act("Turn to face", "The target looks at the other object", (w, read, x) => {
-    const o = theObject(read, x.halt, "Turn to face"), b = theOther(read, x.halt, "Turn to face", "look at"), l = Math.hypot(b.x - o.x, b.y - o.y);
-    if (!l) return `The ${low(o)} is already on the same spot as the ${low(b)}.`; o.fx = (b.x - o.x) / l; o.fy = (b.y - o.y) / l; o.turned = true; return `The ${low(o)} turns to face the ${low(b)}.`;
+  face:act("Look at Actor", "The target turns to face another actor", (w, read, x) => {
+    const o = theObject(read, x.halt, "Look at Actor"), b = theOther(read, x.halt, "Look at Actor", "look at"), l = Math.hypot(b.x - o.x, b.y - o.y);
+    if (!l) return `The ${low(o)} is already on the same spot as the ${low(b)}.`; o.fx = (b.x - o.x) / l; o.fy = (b.y - o.y) / l; o.turned = o.sent = true; return `The ${low(o)} turns to face the ${low(b)}.`;
   }, {ins:[IN, target("object"), Object.assign(P("b","ref","Look at"), {tip:TIP.object})], help:"carry"}),
-  getown:{title:"Get own number", does:"The number that this object keeps", kind:"getp", help:"instance", col:2, ins:[target("object")], outs:[P("v","int","Number")], from:(read, halt) => theObject(read, halt, "Get own number").tally || 0},
-  setown:act("Set own number", "Every object keeps a number of its own", (w, read, x) => { const o = theObject(read, x.halt, "Set own number"); if (!x.opt) x.halt("", "Choose from the menu on this block."); o.tally = cap(x.opt === "add" ? (o.tally || 0) + x.num : x.num); return `This ${low(o)} now holds ${show(o.tally)}. The others keep their own.`; },
+  getown:{title:"Get Own Number", does:"The number that this actor keeps", kind:"getp", help:"instance", col:2, ins:[target("object")], outs:[P("v","int","Number")], from:(read, halt) => theObject(read, halt, "Get Own Number").tally || 0},
+  setown:act("Set Own Number", "Every actor keeps a number of its own", (w, read, x) => { const o = theObject(read, x.halt, "Set Own Number"); if (!x.opt) x.halt("", "Choose from the menu on this node."); o.tally = cap(x.opt === "add" ? (o.tally || 0) + x.num : x.num); return `This ${low(o)} now holds ${show(o.tally)}. The others keep their own.`; },
     {num:{def:1, pin:"n"}, ins:[IN, target("object"), amount("int","Number")], ops:{to:"becomes", add:"goes up by"}, pre:"add", plain:true, help:"instance"}),
   /* ---- the story, and what is kept ---- */
-  ask:{title:"Ask the player", does:"Stops the game and gives two answers", kind:"ask", help:"dialogue", col:2, big:true, text:"Buy a potion?", pin:"n", ins:[IN, Object.assign(amount("string","Question"), {fix:" Send it through Join text first, which turns any value into text."}), Object.assign(P("a","string","First answer"), {opt:true, typed:"Yes"}), Object.assign(P("b","string","Second answer"), {opt:true, typed:"No"})], outs:[P("r1","exec","First answer"), P("r2","exec","Second answer")], keep:KEEP},
-  keepnum:act("Save number", "Still there after the game is closed", (w, read, x) => {
-    const k = String(x.give("name")).trim().slice(0, 40), s = w.saved = w.saved || {}; if (!k) x.halt("name", "Give this number a name, so that Load number can find it again.");
+  ask:{title:"Ask Player", does:"Stops the game and gives two answers", kind:"ask", help:"dialogue", col:2, big:true, text:"Buy a potion?", pin:"n", ins:[IN, Object.assign(amount("string","Question"), {fix:" Send it through Append first, which turns any value into text."}), Object.assign(P("a","string","First answer"), {opt:true, typed:"Yes"}), Object.assign(P("b","string","Second answer"), {opt:true, typed:"No"})], outs:[P("r1","exec","First answer"), P("r2","exec","Second answer")], keep:KEEP},
+  keepnum:act("Save Game to Slot", "Keeps a number after the game is closed", (w, read, x) => {
+    const k = String(x.give("name")).trim().slice(0, 40), s = w.saved = w.saved || {}; if (!k) x.halt("name", "Give this number a name, so that Load Game from Slot can find it again.");
     if (!has(s, k) && Object.keys(s).length >= 8) x.halt("name", "This game already keeps 8 numbers, which is the most it can. Use a name that is already there."); if (k === "__proto__") x.halt("name", "That name cannot be used. Choose another.");
     s[k] = x.num; w.wroteSave = true; return `${k} is saved as ${show(x.num)}.`;
   }, {num:{def:0, pin:"n"}, ins:[IN, Object.assign(P("name","string","Name"), {opt:true, typed:"Best"}), amount("int","Number")], help:"savefile"}),
-  loadnum:{title:"Load number", does:"Reads a saved number. 0 if there is none", kind:"getp", help:"savefile", col:1, ins:[Object.assign(P("name","string","Name"), {opt:true, typed:"Best"})], outs:[P("v","int","Number")], from:(read, halt, w, x) => { const k = String(x.give("name")).trim().slice(0, 40); return w.saved && has(w.saved, k) ? w.saved[k] : 0; }},
+  loadnum:{title:"Load Game from Slot", does:"Reads a saved number. 0 if there is none", kind:"getp", help:"savefile", col:1, ins:[Object.assign(P("name","string","Name"), {opt:true, typed:"Best"})], outs:[P("v","int","Number")], from:(read, halt, w, x) => { const k = String(x.give("name")).trim().slice(0, 40); return w.saved && has(w.saved, k) ? w.saved[k] : 0; }},
   /* ---- mood ---- */
-  burst:act("Play effect", "A short effect on the target", (w, read, x) => { const o = theObject(read, x.halt, "Play effect"); if (!x.opt) x.halt("", "Choose an effect from the menu on this block."); if (w.effects && w.effects.length < 8) w.effects.push({k:x.opt, x:o.x, y:o.y, z:o.z, size:o.size}); const name = BLOCKS.burst.ops[x.opt]; return `${name[0].toUpperCase() + name.slice(1)} on the ${low(o)}.`; },
+  burst:act("Spawn System at Location", "A short effect on the target", (w, read, x) => { const o = theObject(read, x.halt, "Spawn System at Location"); if (!x.opt) x.halt("", "Choose an effect from the menu on this node."); if (w.effects && w.effects.length < 8) w.effects.push({k:x.opt, x:o.x, y:o.y, z:o.z, size:o.size}); const name = BLOCKS.burst.ops[x.opt]; return `${name[0].toUpperCase() + name.slice(1)} on the ${low(o)}.`; },
     {ins:[IN, target("object")], ops:{boom:"explosion", sparks:"sparks", smoke:"smoke", hearts:"hearts", stars:"stars", confetti:"confetti"}, pre:"boom", plain:true, help:"mood"}),
-  music:act("Play music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this block."); w.tune = x.opt === "off" ? null : x.opt; return w.tune === "mine" ? "Your own tune starts." : w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", chase:"chase", puzzle:"puzzle", off:"off"}, pre:"action", plain:true, help:"mood"}),
-  mix:act("Change the music", "1 is normal for both", (w, read, x) => {
-    if (x.opt !== "loud" && x.opt !== "fast") x.halt("", "Choose speed or volume from the menu on this block."); const v = x.opt === "loud" ? w.tuneLoud = Math.max(0, Math.min(1, x.num)) : w.tuneFast = Math.max(.5, Math.min(2, x.num)); return `The ${MIX_OPS[x.opt]} of the music is now ${show(v)}.${w.tune ? "" : " There is no music playing yet."}`;
+  music:act("Play Music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this node."); w.tune = x.opt === "off" ? null : x.opt; return w.tune === "mine" ? "Your own tune starts." : w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", chase:"chase", puzzle:"puzzle", off:"off"}, pre:"action", plain:true, help:"mood"}),
+  mix:act("Adjust Music", "1 is normal for both", (w, read, x) => {
+    if (x.opt !== "loud" && x.opt !== "fast") x.halt("", "Choose speed or volume from the menu on this node."); const v = x.opt === "loud" ? w.tuneLoud = Math.max(0, Math.min(1, x.num)) : w.tuneFast = Math.max(.5, Math.min(2, x.num)); return `The ${MIX_OPS[x.opt]} of the music is now ${show(v)}.${w.tune ? "" : " There is no music playing yet."}`;
   }, {num:{def:1.5, min:0, max:2, step:.1, pin:"n"}, ins:[IN, amount("float","Value")], ops:MIX_OPS, pre:"fast", plain:true, help:"mood"}),
-  light:act("Set the light", "Changes how the level is lit", (w, read, x) => { if (!x.opt) x.halt("", "Choose a light from the menu on this block."); w.light = x.opt === "day" ? null : x.opt; return `The light is now: ${BLOCKS.light.ops[x.opt]}.`; }, {ins:[IN], ops:{day:"normal", dusk:"sunset", night:"night", torch:"dark, with a torch"}, pre:"torch", plain:true, help:"mood"}),
-  cam:act("Set the camera", "In the 3D views only", (w, read, x) => {
-    if (!x.opt) x.halt("", "Choose a view from the menu on this block."); if (x.opt !== "near") { w.cam = x.opt === "all" ? "all" : null; return x.opt === "all" ? "The camera shows the whole level." : "The camera goes back to the view in Settings."; }
-    const b = theOther(read, x.halt, "Set the camera", "look at"); w.cam = b; return `The camera moves close to the ${low(b)}.`;
-  }, {ins:[IN, Object.assign(P("b","ref","Look at"), {tip:"The close view needs to know what to look at. Wire in an object, such as Player."})], ops:{near:"close to an object", all:"the whole level", own:"as in Settings"}, pre:"near", plain:true, help:"mood"}),
-  bar:act("Show a bar", "Fills up as the value rises. Gone at 0", (w, read, x) => {
+  light:act("Set Light Colour", "Changes how the level is lit", (w, read, x) => { if (!x.opt) x.halt("", "Choose a light from the menu on this node."); w.light = x.opt === "day" ? null : x.opt; return `The light is now: ${BLOCKS.light.ops[x.opt]}.`; }, {ins:[IN], ops:{day:"normal", dusk:"sunset", night:"night", torch:"dark, with a torch"}, pre:"torch", plain:true, help:"mood"}),
+  cam:act("Set View Target with Blend", "In the 3D views only", (w, read, x) => {
+    if (!x.opt) x.halt("", "Choose a view from the menu on this node."); if (x.opt !== "near") { w.cam = x.opt === "all" ? "all" : null; return x.opt === "all" ? "The camera shows the whole level." : "The camera goes back to the view in Settings."; }
+    const b = theOther(read, x.halt, "Set View Target with Blend", "look at"); w.cam = b; return `The camera moves close to the ${low(b)}.`;
+  }, {ins:[IN, Object.assign(P("b","ref","Look at"), {tip:"The close view needs to know what to look at. Wire in an actor, such as Player."})], ops:{near:"close to an actor", all:"the whole level", own:"as in Settings"}, pre:"near", plain:true, help:"mood"}),
+  bar:act("Set Progress Bar", "Fills up as the value rises. Gone at 0", (w, read, x) => {
     const k = String(x.give("name")).trim().slice(0, 20) || "Bar", v = x.at("v"), top = Math.max(1, x.at("top")), s = w.bars = w.bars || {}; if (v <= 0) { delete s[k]; return `The ${k} bar is empty, so it goes away.`; }
     if (!has(s, k) && Object.keys(s).length >= 3) x.halt("name", "There are already 3 bars on the screen. Use a name that is already there."); s[k] = {v:Math.min(v, top), top}; return `The ${k} bar shows ${show(Math.min(v, top))} out of ${show(top)}.`;
   }, {ins:[IN, Object.assign(P("name","string","Name"), {opt:true, typed:"Boss"}), beside("v","int","Value",50,-1000,1000), beside("top","int","Out of",100,1,1000)], help:"mood"}),
   round:{title:"Round", does:"Turns a Float into a whole number", kind:"getp", help:"round", col:2, ops:{near:"to the nearest", down:"down", up:"up"}, plain:true, ins:[P("a","float","Number")], outs:[P("v","int","Whole number")],
-    from:(read, halt, w, x) => { const a = read("a"); if (!x.opt) halt("", "Choose which way to round from the menu on this block."); return cap({near:Math.round, down:Math.floor, up:Math.ceil}[x.opt](a) + 0); }},
-  keep:{title:"Clamp number", does:"Keeps a number between two others", kind:"getp", help:"clamp", same:["a","lo","hi"], wild:true, col:2, ins:[P("a","int","Number"), beside("lo","int","Lowest",0,-1000,1000), beside("hi","int","Highest",100,-1000,1000)], outs:[P("v","int","Answer")],
+    from:(read, halt, w, x) => { const a = read("a"); if (!x.opt) halt("", "Choose which way to round from the menu on this node."); return cap({near:Math.round, down:Math.floor, up:Math.ceil}[x.opt](a) + 0); }},
+  keep:{title:"Clamp", does:"Keeps a number between two others", kind:"getp", help:"clamp", same:["a","lo","hi"], wild:true, col:2, ins:[P("a","int","Number"), beside("lo","int","Lowest",0,-1000,1000), beside("hi","int","Highest",100,-1000,1000)], outs:[P("v","int","Answer")],
     from:(read, halt, w, x) => { const a = read("a"), lo = x.at("lo"), hi = x.at("hi"); return a < lo ? lo : a > hi ? hi : a; }},
   math:{title:"Maths", does:"Works out a new number", kind:"math", wild:true, col:2, ops:MORE_MATHS, num:{def:1, pin:"n"}, ins:[P("a","int","Number"), amount("int","Second number")], outs:[P("v","int","Answer")]},
   branch:{title:"Branch", does:"Picks one of two routes", kind:"branch", col:2, ins:[IN, P("c","bool","Condition")], outs:[P("t","exec","True"), P("f","exec","False")]},
-  repeat:{title:"Repeat", does:"Runs the loop body this many times", kind:"repeat", col:2, num:{def:3, min:1, max:20, pin:"n"}, ins:[IN, amount("int","Times")], outs:[P("body","exec","Loop body"), P("done","exec","Completed")]},
-  each:{title:"For each item", does:"Runs the loop body once per item", kind:"loop", wild:true, many:true, col:2, ins:[IN, listPin()], outs:[P("body","exec","Loop body"), P("el","ref","Current item"), P("i","int","Index"), P("done","exec","Completed")]},
-  points:act("Add to score", "Score = Score + number", (w, read, x) => { w.score = cap(w.score + x.num); return `Score is now ${show(w.score)}.`; }, {num:{def:1, pin:"n"}, ins:[IN, amount("int","Number")]}),
-  setscore:act("Set score", "Score = number", (w, read, x) => { w.score = x.num; return `Score is now ${show(w.score)}.`; }, {num:{def:0, pin:"n"}, ins:[IN, amount("int","Number")]}),
-  health:act("Change HP", "HP = HP + number", (w, read, x) => { const c = theComp(read, x.halt, "Health", "Change HP"); c.hp = cap(c.hp + x.num); return `HP is now ${show(c.hp)}.`; }, {num:{def:-10, pin:"n"}, ins:[IN, target("Health"), amount("int","Number")]}),
+  repeat:{title:"For Loop", does:"Runs the loop body this many times", kind:"repeat", col:2, num:{def:3, min:1, max:20, pin:"n"}, ins:[IN, amount("int","Times")], outs:[P("body","exec","Loop body"), P("done","exec","Completed")]},
+  each:{title:"For Each Loop", does:"Runs the loop body once per item", kind:"loop", wild:true, many:true, col:2, ins:[IN, listPin()], outs:[P("body","exec","Loop body"), P("el","ref","Current item"), P("i","int","Index"), P("done","exec","Completed")]},
+  points:act("Add to Score", "Score = Score + number", (w, read, x) => { w.score = cap(w.score + x.num); return `Score is now ${show(w.score)}.`; }, {num:{def:1, pin:"n"}, ins:[IN, amount("int","Number")]}),
+  setscore:act("Set Score", "Score = number", (w, read, x) => { w.score = x.num; return `Score is now ${show(w.score)}.`; }, {num:{def:0, pin:"n"}, ins:[IN, amount("int","Number")]}),
+  health:act("Add to HP", "HP = HP + number", (w, read, x) => { const c = theComp(read, x.halt, "Health", "Add to HP"); c.hp = cap(c.hp + x.num); return `HP is now ${show(c.hp)}.`; }, {num:{def:-10, pin:"n"}, ins:[IN, target("Health"), amount("int","Number")]}),
   sethp:act("Set HP", "HP = number", (w, read, x) => { const c = theComp(read, x.halt, "Health", "Set HP"); c.hp = x.num; return `HP is now ${show(c.hp)}.`; }, {num:{def:100, pin:"n"}, ins:[IN, target("Health"), amount("int","Number")]}),
   clamp:act("Clamp HP", "Keeps HP from 0 to 100", (w, read, x) => { const c = theComp(read, x.halt, "Health", "Clamp HP"); c.hp = Math.max(0, Math.min(100, c.hp)); return `HP is ${c.hp}.`; }, {ins:[IN, target("Health")], help:"clamp"}),
-  speed:act("Set speed", "Speed = number", (w, read, x) => { const c = theComp(read, x.halt, "Movement", "Set speed"); c.speed = Math.max(0, Math.min(12, x.num)); return `The speed on the ${c.label} is now ${c.speed}.`; }, {num:{def:5, min:0, max:12, step:.5, pin:"n"}, ins:[IN, target("Movement"), amount("float","Number")]}),
-  hurt:act("Take damage", "HP = HP \u2212 number", (w, read, x) => { const c = theComp(read, x.halt, "Health", "Take damage"); c.hp = cap(c.hp - x.num); return `HP is now ${show(c.hp)}.`; }, {num:{def:10, min:0, pin:"n"}, ins:[IN, target("Health"), amount("int","Damage")], help:"damage"}),
-  setdmg:act("Set damage", "How much damage the target carries", (w, read, x) => { const o = theHarm(read, x.halt, "Set damage"); o.damage = x.num; return `The Damage on this ${low(o)} is now ${show(o.damage)}.`; }, {num:{def:25, min:0, pin:"n"}, ins:[IN, target("object"), amount("int","Damage")], help:"damage"}),
-  size:act("Set size", "1 is normal, 2 is twice as big", (w, read, x) => { const o = theObject(read, x.halt, "Set size"); o.size = sized(x.num); return `The ${low(o)} is now size ${show(o.size)}.`; }, {num:{def:2, min:.5, max:4, step:.5, pin:"n"}, ins:[IN, target("object"), amount("float","Size")], help:"damage"}),
-  mind:act("Set behaviour", "How an enemy, or an object of yours, moves", (w, read, x) => {
-    const o = theObject(read, x.halt, "Set behaviour"); if (o.own && !o.comps.Movement) x.halt("t", `The ${o.label} has no Movement component, so it cannot move. You can add one to it in Objects.`);
-    if (o.k !== "enemy" && !o.own) x.halt("t", `Set behaviour works on enemies, and on objects of yours that have Movement. This is the ${o.label}.`);
-    if (!x.opt) x.halt("", "Choose a behaviour from the menu on this block."); if (o.mind !== x.opt) { o.home = null; o.awake = false; } o.mind = x.opt; return `This ${low(o)} will now ${MINDS[x.opt]}.`;
+  speed:act("Set Max Speed", "How fast the target moves", (w, read, x) => { const c = theComp(read, x.halt, "Movement", "Set Max Speed", "Projectile"); c.speed = Math.max(0, Math.min(c.name === "Projectile" || c.owner.k === "shot" ? 20 : 12, x.num)); return `The speed on the ${c.label} is now ${c.speed}.`; }, {num:{def:5, min:0, max:20, step:.5, pin:"n"}, ins:[IN, target("Movement"), amount("float","Number")]}),
+  hurt:act("Take Damage", "HP = HP \u2212 number", (w, read, x) => { const c = theComp(read, x.halt, "Health", "Take Damage"); c.hp = cap(c.hp - x.num); return `HP is now ${show(c.hp)}.`; }, {num:{def:10, min:0, pin:"n"}, ins:[IN, target("Health"), amount("int","Damage")], help:"damage"}),
+  setdmg:act("Set Damage", "How much damage the target carries", (w, read, x) => { const o = theHarm(read, x.halt, "Set Damage"); o.damage = x.num; return `The Damage on this ${low(o)} is now ${show(o.damage)}.`; }, {num:{def:25, min:0, pin:"n"}, ins:[IN, target("object"), amount("int","Damage")], help:"damage"}),
+  size:act("Set Actor Scale", "1 is normal, 2 is twice as big", (w, read, x) => { const o = theObject(read, x.halt, "Set Actor Scale"); o.size = sized(x.num); return `The ${low(o)} is now size ${show(o.size)}.`; }, {num:{def:2, min:.5, max:4, step:.5, pin:"n"}, ins:[IN, target("object"), amount("float","Size")], help:"damage"}),
+  mind:act("Set Movement Mode", "How an enemy, or an actor of your own class, moves", (w, read, x) => {
+    const o = theObject(read, x.halt, "Set Movement Mode"); if (o.own && !o.comps.Movement) x.halt("t", o.fly ? `The ${o.label} has Projectile Movement, which only flies in a straight line. Use Set Velocity to change its direction.` : `The ${o.label} has no Character Movement component, so it cannot move. You can add one to it in Classes.`);
+    if (o.k !== "enemy" && !o.own) x.halt("t", `Set Movement Mode works on enemies, and on your own classes that have Character Movement. This is the ${o.label}.`);
+    if (!x.opt) x.halt("", "Choose a behaviour from the menu on this node."); if (o.mind !== x.opt) { o.home = null; o.awake = false; } o.mind = x.opt; return `This ${low(o)} will now ${MINDS[x.opt]}.`;
   }, {ins:[IN, target("object")], ops:MINDS, plain:true, help:"state"}),
-  setpos:act("Set position", "Puts the target at X and Y", (w, read, x) => { const o = theObject(read, x.halt, "Set position"); setSpot(o, x.at("x"), x.at("y")); return `The ${low(o)} is now at ${where(o)}.`; }, {ins:[IN, target("object"), ...AT()], help:"position"}),
-  enemyat:act("Spawn enemy at", "Adds one with your own values", (w, read, x) => {
-    if (crowded(w)) return "There are already 60 objects in the game, so nothing more was added.";
+  setpos:act("Set Actor Location", "Puts the target at X and Y", (w, read, x) => { const o = theObject(read, x.halt, "Set Actor Location"); setSpot(o, x.at("x"), x.at("y")); return `The ${low(o)} is now at ${where(o)}.`; }, {ins:[IN, target("object"), ...AT()], help:"position"}),
+  enemyat:act("Spawn Enemy at Location", "Adds one with your own values", (w, read, x) => {
+    if (crowded(w)) return "There are already 60 actors in the game, so nothing more was added.";
     const v = Object.fromEntries(["x","y","size","speed","damage","hp"].map(k => [k, x.at(k)])), t = spawn(w, "enemy"); setSpot(t, v.x, v.y); t.size = sized(v.size); t.damage = v.damage; t.comps.Movement.speed = Math.max(0, Math.min(12, v.speed)); t.comps.Health.hp = t.top = v.hp;
     x.out(t); w.spawned++; return `An enemy appears at ${where(t)}.`;
   }, {ins:[IN, ...AT(), beside("size","float","Size",2,.5,4,.5), beside("speed","float","Speed",2,0,12,.5), beside("damage","int","Damage",25,0,1000), beside("hp","int","HP",20,1,1000)], outs:[OUT, P("made", "ref", "New enemy")], big:true, help:"damage"}),
-  remove:act("Remove object", "Takes the target out of the game", (w, read, x) => {
-    const o = theObject(read, x.halt, "Remove object");
-    if (o === w.player) x.halt("t", "This would remove the player, and then nobody could play. To end the game, use Show KO screen.");
+  remove:act("Destroy Actor", "Takes the target out of the game", (w, read, x) => {
+    const o = theObject(read, x.halt, "Destroy Actor");
+    if (o === w.player) x.halt("t", "This would remove the player, and then nobody could play. To end the game, use Show KO Screen.");
     if (!w.things.includes(o)) return `The ${low(o)} was already gone.`;
     w.things = w.things.filter(t => t !== o); w.left = w.things.filter(t => t.k === "coin").length; return `The ${low(o)} is gone.`;
   }, {ins:[IN, target("object")], help:"target"}),
-  place:act("Move object", "Puts the target at a random spot", (w, read, x) => { const o = theObject(read, x.halt, "Move object"); [o.x, o.y] = spot(w); return `The ${low(o)} moves somewhere else.`; }, {ins:[IN, target("object")], help:"target"}),
+  place:act("Set Random Location", "Puts the target at a random spot", (w, read, x) => { const o = theObject(read, x.halt, "Set Random Location"); [o.x, o.y] = spot(w); return `The ${low(o)} moves somewhere else.`; }, {ins:[IN, target("object")], help:"target"}),
   jump:act("Jump", "The target hops over things", (w, read, x) => {
     const c = theComp(read, x.halt, "Movement", "Jump"), o = c.owner;
     if (!c.on) return `The ${c.label} is switched off, so nothing moves.`;
     if (o.z > 0) return `The ${low(o)} is already in the air.`;
     o.vz = 155; o.z = .01; w.jumps = (w.jumps || 0) + 1; return `The ${low(o)} jumps. Enemies cannot touch it at the top.`;
   }, {ins:[IN, target("Movement")], help:"target"}),
-  message:act("Show message", "Appears for two seconds", (w, read, x) => { w.msg = x.text; w.msgT = 2; return `The message ${show(x.text)} appears.`; }, {text:"Nice!", pin:"n", ins:[IN, Object.assign(amount("string","Message"), {fix:" Send it through Join text first, which turns any value into text."})], help:"action"}),
-  coin:spawner("coin", "a coin"), enemy:spawner("enemy", "an enemy"), medkit:spawner("medkit", "a medkit"),
-  win:act("Win the game", "Ends the game with a win", w => { w.over = w.over || "win"; return "The player wins."; }, {outs:[], help:"action"}),
-  lose:act("Show KO screen", "Ends the game with a loss", w => { w.over = w.over || "lose"; return "The KO screen appears."; }, {outs:[], help:"action"}),
-  getc:{title:"Get component", does:"Finds one part of an object", kind:"getc", col:2, ops:{Health:"Health", Movement:"Movement", Damage:"Damage", Mesh:"Mesh", Collider:"Collider"}, plain:true, ins:[Object.assign(P("a","ref","From object"), {tip:TIP.object})], outs:[P("v","ref","Component")]},
-  valid:{title:"Is it there?", does:"True if the reference holds something", kind:"valid", col:3, ins:[P("a","ref","Object")], outs:[P("v","bool","Answer")]},
+  message:act("Print String", "Shows text on the screen for two seconds", (w, read, x) => { w.msg = x.text; w.msgT = 2; return `The message ${show(x.text)} appears.`; }, {text:"Nice!", pin:"n", ins:[IN, Object.assign(amount("string","Message"), {fix:" Send it through Append first, which turns any value into text."})], help:"action"}),
+  coin:spawner("coin", "Coin"), enemy:spawner("enemy", "Enemy"), medkit:spawner("medkit", "Medkit"),
+  win:act("Win Game", "Ends the game with a win", w => { w.over = w.over || "win"; return "The player wins."; }, {outs:[], help:"action"}),
+  lose:act("Show KO Screen", "Ends the game with a loss", w => { w.over = w.over || "lose"; return "The KO screen appears."; }, {outs:[], help:"action"}),
+  getc:{title:"Get Component by Class", does:"Finds one component of an actor", kind:"getc", col:2, ops:{Health:COMP.Health, Movement:COMP.Movement, Projectile:COMP.Projectile, Damage:COMP.Damage, Mesh:COMP.Mesh, Collider:COMP.Collider}, plain:true, ins:[Object.assign(P("a","ref","From actor"), {tip:TIP.object})], outs:[P("v","ref","Component")]},
+  valid:{title:"Is Valid", does:"True if the reference holds something", kind:"valid", col:3, ins:[P("a","ref","Actor")], outs:[P("v","bool","Answer")]},
   call:callBlock({id:"func", name:RULES.func, ins:cleanIns({})}),
-  toggle:act("Switch component", "Turns the target on or off", (w, read, x) => {
-    const c = theComp(read, x.halt, "", "Switch component");
-    if (!x.opt) x.halt("", "Choose on or off from the menu on this block.");
+  toggle:act("Set Active", "Turns the target on or off", (w, read, x) => {
+    const c = theComp(read, x.halt, "", "Set Active");
+    if (!x.opt) x.halt("", "Choose on or off from the menu on this node.");
     const to = x.opt === "on"; if (c.on === to) return `The ${c.label} was already ${x.opt}.`;
     c.on = to; w.switched++; return `The ${c.label} is switched ${x.opt}.`;
   }, {ins:[IN, target("")], ops:{off:"off", on:"on"}, plain:true, help:"comp"})
@@ -918,8 +976,8 @@ const BLOCKS = {
 /* The name of a sound, as the menus and messages show it. Learners can make up to six of their own. */
 const soundName = (cfg, k) => (soundsOf(cfg).find(s => s.id === k) || {name:SOUND_OPS[k] || k}).name;
 const PALETTE = [["Get: read a value", ["score","left","time","room","count","hp","getspeed","getdmg","getpos","dist"]], ["Set: change a value", ["points","setscore","health","hurt","sethp","clamp","speed"]],
-  ["Look around", ["see","within","trace","ahead","isa"]], ["Decide", ["branch","switch","cmp","logic","not","valid","inside","chance","choose","held"]], ["Time", ["wait","once","cool","glide","slow"]], ["Maths and text", ["math","round","keep","rand","join"]], ["Lists and loops", ["all","rooms","each","repeat","len","item","pick","without","inlist","find"]], ["Functions", ["call"]],
-  ["Objects and components", ["self","player","near","getob","getc","toggle","jump","push","remove","place","setpos","size","setdmg","mind","face","attach","letgo","getown","setown"]], ["Shoot and spawn", ["shoot","spawnat","enemyat","coin","enemy","medkit"]],
+  ["Look around", ["see","within","trace","ahead","isa"]], ["Decide", ["branch","switch","cmp","logic","not","valid","inside","chance","choose","held"]], ["Time", ["wait","once","cool","glide","slow"]], ["Maths and text", ["math","round","keep","rand","join"]], ["Arrays and loops", ["all","rooms","each","repeat","len","item","pick","without","inlist","find"]], ["Functions", ["call"]],
+  ["Actors and components", ["self","player","near","getob","getc","toggle","jump","push","remove","place","setpos","getrot","setrot","lookrot","size","setdmg","mind","face","attach","letgo","getown","setown"]], ["Shoot and spawn", ["shoot","spawnat","vel","enemyat","coin","enemy","medkit"]],
   ["Feedback", ["message","say","shake","tint","anim","animoff","burst","bar","light","cam"]], ["Sound and music", ["sound","soundat","pitched","looped","music","mix","noise"]], ["Story and saving", ["ask","keepnum","loadnum"]], ["Game", ["goroom","win","lose"]]];
 
 /* ---------- My Game: the learner's own variables ----------
@@ -959,16 +1017,16 @@ const showAs = (type, x) => type === "enum" ? String(x) : spell(x);
 function whose(v, w, x, title) {
   if (!v.each) return null;
   const own = x.wired("t"), me = own ? x.give("t") : w.self;
-  if (!own && !me) x.halt("t", `Every object keeps its own ${v.name}, so ${title} needs to know which one. Wire an object in here. In an object's own rules you can leave it empty, and it means This object.`);
-  if (!me) x.halt("t", `${title} was given nothing, so there is no object to look at. Check with "Is it there?" first.`);
+  if (!own && !me) x.halt("t", `Every actor keeps its own ${v.name}, so ${title} needs to know which one. Wire an actor in here. In an actor's own events you can leave it empty, and it means Self.`);
+  if (!me) x.halt("t", `${title} was given nothing, so there is no actor to look at. Check with "Is Valid" first.`);
   return me.owner || me;
 }
 const stateOf = (w, v, o) => o && o.states && o.states[v.id] || w.vars[v.id];
 function enumBlock(kind, v) {
-  const at = v.each ? [Object.assign(P("t", "ref", "Which object"), {opt:true})] : [], ops = Object.fromEntries(v.names.map(n => [n.id, n.name])), pre = v.names[0].id, base = {vid:v.id};
-  const chosen = x => nameOf(v, x.opt) || x.halt("", `Choose a name from the menu on this block. ${v.name} can be ${listed(v.names.map(n => n.name))}.`);
+  const at = v.each ? [Object.assign(P("t", "ref", "Which actor"), {opt:true})] : [], ops = Object.fromEntries(v.names.map(n => [n.id, n.name])), pre = v.names[0].id, base = {vid:v.id};
+  const chosen = x => nameOf(v, x.opt) || x.halt("", `Choose a name from the menu on this node. ${v.name} can be ${listed(v.names.map(n => n.name))}.`);
   if (kind === "get" && !v.each) return {title:v.name, info:`Reads ${v.name}`, kind:"get", ...base, ins:[], outs:[Object.assign(P("v", "enum", "Value"), {of:v.name})], help:"get"};
-  if (kind === "get") return {title:v.name, info:`Reads ${v.name} from one object`, kind:"getp", col:2, ...base, ins:at, outs:[Object.assign(P("v", "enum", "Value"), {of:v.name})], help:"get", from:(read, halt, w, x) => stateOf(w, v, whose(v, w, x, "Get " + v.name))};
+  if (kind === "get") return {title:v.name, info:`Reads ${v.name} from one actor`, kind:"getp", col:2, ...base, ins:at, outs:[Object.assign(P("v", "enum", "Value"), {of:v.name})], help:"get", from:(read, halt, w, x) => stateOf(w, v, whose(v, w, x, "Get " + v.name))};
   if (kind === "is") return {title:"Is " + v.name, does:`True if ${v.name} is the name you choose`, kind:"getp", col:2, ...base, ops, pre, plain:true, ins:at, outs:[P("v", "bool", "Answer")], help:"enum", from:(read, halt, w, x) => { const want = chosen(x); return stateOf(w, v, whose(v, w, x, "Is " + v.name)) === want; }};
   if (kind === "switch") return {title:"Switch on " + v.name, does:"One route for each name on the list", kind:"switch", col:2, ...base, plain:true, ins:[IN, ...at], outs:v.names.map(n => P(n.id, "exec", n.name)), help:"switch", value:(w, x) => stateOf(w, v, whose(v, w, x, "Switch on " + v.name)), which:x => v.names.find(n => n.name === x).id};
   if (kind !== "set") return null;
@@ -993,7 +1051,7 @@ function varBlock(kind, v) {
   if (kind !== "set") return null;
   const by = {
     int:[(w, read, x) => x.num, {num:{def:0, pin:"n"}}], float:[(w, read, x) => x.num, {num:{def:0, pin:"n", ...step}}], string:[(w, read, x) => x.text, {text:"", pin:"n"}],
-    bool:[(w, read, x) => { if (x.wired("n")) return read("n"); if (!["true","false"].includes(x.opt)) x.halt("", "Choose true or false from the menu on this block, or wire a Boolean into it."); return x.opt === "true"; }, {ops:{true:"true", false:"false"}, plain:true, pin:"n"}],
+    bool:[(w, read, x) => { if (x.wired("n")) return read("n"); if (!["true","false"].includes(x.opt)) x.halt("", "Choose true or false from the menu on this node, or wire a Boolean into it."); return x.opt === "true"; }, {ops:{true:"true", false:"false"}, plain:true, pin:"n"}],
     ref:[(w, read) => read("n"), {}]
   }[v.type];
   return act("Set " + v.name, `${v.name} = new value. The old one is replaced.`, run(by[0]), Object.assign(extra, by[1]));
@@ -1001,9 +1059,9 @@ function varBlock(kind, v) {
 /* The blocks that change a list variable. Set takes a copy of the list it is given, so two variables never share one. */
 function listBlock(kind, v, run) {
   const e = ELEM[v.type], one = itemPin("n", e, "Item"), i = beside("i", "int", "Index", 0, 0, LONG - 1);
-  const what = (read, x) => { const o = e === "ref" ? read("n") : x.give("n"); if (o && o.kind === "comp") x.halt("n", `This list holds whole objects, but it was given only the ${o.label}. Wire in the object itself.`); return o; };
+  const what = (read, x) => { const o = e === "ref" ? read("n") : x.give("n"); if (o && o.kind === "comp") x.halt("n", `This array holds whole actors, but it was given only the ${o.label}. Wire in the actor itself.`); return o; };
   const make = (title, does, fn, ins) => act(title, does, run(fn), {vid:v.id, ins:[IN, ...ins], help:"change"});
-  if (kind === "set") return make("Set " + v.name, `Makes ${v.name} a copy of another list`, (w, read) => read("n").slice(0, LONG), [Object.assign(P("n", v.type, "New list"), {no:NOT_A_LIST})]);
+  if (kind === "set") return make("Set " + v.name, `Makes ${v.name} a copy of another array`, (w, read) => read("n").slice(0, LONG), [Object.assign(P("n", v.type, "New array"), {no:NOT_A_LIST})]);
   if (kind === "put") return make("Add to " + v.name, "Puts one more item at the end", (w, read, x) => { const l = w.vars[v.id], o = what(read, x); if (l.length >= LONG) x.halt("", `${v.name} already holds ${LONG} items, which is the most it can. Take some out, or use Empty ${v.name}.`); return l.concat([o]); }, [one]);
   if (kind === "cut") return make("Take out of " + v.name, "Takes out the first item that matches", (w, read, x) => { const l = w.vars[v.id], at = l.indexOf(what(read, x)); return at < 0 ? l : l.filter((_, k) => k !== at); }, [one]);
   if (kind === "swap") return make("Change item in " + v.name, "Puts a new value at one index", (w, read, x) => { const l = w.vars[v.id], k = x.at("i"); noItem(l, k, x.halt); const o = what(read, x); return l.map((y, j) => j === k ? o : y); }, [i, one]);
@@ -1043,8 +1101,8 @@ const TAKEN = new Set("abstract as base bool break byte case catch char checked 
 const csName = n => { const w = n.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean), t = w.map((x, i) => i ? x[0].toUpperCase() + x.slice(1) : x[0].toLowerCase() + x.slice(1)).join(""); return !/^[a-z]/.test(t) ? "value" + t : TAKEN.has(t) ? "my" + t[0].toUpperCase() + t.slice(1) : t; };
 const CS_TYPE = {int:"int", float:"float", bool:"bool", string:"string", ref:"GameObject"}, csList = t => `List<${CS_TYPE[ELEM[t]]}>`;
 const csLine = (v, kind, cfg) => v.type === "enum" ? `// Put this line above the class, so that every script can use it\n${enumType(cfg, v)}\n${enumField(cfg, v)}` : isList(v.type) ? `public ${csList(v.type)} ${csName(v.name)} = new ${csList(v.type)}${v.start.length ? ` { ${v.start.map(x => JSON.stringify(x)).join(", ")} }` : "()"};` : `public ${({int:"int", float:"float", bool:"bool", string:"string", ref:kind || "GameObject"})[v.type]} ${csName(v.name)}${v.type === "ref" ? "" : " = " + (v.type === "string" ? JSON.stringify(v.start) : v.type === "float" ? v.start + "f" : v.start)};`;
-const REF_UE = {Health:"BP_Health", Damage:"BP_Damage", Movement:"Character Movement Component", MeshRenderer:"Static Mesh Component", Collider:"Primitive Component"};
-const ueLine = (v, kind, cfg) => v.type === "enum" ? `${enumName(cfg, v)}: E_${enumName(cfg, v)}, an Enumeration with ${listed(v.names.map(n => n.name))}, default ${nameOf(v, v.start)}${v.each ? ". Every object has its own" : ""}` : isList(v.type) ? `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${ELEM[v.type] === "ref" ? "Actor, Object Reference" : TYPES[ELEM[v.type]].name}, Array${v.start.length ? `, default ${spell(v.start)}` : ", empty"}` : `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${v.type === "ref" ? (REF_UE[kind] || "Actor") + ", Object Reference" : TYPES[v.type].name}${v.type === "ref" ? "" : `, default ${v.type === "string" ? show(v.start) : v.start}`}`;
+const REF_UE = {Health:"BP_Health", Damage:"BP_Damage", Movement:"Character Movement Component", Projectile:"Projectile Movement Component", Shot:"Projectile Movement Component", MeshRenderer:"Static Mesh Component", Collider:"Primitive Component"};
+const ueLine = (v, kind, cfg) => v.type === "enum" ? `${enumName(cfg, v)}: E_${enumName(cfg, v)}, an Enumeration with ${listed(v.names.map(n => n.name))}, default ${nameOf(v, v.start)}${v.each ? ". Every actor has its own" : ""}` : isList(v.type) ? `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${ELEM[v.type] === "ref" ? "Actor, Object Reference" : TYPES[ELEM[v.type]].name}, Array${v.start.length ? `, default ${spell(v.start)}` : ", empty"}` : `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${v.type === "ref" ? (REF_UE[kind] || "Actor") + ", Object Reference" : TYPES[v.type].name}${v.type === "ref" ? "" : `, default ${v.type === "string" ? show(v.start) : v.start}`}`;
 
 /* Compare, Maths and Join text take on the type of whatever is wired in, as Unreal's operator nodes do. */
 function adapt(nodes, wires) {
@@ -1060,7 +1118,7 @@ function adapt(nodes, wires) {
     const got = ["a","n"].map(k => typeOf(n.id + "." + k)).filter(Boolean), as = (t, a, b) => { const o = n.ins.slice(); o[0] = Object.assign({}, o[0], {type:t}, a); if (o[1]) o[1] = Object.assign({}, o[1], {type:t}, b); return o; };
     if (n.kind === "join") { const t = typeOf(n.id + ".a"), o = n.ins.slice(); o[0] = Object.assign({}, o[0], {type:t && t !== "exec" ? t : "string"}); nodes[i] = Object.assign({}, n, {ins:o}); return; }
     const t = n.kind === "cmp" && got.includes("string") ? "string" : got.includes("float") ? "float" : "int", num = Object.assign({}, BLOCKS[n.kind].num, t === "float" ? {step:.1} : {});
-    const no = {no:{bool:n.kind === "cmp" ? "A Boolean is already a yes or no answer, so there is nothing to compare. Wire it straight into Condition on a Branch." : "Maths needs numbers, but this is a Boolean, which is only true or false.", ...(n.kind === "cmp" ? {ref:"Compare works on numbers and text, but this is an object reference. To check whether it holds anything, use Is it there?", enum:"Compare works on numbers and text. An Enum has blocks of its own, which start with Is and Switch on. Look under Your variables."} : {})}};
+    const no = {no:{bool:n.kind === "cmp" ? "A Boolean is already a yes or no answer, so there is nothing to compare. Wire it straight into Condition on a Branch." : "Maths needs numbers, but this is a Boolean, which is only true or false.", ...(n.kind === "cmp" ? {ref:"Compare works on numbers and text, but this is an Object reference. To check whether it holds anything, use Is Valid", enum:"Compare works on numbers and text. An Enum has nodes of its own, which start with Is and Switch on. Look under Your variables."} : {})}};
     const o = Object.assign({}, n, {ins:as(t, {label:t === "string" ? "Text" : "Number", ...no}, no), outs:n.kind === "math" ? [P("v", t, "Answer")] : n.outs, dec:t === "float"});
     delete o.text; delete o.num; delete o.pin;
     if (t === "string") Object.assign(o, {text:"", pin:"n", ops:{"==":OPS["=="], "!=":OPS["!="]}}); else Object.assign(o, {num, ops:n.kind === "cmp" ? OPS : MORE_MATHS});
@@ -1109,16 +1167,15 @@ const cleanTune = t => !t || typeof t !== "object" || !Array.isArray(t.notes) ? 
   : {bpm:inSteps(t.bpm, 60, 200, 110, 5), wave:typeof t.wave === "string" && has(WAVES, t.wave) && t.wave !== "n" ? t.wave : "triangle", notes:Array.from({length:16}, (_, i) => Number.isInteger(t.notes[i]) && t.notes[i] >= 0 && t.notes[i] < 8 ? t.notes[i] : null), bass:t.bass === true, beat:t.beat === true};
 /* Puts both right in a game's cfg, and leaves them out altogether if there are none. */
 function tidySounds(c) { const l = cleanSounds(c.sounds), t = cleanTune(c.tune); if (l.length) c.sounds = l; else delete c.sounds; if (t) c.tune = t; else delete c.tune; }
-/* What starts a function, in a few words. */
+/* What starts an event or a function that a learner made, in a few words. */
 function startsOn(cfg, id) {
-  const f = fnOf(cfg, id) || {}, on = f.on && evName(f.on).replace(/^(Player|Game)/, x => "the " + x.toLowerCase());
-  const all = [f.key && `when ${keyName(f.key)} is ${f.up ? "let go" : "pressed"}`, on && (/^Every/.test(on) ? "" : "when ") + on[0].toLowerCase() + on.slice(1)].filter(Boolean);
-  return all.length ? `Starts ${all.join(", and ")}` : "Starts when it is called";
+  const f = fnOf(cfg, id) || {}, all = [f.key && `when ${keyName(f.key)} is ${f.up ? "released" : "pressed"}`, f.on && `with ${evName(f.on)}`].filter(Boolean);
+  return all.length ? `Runs ${all.join(", and ")}` : "Runs when it is called";
 }
 /* Turns saved blocks into the same shape as a level, so the board and runner can use them. */
 function ruleLevel(ev, rule, cfg) {
   const named = n => n.kind !== "ask" ? n : Object.assign({}, n, {outs:n.outs.map((p, i) => Object.assign({}, p, {label:String(pinVal(n, "ab"[i], rule.ops)).slice(0, 18) || p.label}))});
-  return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", ruleName(cfg, ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg)}, isFn(ev) ? {help:"func", does:startsOn(cfg, ev)} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}, hear:{help:"noise"}}[(obEvent(ev) || {on:ev}).on])), rule.wires).map(named)};
+  return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", isFn(ev) ? (fnOf(cfg, ev) || {name:RULES.func}).name : evName(ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg), does:isFn(ev) ? startsOn(cfg, ev) : evIs(ev)}, isFn(ev) ? {help:"func", entry:!(fnOf(cfg, ev) || {}).ev} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}, hear:{help:"noise"}, frame:{help:"tick"}}[(obEvent(ev) || {on:ev}).on])), rule.wires).map(named)};
 }
 const BOX = {x:[0, WIDE, 6], y:[0, DEEP, 4], w:[.5, WIDE, 3], d:[.5, DEEP, 2]};   // lowest, highest, and where a new one starts
 function cleanBox(b) {
@@ -1150,6 +1207,7 @@ function fixGame(g) {
     const L = ruleLevel(k, r, c), real = ref => { const [a, b] = ref.split("."), n = L.nodes.find(x => x.id === a); return n && n.ins.concat(n.outs).some(p => p.id === b); };
     r.wires = r.wires.filter(w => w.split(">").every(real));
   });
+  c.funcs.forEach(f => { if (isSlow(g.rules[f.id])) f.ev = true; });   // games made before the two kinds were told apart
   g.best = g.best || null; g.saved = Object.fromEntries(Object.entries(g.saved && typeof g.saved === "object" ? g.saved : {}).filter(([, v]) => Number.isInteger(v)).slice(0, 8)); return g;
 }
 /* item is a Wait that has finished counting. It carries on from there, with the same objects it had when it started. */
@@ -1198,17 +1256,17 @@ function coach(game, w) {
     if (l.from) return {title, text:`Set ${n} ran ${l.times} times and was given ${show(l.now)} each time. Follow the wire back from its Number pin to see why.`, ...at};
     return {title, text:`Set ${n} ran ${l.times} times and wrote ${show(l.now)} each time, because Set replaces the old value. To count, use Change ${n}, or work out ${n} + 1 with Maths and wire that into Set.`, ...at};
   }
-  const lost = [], none = {shot:["Your shots hit an enemy, but nothing happened.", "No rule says what a hit does. Wire Enemy hit into Get component, choose Health, and use Take damage."], defeat:["An enemy has run out of HP, but it is still there.", "No rule says what happens next. Add Remove object, and wire Enemy into it."], hear:["An enemy heard a noise, but nothing happened.", "No rule says what it does next. Try Set behaviour, with \u201cgo to the last noise it heard\u201d."],
-    key:["The player touched a key, but nothing happened.", "No rule says what a key does. You could set a Boolean called Has key to true, and then remove the key."], door:["The player reached a door, but it stayed shut.", "No rule opens it. Remove object takes the door away, so check for the key with a Branch first."], ouch:["A shot hit the player, but nothing happened.", "No rule says what that does. Take damage needs the player's Health component."]};
-  objsOf(game.cfg).forEach(o => { none[o.id + "_dead"] = [`The ${o.name} has run out of HP, but it is still there.`, "No rule says what happens next. Add Remove object, and wire This object into it."]; if (o.comps.includes("Health")) none[o.id + "_hit"] = [`A shot hit the ${o.name}, but nothing happened.`, "No rule says what a hit does. Wire This object into Get component, choose Health, and use Take damage."]; });
-  if (w.cut) return {title:`The ${w.cut.self.label} left the game too soon.`, text:"It was removed while one of its rules was still waiting, so the blocks after Wait never ran. Put Remove object last.", ev:w.cut.key, id:w.cut.id};
+  const lost = [], none = {shot:["Your shots hit an enemy, but nothing happened.", "No event says what a hit does. Wire Enemy hit into Get Component by Class, choose Health, and use Take Damage."], defeat:["An enemy has run out of HP, but it is still there.", "No event says what happens next. Add Destroy Actor, and wire Enemy into it."], hear:["An enemy heard a noise, but nothing happened.", "No event says what it does next. Try Set Movement Mode, with \u201cgo to the last noise it heard\u201d."],
+    key:["The player touched a key, but nothing happened.", "No event says what a key does. You could set a Boolean called Has key to true, and then remove the key."], door:["The player reached a door, but it stayed shut.", "No event opens it. Destroy Actor takes the door away, so check for the key with a Branch first."], ouch:["A shot hit the player, but nothing happened.", "No event says what that does. Take Damage needs the player's Health component."]};
+  objsOf(game.cfg).forEach(o => { none[o.id + "_dead"] = [`The ${o.name} has run out of HP, but it is still there.`, "No event says what happens next. Add Destroy Actor, and wire Self into it."]; if (o.comps.includes("Health")) none[o.id + "_hit"] = [`A shot hit the ${o.name}, but nothing happened.`, "No event says what a hit does. Wire Self into Get Component by Class, choose Health, and use Take Damage."]; });
+  if (w.cut) return {title:`The ${w.cut.self.label} left the game too soon.`, text:"It was removed while one of its events was still waiting, so the nodes after Delay never ran. Put Destroy Actor last.", ev:w.cut.key, id:w.cut.id};
   for (const ev in none) if (w.unheard && w.unheard[ev] && !isUsed(game, ev)) return {title:none[ev][0], text:none[ev][1], ev, id:"ev"};
   for (const ev of ruleKeys(game.cfg)) {
     const r = game.rules[ev], flow = id => { const b = (r.nodes.find(n => n.id === id) || {}).b, d = b && defOf(b, game.cfg); return d && d.ins.some(p => p.id === "in") ? d : null; };
-    if (isFn(ev) && isWired(game, ev) && !live.has(ev)) { const n = ruleName(game.cfg, ev); lost.push({title:`${n} never ran.`, text:`Nothing starts it. Choose an event or a key for it above its blocks, or add Call ${fnOf(game.cfg, ev).name} to a rule that runs.`, ev, id:"ev"}); }
+    if (isFn(ev) && isWired(game, ev) && !live.has(ev)) { const n = ruleName(game.cfg, ev); lost.push({title:`${n} never ran.`, text:`Nothing starts it. Choose an event or a key for it above its nodes, or add Call ${fnOf(game.cfg, ev).name} to an event that runs.`, ev, id:"ev"}); }
     r.nodes.forEach(n => {
       const d = n.b && flow(n.id); if (!d || r.wires.some(x => x.endsWith(`>${n.id}.in`))) return;
-      lost.push({title:`${d.title} never ran.`, text:`Nothing is wired to its In pin, so no signal reaches it. Wire In to the event, or to Then on another block.`, ev, id:n.id, pin:n.id + ".in", mine:!!d.vid});
+      lost.push({title:`${d.title} never ran.`, text:`Nothing is wired to its In pin, so no signal reaches it. Wire In to the event, or to Then on another node.`, ev, id:n.id, pin:n.id + ".in", mine:!!d.vid});
     });
   }
   return lost.find(x => x.mine) || lost[0] || null;
@@ -1238,79 +1296,79 @@ const gunOf = g => ["fire", "action"].concat(busyRules(g)).find(ev => isUsed(g, 
 const wayOut = (g, n) => { const w = makeWorld(g.cfg, n), e = w.things.find(t => t.k === "exit"); return !!e && flood(w, w.player)[cellOf(e)] < Infinity; };
 const GOALS = [
   {title:"Collect each coin once", rule:"coin", text:"Coins already add 1 to the score, but they stay there and can be taken again and again. Make each one disappear.",
-    hint:"Add Remove object and wire it after Add to score. It needs to know which coin, so wire Touched coin on the event into its Target object.",
+    hint:"Add Destroy Actor and wire it after Add to Score. It needs to know which coin, so wire Touched coin on the event into its Target actor.",
     test:g => { const a = trial(g, "coin"); return !a.err && a.w.score > 0 && a.gone; }},
   {title:"Make enemies dangerous", rule:"enemy", text:"Touching an enemy does nothing yet. Take some HP away from the player. A reference to the player's Health component is ready for you.",
-    hint:"Add Change HP and set a negative number, such as \u221225. Wire the event to it, then wire Component on Get component into its Target Health.",
+    hint:"Add Add to HP and set a negative number, such as \u221225. Wire the event to it, then wire Component on Get Component by Class into its Target Health.",
     test:g => { const a = trial(g, "enemy", w => w.hp = 100); return !a.err && a.w.hp < 100; }},
   {title:"End the game at 0 HP", rule:"enemy", text:"HP can now fall below 0. When it runs out, show the KO screen, but only then.",
-    hint:"After Change HP, add a Branch. Add Get HP and wire the same Health component into it. Wire HP into Compare, set it to \"at most\" 0, wire the Answer to Condition, and True to Show KO screen.",
+    hint:"After Add to HP, add a Branch. Add Get HP and wire the same Health component into it. Wire HP into Compare, set it to \"at most\" 0, wire the Answer to Condition, and True to Show KO Screen.",
     test:g => { const hit = hp => { const a = trial(g, "enemy", w => w.hp = hp); return a.err ? "err" : a.w.over; }; return hit(1) === "lose" && hit(100) === null; }},
   {title:"Give the player a way to win", rule:"exit", text:"The exit should win the game, but only once every coin has been collected.",
-    hint:"Use a Branch again. Add Get coins left and Compare, and check that it is equal to 0.",
+    hint:"Use a Branch again. Add Get Coins Left and Compare, and check that it is equal to 0.",
     test:g => roomsOf(g).some(n => {   // the last of several rooms may be the one that wins
       const early = trial(g, "exit", w => { if (!w.left) spawn(w, "coin"); }, n); if (early.err || early.w.over) return false;
       const late = trial(g, "exit", w => { for (let i = 0; i < 80 && w.left; i++) { const t = w.touched; w.touched = w.things.find(o => o.k === "coin"); if (playEvent(g, w, ["coin", w.touched]).err) break; w.touched = t; } w.over = null; }, n);
       return !late.err && late.w.left === 0 && late.w.over === "win"; })},
   {title:"Add a fair medkit", rule:"medkit", text:"A medkit should heal the player and then disappear. HP must never go above 100.",
-    hint:"First get the target: wire Player into Get component and choose Health. Then run Change HP with a positive number, Clamp HP, and Remove object. The first two need the Health component. Remove object needs Touched medkit.",
+    hint:"First get the target: wire Get Player Character into Get Component by Class and choose Health. Then run Add to HP with a positive number, Clamp HP, and Destroy Actor. The first two need the Health component. Destroy Actor needs Touched medkit.",
     test:g => [50, 95].every(hp => { const a = trial(g, "medkit", w => w.hp = hp); return !a.err && a.w.hp > hp && a.w.hp <= 100 && a.gone; })},
-  {title:"Send in a wave", rule:"start", text:"Add at least three more coins or enemies, using a single Spawn block and a loop. You can use any rule you like.",
-    hint:"Add Repeat, and wire its Loop body to a Spawn block. The number on Repeat sets how many.",
+  {title:"Send in a wave", rule:"start", text:"Add at least three more coins or enemies, using a single Spawn node and a loop. You can use any event you like.",
+    hint:"Add For Loop, and wire its Loop body to a Spawn node. The number on For Loop sets how many.",
     test:g => busyRules(g).some(ev => { const a = trial(g, ev); return !a.err && a.w.spawned >= 3 && a.ran.some(b => b === "repeat" || b === "each"); })},
-  {title:"Control a component", rule:"enemy", text:"Reach into an object and switch one of its components off. For example, an enemy that hits you could freeze, or vanish but stay dangerous.",
-    hint:"Wire Touched enemy to a new Get component and choose Movement. Wire that to Switch component, set to off. Then wire the event flow through it.",
+  {title:"Control a component", rule:"enemy", text:"Reach into an actor and switch one of its components off. For example, an enemy that hits you could freeze, or vanish but stay dangerous.",
+    hint:"Wire Touched enemy to a new Get Component by Class and choose Character Movement. Wire that to Set Active, set to off. Then wire the event flow through it.",
     test:g => busyRules(g).some(ev => { const a = trial(g, ev); return !a.err && a.w.switched > 0; })},
-  {title:"Make your own variable", rule:"set", text:"Your game can only remember what you give it a variable for. In Settings, add one of your own, such as Lives. Then use its Set or Change block in any rule.",
-    hint:"Open Settings and select Add a variable. Then open a rule, select Add a block, and your variable is at the top of the list. Wire the event flow through its Set or Change block.",
+  {title:"Make your own variable", rule:"set", text:"Your game can only remember what you give it a variable for. In Settings, add one of your own, such as Lives. Then use its Set or Change node in any event.",
+    hint:"Open Settings and select Add a variable. Then open an event, select Add a node, and your variable is at the top of the list. Wire the event flow through its Set or Change node.",
     test:g => g.cfg.vars.length > 0 && busyRules(g).some(ev => { const a = trial(g, ev); return !a.err && a.ran.some(b => WRITES.test(b)); })},
-  {title:"Let your variable decide", rule:"coin", text:"Now make the game act on what it remembers. Read your variable in a rule and let its value choose between two routes.",
-    hint:"Add your variable's own block to read it. A Boolean can go straight into Condition on a Branch. A number or some text goes through Compare first. Something must also change the variable, or it always picks the same route.",
+  {title:"Let your variable decide", rule:"coin", text:"Now make the game act on what it remembers. Read your variable in an event and let its value choose between two routes.",
+    hint:"Add your variable's own node to read it. A Boolean can go straight into Condition on a Branch. A number or some text goes through Compare first. Something must also change the variable, or it always picks the same route.",
     test:g => EVENTS.filter(ev => isWired(g, ev)).concat([...liveFns(g)]).some(ev => decides(g, ev))},
-  {title:"Write your own function", rule:"func", text:"Some of your blocks do the same job in more than one place. Build that job once in a function, then call it from two places, handing over a different value each time.",
-    hint:"Damage is a good one. Open My function and name it Hurt. Wire its Number into Change HP, then check for 0 HP. Add Call Hurt to Player touches an enemy with \u221225, and to Every second with \u22121. Remember to take the old damage blocks out.",
+  {title:"Write your own function", rule:"func", text:"Some of your nodes do the same job in more than one place. Build that job once in a function, then call it from two places, handing over a different value each time.",
+    hint:"Damage is a good one. Open My function and name it Hurt. Wire its Number into Add to HP, then check for 0 HP. Add Call Hurt to On Begin Overlap (Enemy) with \u221225, and to Timer (Every Second) with \u22121. Remember to take the old damage nodes out.",
     test:g => { const runs = busyRules(g).map(ev => [ev, trial(g, ev)]).filter(([, a]) => !a.err), from = (k, f, ids) => ids.filter(id => g.rules[k].nodes.some(n => n.id === id && callee(n.b) === f)).map(id => k + " " + id);
       return g.cfg.funcs.some(({id:f}) => g.rules[f].wires.some(w => /^ev\.(?!out>)/.test(w)) && new Set(runs.filter(([, a]) => a.inside.some(x => x.key === f && x.res.r.visited.length)).flatMap(([ev, a]) => from(ev, f, a.r.visited).concat(a.inside.flatMap(x => from(x.key, f, x.res.r.visited))))).size > 1); }},
   {more:true, title:"Make a clock", rule:"tick", text:"Count the minutes and seconds in two Integers of your own, Minutes and Seconds. After 125 seconds they should read 2 and 5.",
-    hint:"There are two ways. Add 1 to Seconds every second, and when it is at least 60, add 1 to Minutes and set Seconds to 0. Or work both out from Get seconds: divide by 60 for Minutes, and use the remainder after dividing by 60 for Seconds.",
+    hint:"There are two ways. Add 1 to Seconds every second, and when it is at least 60, add 1 to Minutes and set Seconds to 0. Or work both out from Get Game Time in Seconds: divide by 60 for Minutes, and use the remainder after dividing by 60 for Seconds.",
     test:g => { const a = clockAt(g, 125), b = clockAt(g, 190), n = Object.keys(a || {}); return !!a && !!b && n.some(m => n.some(k => m !== k && a[m] === 2 && a[k] === 5 && b[m] === 3 && b[k] === 10)); },
     tell:g => { const a = clockAt(g, 125); return a && Object.keys(a).length > 1 ? `Right now, after 125 seconds: ${g.cfg.vars.filter(v => v.id in a).map(v => `${v.name} is ${show(a[v.id])}`).join(", ")}.` : ""; }},
-  {more:true, title:"Let each enemy carry its own damage", rule:"enemy", text:"A big enemy should hurt more than a small one. Take away the Damage of the enemy that was touched, not a number typed on the block.",
-    hint:"Wire Touched enemy into Get damage, then wire Damage into the number on Take damage. Take damage also needs the player's Health component. Take the old Change HP block out, so a hit does not count twice.",
+  {more:true, title:"Let each enemy carry its own damage", rule:"enemy", text:"A big enemy should hurt more than a small one. Take away the Damage of the enemy that was touched, not a number typed on the node.",
+    hint:"Wire Touched enemy into Get Damage, then wire Damage into the number on Take Damage. Take Damage also needs the player's Health component. Take the old Add to HP node out, so a hit does not count twice.",
     test:g => { const hit = d => { const a = trial(g, "enemy", w => { w.hp = 100; w.touched.damage = d; }); return a.err ? NaN : 100 - a.w.hp; }; return hit(10) > 0 && hit(40) > hit(10); }},
   {more:true, title:"Send in a boss", rule:"tick", text:"Bring in one enemy that is bigger and hits harder than the rest, at a spot you choose. You could wait until 10 seconds have passed.",
-    hint:"Add Spawn enemy at. X and Y choose the spot, and Size and Damage make it a boss. For the wait, put a Branch before it, and use Compare to check that Get seconds is equal to 10.",
+    hint:"Add Spawn Enemy at Location. X and Y choose the spot, and Size and Damage make it a boss. For the wait, put a Branch before it, and use Compare to check that Get Game Time in Seconds is equal to 10.",
     test:g => { const boss = w => w.things.some(t => t.k === "enemy" && t.size >= 1.5 && t.damage > 10); return busyRules(g).some(ev => { const a = trial(g, ev); return !a.err && boss(a.w); }) || (g.rules.tick.nodes.some(n => ["enemyat","size","call"].includes(n.b)) && !!clockAt(g, 60, boss)); }},
   {more:true, title:"Set a trigger box", rule:"zone", text:"Place a trigger box in Level, then make something happen when the player walks into it. It could be a trap, a safe place or a secret.",
-    hint:"Open Level and select Add a trigger box. Then open Player enters a trigger box and wire anything to it. For a trap that works only once, finish with Remove object, and wire Touched box into it.",
+    hint:"Open Level and select Add a trigger box. Then open On Begin Overlap (Trigger Box) and wire anything to it. For a trap that works only once, finish with Destroy Actor, and wire Touched box into it.",
     test:g => { const a = trial(g, "zone"); return g.cfg.boxes.length > 0 && !a.err && a.ran.some(b => (defOf(b, g.cfg) || {}).kind === "action"); }},
   {more:2, title:"Draw your own level", rule:"map", text:"Draw a room with at least 6 squares of wall, and leave the player a way through to the exit.",
     hint:"Open Level and select Draw the level. Choose Wall, then click or drag across the squares. Doors count as a way through.",
     test:g => g.cfg.rooms.some((r, i) => r.split("#").length > 6 && wayOut(g, i + 1)),
     tell:g => { const i = g.cfg.rooms.findIndex((r, n) => r.split("#").length > 6 && !wayOut(g, n + 1)); return i < 0 ? "" : `Right now, walls shut the player off from the exit in room ${i + 1}.`; }},
-  {more:2, title:"Fight back", rule:"fire", text:"Let the player fire a shot, and make a hit take away some of the enemy's HP. That is two rules: one sends the shot, and the other waits for it to hit.",
-    hint:"In Player presses F, add Fire a shot and wire Player into its Target object. Then open A shot hits an enemy, wire Enemy hit into Get component, choose Health, and add Take damage.",
+  {more:2, title:"Fight back", rule:"fire", text:"Let the player fire a shot, and make a hit take away some of the enemy's HP. That is two events: one sends the shot, and the other waits for it to hit.",
+    hint:"In Input F, add Spawn Projectile and wire Get Player Character into its Target actor. Then open On Hit (Enemy), wire Enemy hit into Get Component by Class, choose Health, and add Take Damage.",
     test:g => { if (!gunOf(g)) return false; const a = trial(g, "shot"); return !a.err && (a.gone || a.t.comps.Health.hp < 20); }},
-  {more:2, title:"Clear away the defeated", rule:"defeat", text:"An enemy at 0 HP keeps walking, because no rule says otherwise. Take it out of the game when its HP runs out, and give the player something for it.",
-    hint:"Open An enemy runs out of HP, and add Remove object with Enemy wired into it. Then add to the score, or use Spawn object at to drop a coin.",
+  {more:2, title:"Clear away the defeated", rule:"defeat", text:"An enemy at 0 HP keeps walking, because no event says otherwise. Take it out of the game when its HP runs out, and give the player something for it.",
+    hint:"Open On Death (Enemy), and add Destroy Actor with Enemy wired into it. Then add to the score, or use Spawn Actor from Class to drop a coin.",
     test:g => { const a = trial(g, "defeat"); return !a.err && a.gone && a.ran.length > a.ran.filter(b => b === "remove" || b === "player").length; }},
   {more:2, title:"Add a cooldown", rule:"fire", text:"Holding a trigger should not empty the whole gun at once. After a shot, make the player wait before the next one.",
-    hint:"Make a Boolean called Ready that starts as true. When F is pressed, check it with a Branch. On True: set Ready to false, fire, Wait, and then set Ready back to true. The Cooldown block does all of that in one.",
+    hint:"Make a Boolean called Ready that starts as true. When F is pressed, check it with a Branch. On True: set Ready to false, fire, Delay, and then set Ready back to true. The Cooldown node does all of that in one.",
     test:g => { const ev = gunOf(g); if (!ev) return false; const w = makeWorld(g.cfg), press = () => { w.over = null; return !playEvent(g, w, [ev, null]).err; }; if (playEvent(g, w, ["start", null]).err || !press() || !w.fired) return false; const n = w.fired; if (!press() || w.fired > n) return false; return letPass(g, w, 6) && w.fired === n && press() && w.fired > n; }},
   {more:2, title:"Give the player a new move", rule:"func", text:"Make a function that starts on a key you choose, such as a dash on E or a sprint on Q.",
-    hint:"In Functions, select New function and name it Dash. Set its key to E. Then add Push object, wire Object into Target object, and choose the way it faces. For a sprint, use Set speed, and make a second function that slows the player when the key is let go.",
+    hint:"In the Event Graph, select Add event and name it Dash. Set its key to E. Then add Launch Character, wire Get Player Character into Target actor, and choose the way it faces. For a sprint, use Set Max Speed, and make a second event that slows the player when the key is released.",
     test:g => g.cfg.funcs.some(f => ownKey(f) && isWired(g, f.id) && (a => !a.err && a.ran.some(b => !/^(player|getc|branch|cmp|math|get:.*)$/.test(b)))(trial(g, f.id)))},
   {more:2, title:"Build a function out of functions", rule:"func", text:"Let one function call another. A big job, such as Game over, can be made of small ones that each do one thing.",
-    hint:"Make a function called Hurt, which takes away HP and plays a sound. Then make one called Trap that calls Hurt and also shows a message. Start Trap from an event, and look at which blocks run.",
+    hint:"Make a function called Hurt, which takes away HP and plays a sound. Then make one called Trap that calls Hurt and also shows a message. Call Trap from an event, and look at which nodes run.",
     test:g => busyRules(g).some(ev => { const a = trial(g, ev), ran = a.inside.filter(x => x.res.r.visited.length); return !a.err && ran.some(x => x.res.r.visited.some(id => { const f = callee((g.rules[x.key].nodes.find(n => n.id === id) || {}).b); return f && ran.some(y => y.key === f); })); })},
   {more:2, title:"Lock a door", rule:"door", text:"Put a door and a key in your level. The door should only open for a player who has picked up the key.",
-    hint:"Make a Boolean called Has key. Touching a key sets it to true and removes the key. Touching a door checks it with a Branch, and True goes to Remove object with Touched door wired in.",
+    hint:"Make a Boolean called Has key. Touching a key sets it to true and removes the key. Touching a door checks it with a Branch, and True goes to Destroy Actor with Touched door wired in.",
     test:g => { const w = makeWorld(g.cfg); let d = w.things.find(t => t.k === "door"), k = w.things.find(t => t.k === "key"); if (!d) d = spawn(w, "door"); if (!k) k = spawn(w, "key"); const shut = () => w.things.includes(d) && d.comps.Collider.on, go = (ev, t) => { w.over = null; return !playEvent(g, w, [ev, t]).err && letPass(g, w, 3); }; return go("door", d) && shut() && go("key", k) && (!shut() || (go("door", d) && !shut())); }},
-  {more:2, title:"Build a second room", rule:"exit", text:"Draw another room, and make a rule that takes the player there.",
-    hint:"Open Level and select Add a room. Then open Player touches the exit and use Go to room. Get room and a Branch can tell the first exit from the last one.",
+  {more:2, title:"Build a second room", rule:"exit", text:"Draw another room, and make an event that takes the player there.",
+    hint:"Open Level and select Add a room. Then open On Begin Overlap (Exit) and use Open Level. Get Current Room and a Branch can tell the first exit from the last one.",
     test:g => g.cfg.rooms.length > 1 && busyRules(g).some(ev => [null, w => { w.things = w.things.filter(t => t.k !== "coin" && t.k !== "enemy"); w.left = 0; }, w => { w.things = w.things.filter(t => t.k !== "coin" && t.k !== "enemy"); w.left = 0; g.cfg.vars.forEach(v => { if (v.type === "bool") w.vars[v.id] = true; }); }].some(f => { const a = trial(g, ev, f); return !a.err && a.w.room > 1; }))},
-  {more:2, title:"Make an object of your own", rule:"kit", text:"Design something new for your game, with its own components. Then give it a rule that you wrote yourself.",
-    hint:"Open Objects and select New object. Start from the empty one, or change what a ready-made one does. A good first rule: The player touches it, then Say with This object wired in.",
+  {more:2, title:"Make a class of your own", rule:"kit", text:"Design something new for your game, with its own components. Then give it an event that you wrote yourself.",
+    hint:"Open Classes and select New class. Start from the empty one, or change what a ready-made one does. A good first event: On Begin Overlap (Player), then Show Speech Bubble with Self wired in.",
     test:g => obKeys(g.cfg).concat(g.cfg.funcs.filter(f => f.of).map(f => f.id)).some(k => !fromKit(g.rules[k]) && isWired(g, k) && (a => !a.err && a.ran.some(b => !/^(self|player|getc|branch|cmp|math|get:.*)$/.test(b)))(trial(g, k)))}
 ];
 /* Lets some seconds pass in a scratch copy of the game and gives back the learner's whole numbers. With until, it stops as soon as that is true. */
@@ -1343,28 +1401,28 @@ function decides(g, ev) {
     });
   });
 }
-const IDEAS = ["Make a barrel that explodes. When it runs out of HP, use Get all and For each item to damage every enemy, then remove the barrel.",
-  "Make a shopkeeper. Give a friendly character a rule that takes 5 from the score and heals the player, but only if the score is at least 5.",
-  "Make a crate that the player can push. When the player touches it, use Push object on This object, away from the player.",
-  "Make a boss from the empty object: size 3, lots of Health, and a function called Rage that sets a new behaviour when its HP is low.",
+const IDEAS = ["Make a barrel that explodes. When it runs out of HP, use Get All Actors of Class and For Each Loop to damage every enemy, then remove the barrel.",
+  "Make a shopkeeper. Give a friendly character an event that takes 5 from the score and heals the player, but only if the score is at least 5.",
+  "Make a crate that the player can push. When the player touches it, use Launch Character on Self, away from the player.",
+  "Make a boss from the empty class: size 3, lots of Health, and a function called Rage that sets a new movement mode when its HP is low.",
   "Fire in every direction at once. Use Repeat 8 times, and add 45 to a variable that is wired into Turn.",
-  "Give the player a dash: Push object, the way it faces, with a cooldown.",
+  "Give the player a dash: Launch Character, the way it faces, with a cooldown.",
   "Make somebody to talk to. Paint an enemy blue, make it stand still, and use Say when the player comes near.",
-  "Flash an enemy white when it is hit. Set colour, Wait 0.1 seconds, then set it back to its own colour.",
-  "Hide a trap: a trigger box that builds walls behind the player with Spawn object at.",
-  "Make the game harder over time. Use the remainder of Get seconds divided by 10, and spawn an enemy each time it is equal to 0.",
-  "Make a boss that starts to chase the player when they come closer than 3 squares. Use Get distance and Set behaviour.",
-  "Place a trigger box over some lava. Every second, use Is it in the box? to hurt a player who is still standing there.",
-  "Make a String called Clock and fill it with Join text, so the screen shows the minutes and seconds together.",
+  "Flash an enemy white when it is hit. Set Material, Delay 0.1 seconds, then set it back to its own colour.",
+  "Hide a trap: a trigger box that builds walls behind the player with Spawn Actor from Class.",
+  "Make the game harder over time. Use the remainder of Get Game Time in Seconds divided by 10, and spawn an enemy each time it is equal to 0.",
+  "Make a boss that starts to chase the player when they come closer than 3 squares. Use Get Distance To and Set Movement Mode.",
+  "Place a trigger box over some lava. Every second, use Is Overlapping Trigger Box to hurt a player who is still standing there.",
+  "Make a String called Clock and fill it with Append, so the screen shows the minutes and seconds together.",
   "Make an Enum called State with Patrol, Chase and Attack. Every second, use Switch on State, and give each state its own route. You have made a state machine.",
   "Make an Enum called Mood with Calm and Angry. Touching a medkit sets it to Angry, and enemies only hurt the player when it is Angry.",
   "Make an Integer called Lives. Take one away at 0 HP, set HP back to 100, and only show the KO screen when Lives is 0.",
   "Make a Boolean called Has key. A medkit sets it to true, and the exit only opens when it is true.",
   "Make an Integer called Combo that goes up with every coin and resets when an enemy hits. Add Combo to the score.",
   "Make an Object reference called Last enemy. Remember the enemy that hit you, then remove it when the player presses Space.",
-  "Use Random number and Compare to give coins a 1 in 6 chance of spawning an enemy.",
+  "Use Random Integer in Range and Compare to give coins a 1 in 6 chance of spawning an enemy.",
   "Make a Float called Boost. Grow it by 0.5 with each coin and use it to set the player's speed.",
-  "Freeze every enemy when the player gets a medkit, using Get all and For each item.",
+  "Freeze every enemy when the player gets a medkit, using Get All Actors of Class and For Each Loop.",
   "Take away 1 HP every second, so standing still is risky."];
 const builtHere = g => { const as = Object.keys(g.rules).filter(k => g.rules[k].kit && g.rules[k].kit === printOf(g.rules[k])); return as.length ? {...g, rules:{...g.rules, ...Object.fromEntries(as.map(k => [k, blankRule()]))}} : g; };   // rules that came with a ready-made, and have not been changed, count as empty
 const goalsMet = g => (mine => GOALS.map(o => { try { return !!o.test(mine); } catch (e) { return false; } }))(builtHere(g));
@@ -1382,7 +1440,7 @@ const ARCADE = [
       enemy:rule("add:v1 message", "ev.out>n1.in n1.out>n2.in", {"n1#":-3, "n2$":"3 seconds stolen"}),
       tick:rule("add:v1 branch cmp get:v1 lose", "ev.out>n1.in n1.out>n2.in n4.v>n3.a n3.v>n2.c n2.t>n5.in", {"n1#":-1, n3:"<=", "n3#":0}),
       exit:rule("branch cmp left win message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n1.f>n5.in", {n2:"==", "n2#":0, "n5$":"Get every coin first"})},
-    tries:[["tick", "Which block takes a second away? Which one decides that the game is over?"], ["coin", "Set Change Time left to 3. Play again. Is the game still exciting?"], ["enemy", "Make each enemy steal 5 seconds, then try to win anyway."]]},
+    tries:[["tick", "Which node takes a second away? Which one decides that the game is over?"], ["coin", "Set Change Time left to 3. Play again. Is the game still exciting?"], ["enemy", "Make each enemy steal 5 seconds, then try to win anyway."]]},
   {id:"key", type:"bool", runs:"Has key", how:"One of the coins hides the key. Find it, then get to the exit without losing all your HP. A medkit gives you 50 back.",
     cfg:{title:"Key hunt", speed:4, coins:14, enemies:7, medkits:1, look:"cave", vars:[["Has key", "bool", false]]},
     rules:{
@@ -1390,14 +1448,14 @@ const ARCADE = [
       enemy:rule(HURTS, HURT(), HURTOPS(-34)),
       medkit:rule("health player getc clamp remove", "ev.out>n1.in n2.v>n3.a n3.v>n1.t n1.out>n4.in n3.v>n4.t n4.out>n5.in ev.touched>n5.t", {"n1#":50, n3:"Health"}),
       exit:rule("branch get:v1 win message", "ev.out>n1.in n2.v>n1.c n1.t>n3.in n1.f>n4.in", {"n4$":"Locked. Find the key."})},
-    tries:[["exit", "Follow the Branch. What does Has key have to be for you to win?"], ["coin", "Change Random number from 10 to 2. How soon do you find the key now?"], ["enemy", "Make a hit take the key away. Add Set Has key and choose false."]]},
+    tries:[["exit", "Follow the Branch. What does Has key have to be for you to win?"], ["coin", "Change Random Integer in Range from 10 to 2. How soon do you find the key now?"], ["enemy", "Make a hit take the key away. Add Set Has key and choose false."]]},
   {id:"chase", type:"float", runs:"Boost", how:"Every coin makes you faster. Every enemy takes your speed away. Collect 15 coins, then catch the exit, which runs off until you have them.",
     cfg:{title:"Paper chase", speed:3, coins:3, enemies:3, medkits:0, look:"ink", vars:[["Boost", "float", 3]]},
     rules:{
       coin:rule("points remove add:v1 speed player getc get:v1 coin branch cmp rand enemy", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t n2.out>n3.in n3.out>n4.in n5.v>n6.a n6.v>n4.t n7.v>n4.n n4.out>n8.in n8.out>n9.in n11.v>n10.a n10.v>n9.c n9.t>n12.in", {"n1#":1, "n3#":.4, n6:"Movement", n10:"==", "n10#":1, "n11#":4}),
       enemy:rule("set:v1 speed player getc get:v1 health getc branch cmp hp lose", "ev.out>n1.in n1.out>n2.in n3.v>n4.a n4.v>n2.t n5.v>n2.n n2.out>n6.in n3.v>n7.a n7.v>n6.t n6.out>n8.in n7.v>n10.t n10.v>n9.a n9.v>n8.c n8.t>n11.in", {"n1#":3, n4:"Movement", "n6#":-25, n7:"Health", n9:"<=", "n9#":0}),
       exit:rule("branch cmp score win place message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n1.f>n5.in ev.touched>n5.t n5.out>n6.in", {n2:">=", "n2#":15, "n6$":"The exit ran away!"})},
-    tries:[["coin", "Boost changes first and Set speed comes after. What would happen if you swapped them?"], ["coin", "Change 0.4 to 1.5. When does going faster stop being fun?"], ["enemy", "Make a hit take away only 1 from Boost, using a Change block in place of Set."]]},
+    tries:[["coin", "Boost changes first and Set Max Speed comes after. What would happen if you swapped them?"], ["coin", "Change 0.4 to 1.5. When does going faster stop being fun?"], ["enemy", "Make a hit take away only 1 from Boost, using a Change node in place of Set."]]},
   {id:"light", type:"string", runs:"Light", how:"Take coins only while the light is green. Touch one on red and it hurts. The light can change at any second. Clear them all, then leave.",
     cfg:{title:"Red light", speed:4.5, coins:14, enemies:0, medkits:0, look:"night", vars:[["Light", "string", "green"]]},
     rules:{
@@ -1413,7 +1471,7 @@ const ARCADE = [
       action:rule("branch valid get:v1 remove points branch cmp score win message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n3.v>n4.t n4.out>n5.in n5.out>n6.in n8.v>n7.a n7.v>n6.c n6.t>n9.in n1.f>n10.in", {"n5#":1, n7:">=", "n7#":6, "n10$":"Nobody is tagged"}),
       medkit:rule("health player getc clamp remove", "ev.out>n1.in n2.v>n3.a n3.v>n1.t n1.out>n4.in n3.v>n4.t n4.out>n5.in ev.touched>n5.t", {"n1#":30, n3:"Health"}),
       exit:rule("message", "ev.out>n1.in", {"n1$":"Clear all six enemies"})},
-    tries:[["enemy", "Tagged holds one enemy at a time. What happens to the first if you touch a second?"], ["action", "Why does this rule check Is it there? before it removes anything?"], ["enemy", "Swap Movement for Mesh. Now tagged enemies vanish. Is that easier or harder?"]]},
+    tries:[["enemy", "Tagged holds one enemy at a time. What happens to the first if you touch a second?"], ["action", "Why does this event check Is Valid before it removes anything?"], ["enemy", "Swap Character Movement for Static Mesh. Now tagged enemies vanish. Is that easier or harder?"]]},
   {id:"wave", type:"int", runs:"Wave", how:"Every 8 seconds a new enemy arrives, bigger than the last, and it hits harder. Stand in the blue box to heal. The exit opens at wave 4.",
     cfg:{title:"Night watch", speed:5, coins:8, enemies:0, medkits:0, chase:true, look:"night", vars:[["Wave", "int", 0]], boxes:[{x:2, y:6.5, w:3, d:2, show:true}]},
     rules:{
@@ -1423,7 +1481,7 @@ const ARCADE = [
       enemy:rule("hurt player getc getdmg branch cmp hp lose setpos", "ev.out>n1.in n2.v>n3.a n3.v>n1.t ev.touched>n4.t n4.v>n1.n n1.out>n5.in n3.v>n7.t n7.v>n6.a n6.v>n5.c n5.t>n8.in n5.f>n9.in ev.touched>n9.t", {n3:"Health", n6:"<=", "n6#":0, "n9#x":10, "n9#y":1.5}),
       zone:rule("message", "ev.out>n1.in", {"n1$":"Stay here to heal"}),
       exit:rule("branch cmp get:v1 win message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n1.f>n5.in", {n2:">=", "n2#":4, "n5$":"The exit opens at wave 4"})},
-    tries:[["tick", "Which blocks decide that a wave comes every 8 seconds? Change the 8 to 3 and play again."], ["tick", "Size is wired to Wave. What else could grow with each wave?"], ["enemy", "Each enemy carries its own Damage. What changes if you take out that wire and type 10?"]]},
+    tries:[["tick", "Which nodes decide that a wave comes every 8 seconds? Change the 8 to 3 and play again."], ["tick", "Size is wired to Wave. What else could grow with each wave?"], ["enemy", "Each enemy carries its own Damage. What changes if you take out that wire and type 10?"]]},
   {id:"castle", type:"int", runs:"Keys", how:"Two rooms, five locked doors. Every key opens any one door. Find your way through both rooms, and keep clear of the guards.",
     cfg:{title:"Castle keys", speed:4.5, coins:0, enemies:0, medkits:0, look:"cave", vars:[["Keys", "int", 0]],
       rooms:[[
@@ -1450,7 +1508,7 @@ const ARCADE = [
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}),
       enemy:rule("health player getc push shake branch cmp hp lose", "ev.out>n1.in n2.v>n3.a n3.v>n1.t n1.out>n4.in n2.v>n4.t ev.touched>n4.b n4.out>n5.in n5.out>n6.in n3.v>n8.t n8.v>n7.a n7.v>n6.c n6.t>n9.in", {"n1#":-25, n3:"Health", n4:"away", "n4#":1.5, "n5#":2, n7:"<=", "n7#":0}),
       exit:rule("switch room goroom win", "ev.out>n1.in n2.v>n1.v n1.r1>n3.in n1.r2>n4.in", {"n3#":2})},
-    tries:[["door", "Which block uses up a key? Take it out. What happens to the game when one key opens every door?"], ["exit", "Switch gives each room its own route. Add a third room in Level. Which routes have to change?"], ["enemy", "Push object knocks the player back. Try 4 squares. Is a hit now more dangerous, or less?"]]},
+    tries:[["door", "Which node uses up a key? Take it out. What happens to the game when one key opens every door?"], ["exit", "Switch gives each room its own route. Add a third room in Level. Which routes have to change?"], ["enemy", "Launch Character knocks the player back. Try 4 squares. Is a hit now more dangerous, or less?"]]},
   {id:"stand", type:"bool", runs:"Ready", how:"Press F to fire at the nearest enemy. You have to wait before you can fire again, so keep moving. They get tougher as you go. Defeat 15.",
     cfg:{title:"Last stand", speed:5, coins:0, enemies:0, medkits:0, chase:true, look:"ink", vars:[["Ready", "bool", true]], rooms:["............" + "............" + "..#......#.." + "....#..#...." + "......p....." + "....#..#...." + "..#......#.." + "x..........."]},
     rules:{
@@ -1461,7 +1519,7 @@ const ARCADE = [
       tick:rule("branch cmp math time enemyat rand math score", "ev.out>n1.in n4.v>n3.a n3.v>n2.a n2.v>n1.c n1.t>n5.in n6.v>n5.x n8.v>n7.a n7.v>n5.hp", {n2:"==", "n2#":0, n3:"%", "n3#":2, "n6#":11, "n5#y":.5, "n5#size":1, "n5#speed":2, "n5#damage":20, n7:"+", "n7#":8}),
       enemy:rule("hurt player getc getdmg push branch cmp hp lose", "ev.out>n1.in n2.v>n3.a n3.v>n1.t ev.touched>n4.t n4.v>n1.n n1.out>n5.in ev.touched>n5.t n2.v>n5.b n5.out>n6.in n3.v>n8.t n8.v>n7.a n7.v>n6.c n6.t>n9.in", {n3:"Health", n5:"away", "n5#":2, n7:"<=", "n7#":0}),
       exit:rule("message", "ev.out>n1.in", {"n1$":"Defeat 15 enemies"})},
-    tries:[["fire", "Ready turns false, and Wait turns it back. Change 0.4 to 0.1. What is lost when there is no cooldown?"], ["fire", "Change the menu on Fire a shot to the way it faces. Now you have to turn towards each enemy."], ["defeat", "Add Spawn object at, so that a defeated enemy leaves a medkit behind. Then write the rule that uses it."]]},
+    tries:[["fire", "Ready turns false, and Wait turns it back. Change 0.4 to 0.1. What is lost when there is no cooldown?"], ["fire", "Change the menu on Spawn Projectile to the way it faces. Now you have to turn towards each enemy."], ["defeat", "Add Spawn Actor from Class, so that a defeated enemy leaves a medkit behind. Then write the event that uses it."]]},
   {id:"heist", type:"int", runs:"Alarm", how:"It is dark, and the guards have good eyes. Take every coin in both rooms and get out. Each second that a guard can see you sets off the alarm a little more.",
     cfg:{title:"Night heist", speed:4.5, coins:0, enemies:0, medkits:0, look:"cave", vars:[["Alarm", "int", 0]],
       rooms:[[
@@ -1503,7 +1561,7 @@ const ARCADE = [
       enemy:rule("hurt player getc getdmg push branch cmp hp lose", "ev.out>n1.in n2.v>n3.a n3.v>n1.t ev.touched>n4.t n4.v>n1.n n1.out>n5.in ev.touched>n5.b n2.v>n5.t n5.out>n6.in n3.v>n8.t n8.v>n7.a n7.v>n6.c n6.t>n9.in", {n3:"Health", n5:"away", "n5#":3, n7:"<=", "n7#":0}),
       medkit:rule("health player getc clamp burst remove", "ev.out>n1.in n2.v>n3.a n3.v>n1.t n1.out>n4.in n3.v>n4.t n4.out>n5.in n2.v>n5.t n5.out>n6.in ev.touched>n6.t", {"n1#":40, n3:"Health", n5:"hearts"}),
       exit:rule("message", "ev.out>n1.in", {"n1$":"Beat Grub first"})},
-    tries:[["shot", "Phase starts at 1. Find the two blocks that change it. What else happens each time?"], ["shot", "Add a fourth phase. What does Grub do that nobody expects?"], ["tick", "Grub fires once a second from phase 2. Make it fire three shots that spread out, using Turn."]]}
+    tries:[["shot", "Phase starts at 1. Find the two nodes that change it. What else happens each time?"], ["shot", "Add a fourth phase. What does Grub do that nobody expects?"], ["tick", "Grub fires once a second from phase 2. Make it fire three shots that spread out, using Turn."]]}
 ];
 function arcadeGame(a) {
   const g = blankGame(), {vars, ...cfg} = a.cfg; Object.assign(g.cfg, {enemies:0, chase:false, hp:100, view:"3d"}, clone(cfg), {vars:vars.map(([name, type, start], i) => ({id:"v" + (i + 1), name, type, start, show:type !== "ref"}))});
@@ -1533,7 +1591,7 @@ const foeHp = t => t.comps.Health ? t.comps.Health.hp : 0;
 const RECIPES = [
   {id:"dash", size:0, name:"Dash", is:"Press F to burst forwards. Then there is a short wait before you can do it again.", need:["vec","cooldown"],
     think:"What would players do if there were no wait at all?",
-    hints:["Which event starts it? Which block shoves an object a short way?", "Player presses F goes into Cooldown. Only the Ready route should reach Push object.", "Wire Player into Target object, choose the way it faces, and set Strength to 3."],
+    hints:["Which event starts it? Which node shoves an actor a short way?", "Input F goes into Cooldown. Only the Ready route should reach Launch Character.", "Wire Get Player Character into Target actor, choose the way it faces, and set Strength to 3."],
     blocks:["fire"], cfg:{title:"Dash", speed:4, coins:10, enemies:4, medkits:0, chase:true, look:"meadow", vars:[]},
     rules:{fire:rule("cool push player burst sound", "ev.out>n1.in n1.go>n2.in n3.v>n2.t n2.out>n4.in n3.v>n4.t n4.out>n5.in", {"n1#":1, n2:"face", "n2#":3, n4:"smoke", n5:"power"}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("win", "ev.out>n1.in")},
@@ -1541,24 +1599,24 @@ const RECIPES = [
     test:g => some(g, keyRules(g), ev => { const {w, err} = runOn(g, ev), p = w.player; if (err || !moving(p)) return false; p.kx = p.ky = 0; p.gl = null; playEvent(g, w, [ev, null]); if (moving(p)) return false; w.clock += 61; w.later = []; playEvent(g, w, [ev, null]); return moving(p); })},
   {id:"combo", size:0, name:"Rising coins", is:"Every coin sounds a little higher than the last one, until an enemy touches you.", need:["sound","variable"],
     think:"How can a sound tell players that they are doing well, without any words?",
-    hints:["Play sound with pitch has a Pitch pin. What could be different from one coin to the next?", "Make a Float variable called Pitch that starts at 1. Wire it into the Pitch pin, and then add 0.1 to it.", "In the rule for touching an enemy, set Pitch back to 1."],
+    hints:["Play Sound with Pitch has a Pitch pin. What could be different from one coin to the next?", "Make a Float variable called Pitch that starts at 1. Wire it into the Pitch pin, and then add 0.1 to it.", "In the event for touching an enemy, set Pitch back to 1."],
     blocks:["coin", "enemy"], cfg:{title:"Rising coins", speed:5, coins:14, enemies:4, medkits:0, look:"meadow", vars:[["Pitch", "float", 1]]},
     rules:{coin:rule("pitched get:v1 add:v1 points remove", "ev.out>n1.in n2.v>n1.pitch n1.out>n3.in n3.out>n4.in n4.out>n5.in ev.touched>n5.t", {n1:"coin", "n3#":.1, "n4#":1}),
       enemy:rule(HURTS + " set:v1", "ev.out>n8.in " + HURT(0, "n8.out"), {...HURTOPS(-20), "n8#":1}), exit:rule("win", "ev.out>n1.in")},
-    tries:[["coin", "Stop the pitch from going above 2. Which block asks the question?"], ["coin", "Give 2 points for a coin once the pitch is over 1.5. What does the sound tell the player now?"]],
+    tries:[["coin", "Stop the pitch from going above 2. Which node asks the question?"], ["coin", "Give 2 points for a coin once the pitch is over 1.5. What does the sound tell the player now?"]],
     test:g => some(g, ["coin"], () => { const w = makeWorld(g.cfg); w.dice = () => .5; clearOut(w); if (isUsed(g, "start") && playEvent(g, w, ["start", null]).err) return false;
       const go = k => { const t = spawn(w, k); w.heard = []; if (playEvent(g, w, [k, t]).err) throw 0; w.over = null; const h = w.heard.filter(x => x.n).pop(); return h ? h.rate || 1 : 0; }, a = go("coin"), b = go("coin"), c = go("coin"); go("enemy"); return a > 0 && b > a && c > b && go("coin") < c; })},
   {id:"haunt", size:0, name:"Haunted room", is:"Walk into the second room, and the lights go out. Only your torch is left, and the music changes.", need:["room","switch","mood"],
     think:"The enemies are the same in both rooms. What makes the second one scarier?",
-    hints:["You need an event that knows which room the player is in.", "Player arrives in a room gives a Room number. Wire it into Switch, and use a different route for each room.", "Route 1 sets the light to normal. Route 2 sets it to dark, with a torch, and then plays the spooky music."],
+    hints:["You need an event that knows which room the player is in.", "On Level Loaded gives a Room number. Wire it into Switch on Int, and use a different route for each room.", "Route 1 sets the light to normal. Route 2 sets it to dark, with a torch, and then plays the spooky music."],
     blocks:["newroom"], also:"Your game needs a second room. You can draw one in Level.", cfg:{title:"Haunted room", speed:4, coins:0, enemies:0, medkits:0, look:"cave", vars:[], rooms:["...#........" + ".c.#...c...." + "...#..####.." + "......#....." + "p.....#..c.." + "...#..#..###" + ".c.#........" + "...#.......x", "p....#......" + ".....#..c..." + "..#..#......" + "..#....e...." + "..####......" + ".c...#..##.." + ".....#..#..." + "...e....#..x"]},
     rules:{newroom:rule("switch light music light music", "ev.out>n1.in ev.room>n1.v n1.r1>n2.in n2.out>n3.in n1.r2>n4.in n4.out>n5.in", {n2:"day", n3:"calm", n4:"torch", n5:"spooky"}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("switch room goroom win", "ev.out>n1.in n2.v>n1.v n1.r1>n3.in n1.r2>n4.in", {"n3#":2})},
-    tries:[["newroom", "Swap the two lights. Which room feels dangerous now?"], ["newroom", "Add Shake the camera as the player walks in. Is it better, or too much?"]],
+    tries:[["newroom", "Swap the two lights. Which room feels dangerous now?"], ["newroom", "Add Start Camera Shake as the player walks in. Is it better, or too much?"]],
     test:g => some(g, busyRules(g).filter(ev => !ownerOf(g.cfg, ev)), ev => (a => !a.err && !!a.w.light && !!a.w.tune)(trial(g, ev))) || g.cfg.rooms.length > 1 && some(g, ["newroom"], ev => isUsed(g, ev) && g.cfg.rooms.some((r, i) => { const w = makeWorld(g.cfg, i + 1); return !playEvent(g, w, [ev, null]).err && !!w.light && !!w.tune; }))},
   {id:"magnet", size:0, name:"Coin magnet", is:"Coins that are close enough fly towards the player.", need:["area","loop"],
-    think:"Every coin has to be checked, but only some of them should move. Which block makes that choice?",
-    hints:["It has to keep happening, so use an event that keeps firing.", "Get all within makes a list of the coins near Player. For each item visits every one of them.", "In the loop body, use Push object on Current item, towards the other object. The other object is Player."],
+    think:"Every coin has to be checked, but only some of them should move. Which node makes that choice?",
+    hints:["It has to keep happening, so use an event that keeps firing.", "Sphere Overlap Actors makes an array of the coins near Player. For Each Loop visits every one of them.", "In the loop body, use Launch Character on Current item, towards the other actor. The other actor is Player."],
     blocks:["tick"], cfg:{title:"Coin magnet", speed:4, coins:15, enemies:0, medkits:0, look:"night", vars:[]},
     rules:{tick:rule("each within player push", "ev.out>n1.in n2.v>n1.l n3.v>n2.t n1.body>n4.in n1.el>n4.t n3.v>n4.b", {n2:"coin", "n2#n":3.5, n4:"to", "n4#":2}),
       coin:rule("points remove burst", "ev.out>n1.in n1.out>n3.in ev.touched>n3.t n3.out>n2.in ev.touched>n2.t", {"n1#":1, n3:"stars"}), exit:rule("win", "ev.out>n1.in")},
@@ -1566,7 +1624,7 @@ const RECIPES = [
     test:g => some(g, ["tick", "frame"].filter(ev => isUsed(g, ev)), ev => { let near, far; const {w, err} = runOn(g, ev, w => { near = at0(w, "coin", 2, 0); far = at0(w, "coin", 7.5, 0); }); const d = near.x; if (err) return false; for (let i = 0; i < 5; i++) moveWorld(w, .05, {x:0, y:0}); return near.x < d - 1 && Math.abs(far.x - (w.player.x + 7.5 * SQ)) < 1 || !w.things.includes(near) && w.things.includes(far); })},
   {id:"best", size:0, name:"Best score", is:"The game remembers your best score, even after you close it.", need:["savefile","cmp"],
     think:"A score of 20 comes after a best of 50. What should be saved?",
-    hints:["Save it at the end, when the player reaches the exit.", "Load the old best, and compare it with the score. Only save when the score is greater.", "Get score goes into both Compare and Save number. True leads to Save number, and both routes lead to Win the game."],
+    hints:["Save it at the end, when the player reaches the exit.", "Load the old best, and compare it with the score. Only save when the score is greater.", "Get Score goes into both Compare and Save Game to Slot. True leads to Save Game to Slot, and both routes lead to Win Game."],
     blocks:["exit"], cfg:{title:"Best score", speed:5, coins:15, enemies:5, medkits:1, look:"meadow", vars:[["Time left", "int", 12]]},
     rules:{exit:rule("branch cmp score loadnum keepnum message win", "ev.out>n1.in n3.v>n2.a n4.v>n2.n n2.v>n1.c n1.t>n5.in n3.v>n5.n n5.out>n6.in n6.out>n7.in n1.f>n7.in", {n2:">", "n4$name":"Best", "n5$name":"Best", "n6$":"A new best score!"}),
       start:rule("message join loadnum", "ev.out>n1.in n3.v>n2.a n2.v>n1.n", {"n2$":"The score to beat is ", "n3$name":"Best"}), coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule("points", "ev.out>n1.in", {"n1#":-2}),
@@ -1576,7 +1634,7 @@ const RECIPES = [
 
   {id:"crit", size:1, name:"Critical hits", is:"One hit in four does three times the damage, with a flash and a shake.", need:["chance","damage"],
     think:"How will the player know that this hit was special?",
-    hints:["It happens when a shot hits an enemy. What decides which kind of hit it is?", "Chance gives true or false, so it can go straight into a Branch. Each route has its own Take damage.", "Both Take damage blocks need the enemy's Health: Touched enemy goes into Get component. On the True route, add an effect and a shake."],
+    hints:["It happens when a shot hits an enemy. What decides which kind of hit it is?", "Random Bool with Weight gives true or false, so it can go straight into a Branch. Each route has its own Take Damage.", "Both Take Damage nodes need the enemy's Health: Touched enemy goes into Get Component by Class. On the True route, add an effect and a shake."],
     blocks:["shot"], cfg:{title:"Critical hits", speed:4.5, coins:0, enemies:0, medkits:0, chase:true, look:"ink", vars:[], rooms:["............" + ".e........e." + "......#....." + "....#....#.." + "p..........." + "....#....#.." + ".e....#...e." + "...........x"]},
     rules:{shot:rule("branch chance hurt getc burst shake hurt", "ev.out>n1.in n2.v>n1.c ev.touched>n4.a n1.t>n3.in n4.v>n3.t n3.out>n5.in ev.touched>n5.t n5.out>n6.in n1.f>n7.in n4.v>n7.t", {"n2#n":25, "n3#":30, n4:"Health", n5:"stars", "n6#":2, "n7#":10}),
       fire:rule("cool shoot player near sound", "ev.out>n1.in n1.go>n2.in n3.v>n2.t n3.v>n4.t n4.v>n2.b n2.out>n5.in", {"n1#":.3, n2:"aim", n4:"enemy", n5:"laser"}), defeat:rule("burst points remove", "ev.out>n1.in ev.touched>n1.t n1.out>n2.in n2.out>n3.in ev.touched>n3.t", {n1:"boom", "n2#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("win", "ev.out>n1.in")},
@@ -1584,15 +1642,15 @@ const RECIPES = [
     test:g => some(g, busyRules(g), ev => { const hit = d => { let foe; const a = trial(g, ev, w => { w.dice = () => d; foe = w.touched && w.touched.k === "enemy" ? w.touched : w.things.find(t => t.k === "enemy") || spawn(w, "enemy"); foe.comps.Health.hp = 500; if (w.by && w.by.comps.Damage) w.by.comps.Damage.amount = 10; }); return a.err ? 0 : 500 - foeHp(foe); }, l = [.001, .5, .999].map(hit); return Math.max(...l) > Math.min(...l) && Math.min(...l) > 0; })},
   {id:"slowmo", size:1, name:"Slow motion", is:"Press F, and the whole game slows down for a moment.", need:["slowmo","wait"],
     think:"Wait counts the game's own seconds. How long does Wait 1 last when the game runs at 0.3?",
-    hints:["Two blocks change the speed: one to slow the game down, and one to put it back.", "Something has to come between them, or the player would never see it.", "Set game speed 0.3, then Wait 1, then Set game speed 1. Add a Cooldown at the start, so it cannot be used all the time."],
+    hints:["Two nodes change the speed: one to slow the game down, and one to put it back.", "Something has to come between them, or the player would never see it.", "Set Global Time Dilation 0.3, then Delay 1, then Set Global Time Dilation 1. Add a Cooldown at the start, so it cannot be used all the time."],
     blocks:["fire"], cfg:{title:"Slow motion", speed:4, coins:12, enemies:7, medkits:0, chase:true, look:"ink", view:"follow", vars:[]},
     rules:{fire:rule("cool slow sound wait slow message", "ev.out>n1.in n1.go>n2.in n2.out>n3.in n3.out>n4.in n4.out>n5.in n1.no>n6.in", {"n1#":3, "n2#":.3, n3:"low", "n4#":1, "n5#":1, "n6$":"Not ready yet"}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("win", "ev.out>n1.in")},
-    tries:[["fire", "Delete the last Set game speed, then play. Why does the game never recover?"], ["fire", "Make the player faster while everything else is slow. Where does that go?"]],
+    tries:[["fire", "Delete the last Set Global Time Dilation, then play. Why does the game never recover?"], ["fire", "Make the player faster while everything else is slow. Where does that go?"]],
     test:g => some(g, busyRules(g), ev => { const t = TOUCH.includes(ev) ? ["shot", "defeat", "hear"].includes(ev) ? "enemy" : ev === "ouch" ? "shot" : ev : null, {w, err} = runOn(g, ev, w => t ? spawn(w, t) : null); return !err && w.rate < .95 && watchOn(g, w, 60, w => w.rate >= .95); })},
   {id:"pulse", size:1, name:"Heartbeat", is:"When you are low on HP you hear your own heart, and the music speeds up.", need:["sound","branch"],
     think:"What does the player know from the sound alone, without looking at the HP?",
-    hints:["Something has to keep asking about the HP. Which event happens again and again?", "Every second: compare HP with 40, and wire the answer into a Branch.", "True: Loop a sound on Player with heartbeat, then Change the music with speed 1.5. False: turn the loop off, and set the speed back to 1."],
+    hints:["Something has to keep asking about the HP. Which event happens again and again?", "Timer (Every Second): compare HP with 40, and wire the answer into a Branch.", "True: Spawn Sound Attached on Player with heartbeat, then Adjust Music with speed 1.5. False: turn the loop off, and set the speed back to 1."],
     blocks:["tick", "start"], cfg:{title:"Heartbeat", speed:4.5, coins:12, enemies:6, medkits:2, chase:true, look:"cave", vars:[]},
     rules:{start:rule("music", "ev.out>n1.in", {n1:"action"}),
       tick:rule("branch cmp hp getc player looped mix looped mix", "ev.out>n1.in n5.v>n4.a n4.v>n3.t n3.v>n2.a n2.v>n1.c n1.t>n6.in n5.v>n6.t n6.out>n7.in n1.f>n8.in n5.v>n8.t n8.out>n9.in", {n2:"<=", "n2#":40, n4:"Health", n6:"heart", n7:"fast", "n7#":1.5, n8:"off", n9:"fast", "n9#":1}),
@@ -1602,15 +1660,15 @@ const RECIPES = [
       return [[["tick", "frame"], ["tick", "frame"]], [["enemy"], ["medkit"]]].some(([down, up]) => { try { const w = makeWorld(g.cfg); w.dice = () => .5; clearOut(w); return !go(100, down[0] === "tick" ? down : [], w) && go(20, down, w) && !go(95, up, w); } catch (e) { return false; } }); }},
   {id:"throw", size:1, name:"Grab and throw", is:"Press F to pick up the enemy in front of you. Press Space to throw it.", need:["sight","carry"],
     think:"The second key press has to know what the first one picked up. Where will you keep that?",
-    hints:["You need two rules, one for each key, and an Object reference variable that they share.", "F: Look ahead from Player, and ask if it is an enemy. If it is, set your variable to it and attach it to Player.", "Space: check that your variable is there. Then Let go, and push it the way it faces."],
+    hints:["You need two events, one for each key, and an Object reference variable that they share.", "F: Line Trace from Player, and ask if it is an enemy. If it is, set your variable to it and attach it to Player.", "Space: check that your variable is there. Then Detach from Actor, and push it the way it faces."],
     blocks:["fire", "action"], cfg:{title:"Grab and throw", speed:5, coins:0, enemies:6, medkits:0, look:"meadow", vars:[["Holding", "ref", null]]},
     rules:{fire:rule("branch isa trace player set:v1 attach message", "ev.out>n1.in n3.v>n2.a n4.v>n3.t n2.v>n1.c n1.t>n5.in n3.v>n5.n n5.out>n6.in n3.v>n6.t n4.v>n6.b n1.f>n7.in", {n2:"enemy", "n3#n":2, "n7$":"Stand closer and face one"}),
       action:rule("branch valid get:v1 letgo push sound", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n3.v>n4.t n4.out>n5.in n3.v>n5.t n5.out>n6.in", {n5:"face", "n5#":4, n6:"power"}), exit:rule("win", "ev.out>n1.in")},
-    tries:[["action", "Hurt the enemy as it is thrown. Which block, and where?"], ["fire", "Change enemy to coin. What could a player do with a coin that they can carry?"]],
+    tries:[["action", "Hurt the enemy as it is thrown. Which node, and where?"], ["fire", "Change enemy to coin. What could a player do with a coin that they can carry?"]],
     test:g => some(g, keyRules(g), ev => ["enemy", "coin", "medkit", "key"].some(k => { const {w, err} = runOn(g, ev, w => { at0(w, k, 1, 0); }), h = w.things.find(t => t.heldBy); return !err && !!h && some(g, keyRules(g), e2 => { if (!h.heldBy) return false; w.clock += 61; return !playEvent(g, w, [e2, null]).err && !h.heldBy; }); }))},
   {id:"slide", size:1, name:"Moving wall", is:"A wall that slides across the room and back again, for as long as the game runs.", need:["tween","spawn"],
-    think:"How can two blocks go on for ever?",
-    hints:["Make the wall when the game starts. Spawn object at hands you the new one on its New object pin.", "Glide to sends its signal on when the wall arrives. A second Glide to can bring it back.", "Wire Then on the second Glide to back into the first. New object goes into Target object on both of them."],
+    think:"How can two nodes go on for ever?",
+    hints:["Make the wall when the game starts. Spawn Actor from Class hands you the new one on its New actor pin.", "Move Actor To sends its signal on when the wall arrives. A second Move Actor To can bring it back.", "Wire Then on the second Move Actor To back into the first. New actor goes into Target actor on both of them."],
     blocks:["start"], cfg:{title:"Moving wall", speed:4, coins:0, enemies:0, medkits:0, look:"cave", vars:[], rooms:["....#..c.#.." + ".........#.." + "....#....#.." + "....#......." + "p...#.....c." + "....#....#.." + "....#..c.#.." + "....#....#.x"]},
     rules:{start:rule("spawnat glide glide", "ev.out>n1.in n1.out>n2.in n1.made>n2.t n2.out>n3.in n1.made>n3.t n3.out>n2.in", {n1:"wall", "n1#x":6, "n1#y":.5, "n2#x":6, "n2#y":7.5, "n2#":2, "n3#x":6, "n3#y":.5, "n3#":2}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), exit:rule("win", "ev.out>n1.in")},
@@ -1618,7 +1676,7 @@ const RECIPES = [
     test:g => some(g, ["start", "newroom"].concat(busyRules(g)).filter((ev, i, l) => l.indexOf(ev) === i && (isUsed(g, ev) || isFn(ev))), ev => { const {w, err} = runOn(g, ev, w => TOUCH.includes(ev) ? spawn(w, ["shot", "defeat", "hear"].includes(ev) ? "enemy" : ev === "ouch" ? "shot" : ev) : null), n = new Map(); return !err && watchOn(g, w, 45, w => w.things.some(t => { if (!t.gl) return false; const m = n.get(t) || n.set(t, new Set()).get(t); m.add(t.gl); return m.size >= 4; })); })},
   {id:"check", size:1, name:"Checkpoint", is:"Run out of HP and you start again from the last flag, not from the beginning.", need:["position","trigger"],
     think:"What has to be remembered, and when does it change?",
-    hints:["Place a trigger box to be the checkpoint, and make two Float variables for the place.", "In Player enters a box: Get position of Player, then set both variables to its X and Y.", "Where the KO screen was, use Set position with your two variables, and then Set HP to 100."],
+    hints:["Place a trigger box to be the checkpoint, and make two Float variables for the place.", "In On Begin Overlap (Trigger Box): Get Actor Location of Player, then set both variables to its X and Y.", "Where the KO screen was, use Set Actor Location with your two variables, and then Set HP to 100."],
     blocks:["zone", "enemy"], cfg:{title:"Checkpoint", speed:4, coins:0, enemies:0, medkits:0, look:"night", vars:[["Back X", "float", .5], ["Back Y", "float", 4.5]], boxes:[{x:5, y:3, w:2, d:2, show:true}], rooms:["....#..#...." + "....#..#..e." + ".e..#..#...." + "............" + "p..........." + "....#..#..e." + "..e.#..#...." + "....#..#...x"]},
     rules:{zone:rule("set:v1 getpos player set:v2 burst message", "ev.out>n1.in n3.v>n2.t n2.x>n1.n n1.out>n4.in n2.y>n4.n n4.out>n5.in n3.v>n5.t n5.out>n6.in", {n5:"stars", "n6$":"Checkpoint"}),
       enemy:rule("health player getc branch cmp hp setpos get:v1 get:v2 sethp", "ev.out>n1.in n2.v>n3.a n3.v>n1.t n1.out>n4.in n3.v>n6.t n6.v>n5.a n5.v>n4.c n4.t>n7.in n2.v>n7.t n8.v>n7.x n9.v>n7.y n7.out>n10.in n3.v>n10.t", {"n1#":-50, n3:"Health", n5:"<=", "n5#":0, "n10#":100}), exit:rule("win", "ev.out>n1.in")},
@@ -1627,7 +1685,7 @@ const RECIPES = [
 
   {id:"shop", size:2, name:"Shopkeeper", is:"Walk into the shop, and somebody offers you a potion for 5 coins.", need:["dialogue","branch"],
     think:"The player says Yes, but has only 2 coins. What should happen?",
-    hints:["A trigger box can be the shop. Ask the player gives you one route for each answer.", "Yes does not mean that they can pay. Compare the score with the price first.", "If they can pay: Add to score with \u22125, then Change HP. If they cannot, show a message that says why."],
+    hints:["A trigger box can be the shop. Ask Player gives you one route for each answer.", "Yes does not mean that they can pay. Compare the score with the price first.", "If they can pay: Add to Score with \u22125, then Add to HP. If they cannot, show a message that says why."],
     blocks:["zone"], cfg:{title:"Shopkeeper", speed:4.5, coins:0, enemies:0, medkits:0, hp:40, look:"meadow", vars:[], boxes:[{x:8, y:2, w:2, d:2, show:true}], rooms:["..c......#.." + ".c..c....#.." + ".........#.." + "...c........" + "p..........." + "..c...c.e..." + "....c....#.." + ".c...c...#.x"]},
     rules:{zone:rule("ask branch cmp score points health player getc burst message", "ev.out>n1.in n1.r1>n2.in n4.v>n3.a n3.v>n2.c n2.t>n5.in n5.out>n6.in n7.v>n8.a n8.v>n6.t n6.out>n9.in n7.v>n9.t n2.f>n10.in", {"n1$":"A potion for 5 coins?", "n1$a":"Yes, please", "n1$b":"No, thank you", n3:">=", "n3#":5, "n5#":-5, "n6#":50, n8:"Health", n9:"hearts", "n10$":"Come back with 5 coins"}),
       coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule(HURTS, HURT(), HURTOPS(-20)), exit:rule("win", "ev.out>n1.in")},
@@ -1635,25 +1693,25 @@ const RECIPES = [
     test:g => some(g, busyRules(g), ev => { const go = (score, a) => { const w = makeWorld(g.cfg); w.dice = () => .5; const box = w.things.find(t => t.k === "zone"); clearOut(w); w.score = score; g.cfg.vars.forEach(v => { if (v.type === "int") w.vars[v.id] = score; }); const k = {shot:"enemy", defeat:"enemy", hear:"enemy", ouch:"shot"}[ev] || ev, t = ev === "zone" ? box : TOUCH.includes(ev) ? spawn(w, k) : null, was = [w.score, ...Object.values(w.vars).filter(v => typeof v === "number")]; if (playEvent(g, w, [ev, t]).err || !w.asking || playEvent(g, w, ["answer", a]).err) return null; const now = [w.score, ...Object.values(w.vars).filter(v => typeof v === "number")]; return {paid:now.some((v, i) => v < was[i]), below:now.some(v => v < 0)}; }; return ["r1", "r2"].some(a => { const rich = go(200, a), poor = go(0, a); return rich && poor && rich.paid && !poor.below && !poor.paid; }); })},
   {id:"stealth", size:2, name:"Guards that can see", is:"Guards walk up and down. If one of them sees you, it chases. Hide behind a wall and it gives up.", need:["sight","state"],
     think:"What does the guard need to know, and how often should it ask?",
-    hints:["Every guard asks its own question, so start with Get all enemies and For each item.", "In the loop body: Can it see it? goes from Current item to Player. Wire the answer into a Branch.", "True sets the behaviour to chase the player. False sets it to walk back and forth."],
+    hints:["Every guard asks its own question, so start with Get All Actors of Class, set to enemies, and For Each Loop.", "In the loop body: Line of Sight To goes from Current item to Player. Wire the answer into a Branch.", "True sets the behaviour to chase the player. False sets it to walk back and forth."],
     blocks:["tick"], cfg:{title:"Guards that can see", speed:4, coins:0, enemies:0, medkits:0, look:"night", vars:[], rooms:["....#...c..." + ".c..#......." + "....#..##..." + ".......#..e." + "p..#...#...." + "...#..e#...." + "...#...#..#." + "......c...#x"]},
     rules:{tick:rule("each all branch see player mind say mind", "ev.out>n1.in n2.v>n1.l n1.body>n3.in n4.v>n3.c n1.el>n4.t n5.v>n4.b n3.t>n6.in n1.el>n6.t n6.out>n7.in n1.el>n7.t n3.f>n8.in n1.el>n8.t", {n2:"enemy", "n4#n":4, n6:"chase", "n7$":"Stop there!", n8:"patrol"}),
       start:rule("message", "ev.out>n1.in", {"n1$":"Do not let them see you"}), coin:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1}), enemy:rule("shake lose", "ev.out>n1.in n1.out>n2.in", {"n1#":3}), exit:rule("branch cmp left win message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n1.f>n5.in", {n2:"==", "n2#":0, "n5$":"Take every coin first"})},
-    tries:[["tick", "Change 4 squares to 9. Is it still fair?"], ["tick", "Set the light to dark, with a torch, when the game starts. How do players change what they do?"]],
+    tries:[["tick", "Change 4 squares to 9. Is it still fair?"], ["tick", "Set Light Colour to dark, with a torch, when the game starts. How do players change what they do?"]],
     test:g => some(g, ["tick", "frame"].filter(ev => isUsed(g, ev)), ev => { let near, back; const {err} = runOn(g, ev, w => { near = at0(w, "enemy", 2.5, 0); back = at0(w, "enemy", -3, 0); const wall = at0(w, "wall", -1.5, 0); w.solid = w.things.filter(solid); near.mind = back.mind = "still"; }); return !err && near.mind === "chase" && back.mind !== "chase"; })},
   {id:"ears", size:2, name:"Guards that can hear", is:"Taking a coin makes a noise, and guards come to look. Press F to stamp your foot and lead them away.", need:["noise","state"],
     think:"The guards go to where the noise was, and not to the player. How can the player use that?",
-    hints:["Make a noise tells every enemy that is close enough. Put it in the rule for touching a coin, before the coin is removed.", "An enemy hears a noise is an event, and it hands you the enemy. Set its behaviour to go to the last noise it heard.", "Then Wait for 4 seconds. After that, Get all enemies and For each item can set all of them back to walking."],
+    hints:["Make Noise tells every enemy that is close enough. Put it in the event for touching a coin, before the coin is removed.", "On Hear Noise (Enemy) is an event, and it hands you the enemy. Use Set Movement Mode to send it to the last noise it heard.", "Then Delay for 4 seconds. After that, Get All Actors of Class and For Each Loop can set all of them back to walking."],
     blocks:["coin", "hear"], cfg:{title:"Guards that can hear", speed:4, coins:0, enemies:0, medkits:0, look:"night", vars:[], rooms:["....#....c.." + ".c..#......." + "....#..##..." + ".......#..e." + "p..........." + "...##..#...." + "..e.#..#..c." + "....#.c#...x"]},
     rules:{coin:rule("points noise sound remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t n2.out>n3.in n3.out>n4.in ev.touched>n4.t", {"n1#":1, "n2#":4, n3:"coin"}), fire:rule("cool noise player sound", "ev.out>n1.in n1.go>n2.in n3.v>n2.t n2.out>n4.in", {"n1#":2, "n2#":6, n4:"low"}),
       hear:rule("mind say wait each all mind", "ev.out>n1.in ev.touched>n1.t n1.out>n2.in ev.touched>n2.t n2.out>n3.in n3.out>n4.in n5.v>n4.l n4.body>n6.in n4.el>n6.t", {n1:"search", "n2$":"What was that?", "n3#":4, n5:"enemy", n6:"patrol"}),
       start:rule("each all mind message", "ev.out>n1.in n2.v>n1.l n1.body>n3.in n1.el>n3.t n1.done>n4.in", {n2:"enemy", n3:"patrol", "n4$":"Every coin makes a noise"}), enemy:rule("shake lose", "ev.out>n1.in n1.out>n2.in", {"n1#":3}), exit:rule("branch cmp left win message", "ev.out>n1.in n3.v>n2.a n2.v>n1.c n1.t>n4.in n1.f>n5.in", {n2:"==", "n2#":0, "n5$":"Find all the coins first"})},
-    tries:[["fire", "Change 6 squares to 3. Is it still worth pressing F?"], ["hear", "Let a guard that sees the player chase them. Which block do you need, and in which rule?"]],
+    tries:[["fire", "Change 6 squares to 3. Is it still worth pressing F?"], ["hear", "Let a guard that sees the player chase them. Which node do you need, and in which event?"]],
     test:g => isUsed(g, "hear") && some(g, busyRules(g).filter(ev => ev !== "hear"), ev => { let foe; const {w, err} = runOn(g, ev, w => TOUCH.includes(ev) ? spawn(w, ["shot", "defeat"].includes(ev) ? "enemy" : ev === "ouch" ? "shot" : ev) : null), n = w.noises[0]; if (err || !n || n.r < 1) return false;
       foe = spawn(w, "enemy"); foe.x = n.x + n.r * SQ * .7; foe.y = n.y; foe.mind = "still"; w.noises = [n]; for (const e of moveWorld(w, .02, {x:0, y:0})) if (e[0] === "hear" && playEvent(g, w, e).err) return false; return foe.mind !== "still"; })},
   {id:"boom", size:2, name:"Chain reaction", is:"A defeated enemy explodes and hurts the ones beside it. They might explode too.", need:["area","loop"],
     think:"One explosion can set off another. What makes the chain stop?",
-    hints:["Enemy runs out of HP is the event. What has to happen before the enemy is removed?", "Get all within finds the enemies near Defeated enemy. For each item hurts each of them.", "Loop body leads to Take damage on the Health of Current item. Completed leads to Remove object for the one that exploded."],
+    hints:["Enemy runs out of HP is the event. What has to happen before the enemy is removed?", "Sphere Overlap Actors finds the enemies near Defeated enemy. For Each Loop hurts each of them.", "Loop body leads to Take Damage on the Health of Current item. Completed leads to Destroy Actor for the one that exploded."],
     blocks:["defeat"], cfg:{title:"Chain reaction", speed:4.5, coins:0, enemies:0, medkits:0, look:"ink", vars:[], rooms:["............" + "...e.e.e...." + "....e.e....." + "...e.e.e...." + "p..........." + "............" + "............" + "...........x"]},
     rules:{defeat:rule("burst each within hurt getc points remove", "ev.out>n1.in ev.touched>n1.t n1.out>n2.in ev.touched>n3.t n3.v>n2.l n2.body>n4.in n2.el>n5.a n5.v>n4.t n2.done>n6.in n6.out>n7.in ev.touched>n7.t", {n1:"boom", n3:"enemy", "n3#n":2, "n4#":20, n5:"Health", "n6#":1}),
       start:rule("each all mind", "ev.out>n1.in n2.v>n1.l n1.body>n3.in n1.el>n3.t", {n2:"enemy", n3:"still"}), fire:rule("cool shoot player near sound", "ev.out>n1.in n1.go>n2.in n3.v>n2.t n3.v>n4.t n4.v>n2.b n2.out>n5.in", {"n1#":.4, n2:"aim", n4:"enemy", n5:"laser"}), shot:rule("hurt getc", "ev.out>n1.in ev.touched>n2.a n2.v>n1.t", {n2:"Health", "n1#":15}), exit:rule("win", "ev.out>n1.in")},
@@ -1661,7 +1719,7 @@ const RECIPES = [
     test:g => some(g, busyRules(g), ev => { let a, b, c; const r = trial(g, ev, w => { const o = w.self || w.touched; if (!o) { a = null; return; } const mk = (dx, dy) => { const t = spawn(w, "enemy"); t.x = o.x + dx * SQ; t.y = o.y + dy * SQ; t.comps.Health.hp = 500; return t; }; w.things = w.things.filter(t => t.k !== "enemy" || t === o); a = mk(.9, 0); b = mk(0, .9); c = mk(8.5, 5.5); }); return !!a && !r.err && foeHp(a) < 500 && foeHp(b) < 500 && foeHp(c) === 500; })},
   {id:"boss", size:2, name:"Boss fight", is:"One big enemy with a bar for its HP. At half HP it gets angry and comes after you.", need:["state","mood","damage"],
     think:"A fight that never changes gets boring. What should be different in the second half?",
-    hints:["When the game starts, use Spawn enemy at to make one with a big Size and 100 HP. Start the boss music.", "In Shot hits an enemy, take its HP away first. Then wire Get HP into Show a bar.", "After the bar, compare the HP with 50. If it is less, set the behaviour to chase, change the colour and shake the camera."],
+    hints:["When the game starts, use Spawn Enemy at Location to make one with a big Size and 100 HP. Start the boss music.", "In On Hit (Enemy), take its HP away first. Then wire Get HP into Set Progress Bar.", "After the bar, compare the HP with 50. If it is less, set the behaviour to chase, change the colour and shake the camera."],
     blocks:["start", "shot"], cfg:{title:"Boss fight", speed:4.5, coins:0, enemies:0, medkits:2, look:"cave", vars:[]},
     rules:{start:rule("enemyat mind music bar", "ev.out>n1.in n1.out>n2.in n1.made>n2.t n2.out>n3.in n3.out>n4.in", {"n1#x":9, "n1#y":3, "n1#size":2.5, "n1#speed":3.2, "n1#damage":25, "n1#hp":100, n2:"patrol", n3:"boss", "n4$name":"Grub", "n4#v":100, "n4#top":100}),
       shot:rule("hurt getc bar hp branch cmp mind tint", "ev.out>n1.in ev.touched>n2.a n2.v>n1.t n1.out>n3.in n2.v>n4.t n4.v>n3.v n3.out>n5.in n4.v>n6.a n6.v>n5.c n5.t>n7.in ev.touched>n7.t n7.out>n8.in ev.touched>n8.t", {"n1#":10, n2:"Health", "n3$name":"Grub", "n3#top":100, n6:"<=", "n6#":50, n7:"chase", n8:"red"}),
@@ -1685,10 +1743,15 @@ const GONE = n => rule("points sound self remove", "ev.out>n1.in n1.out>n2.in n2
 const OUCH = rule("player getc getdmg hurt hp cmp branch lose", "ev.out>n4.in n1.v>n2.a n2.v>n4.t ev.touched>n3.t n3.v>n4.n n4.out>n7.in n2.v>n5.t n5.v>n6.a n6.v>n7.c n7.t>n8.in", {n2:"Health", n6:"<="});
 const FIRE_AT = {name:"Fire at", ins:ref("Who"), rule:rule("self getdmg shoot sound", "ev.out>n3.in n1.v>n2.t n1.v>n3.t ev.in1>n3.b n2.v>n3.damage n3.out>n4.in", {n3:"aim", n4:"laser"})};
 const BODY = ["Mesh","Collider"];
+/* Input F spawns the class at the player, so it flies the way the player faces. @me stands for the class that brought it. */
+const THROW = rule("player spawnat sound", "ev.out>n2.in n1.v>n2.b n2.out>n3.in", {n2:"@me", n3:"whoosh"});
+const WALKER = [...BODY,"Movement","Health","Damage"];
 const KITS = {
-  empty:{name:"Empty object", is:"A Mesh, a Collider and no rules. Decide the rest yourself.", obj:{name:"My object", shape:"orb", comps:BODY}},
+  empty:{name:"Empty class", is:"A Static Mesh, a Box Collision and no events. Decide the rest yourself.", obj:{name:"My class", shape:"orb", comps:BODY}},
   campfire:{name:"Campfire", is:"You hear it crackle as you get near. Touching it gives back 5 HP.", obj:{name:"Campfire", shape:"orb", tint:"orange", comps:BODY},
     rules:{begin:rule("looped self", "ev.out>n1.in n2.v>n1.t", {n1:"fire"}), touch:rule("player getc health clamp", "ev.out>n3.in n1.v>n2.a n2.v>n3.t n3.out>n4.in n2.v>n4.t", {n2:"Health", "n3#":5})}},
+  disc:{name:"Flying disc", is:"Press F and it flies the way the player faces. It bounces off walls, hurts enemies, and you can catch it.", obj:{name:"Disc", shape:"disc", comps:[...BODY,"Projectile","Damage"], speed:9, damage:10, against:"enemy", count:0, fly:{dir:"front", hit:"bounce", keep:1, drag:0, life:4}},
+    rules:{touch:rule("sound self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t", {n1:"coin"}), foe:rule("getc self getdmg hurt sound", "ev.out>n4.in ev.touched>n1.a n1.v>n4.t n2.v>n3.t n3.v>n4.n n4.out>n5.in", {n1:"Health", n5:"hit"}), wall:rule("sound", "ev.out>n1.in", {n1:"click"})}, also:{fire:THROW, defeat:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1})}},
   crate:{name:"Breakable crate", is:"Bump it or shoot it until it breaks. There is a coin inside.", obj:{name:"Crate", shape:"crate", comps:[...BODY,"Health"], solid:true, hp:30},
     rules:{touch:rule("call:@0", "ev.out>n1.in", {"n1#in1":10}), hit:rule("getdmg call:@0", "ev.touched>n1.t ev.out>n2.in n1.v>n2.in1"), dead:rule("call:@1", "ev.out>n1.in")},
     funcs:[{name:"Crack", ins:[{id:"in1", name:"Amount", type:"int", val:10}], rule:rule("self getc hurt sound", "ev.out>n3.in n1.v>n2.a n2.v>n3.t ev.in1>n3.n n3.out>n4.in", {n2:"Health", n4:"hit"})},
@@ -1712,33 +1775,33 @@ const KITS = {
   friend:{name:"Friendly character", is:"Says something when the player comes up to it.", obj:{name:"Villager", shape:"person", comps:BODY, tint:"green"},
     rules:{touch:rule("call:@0", "ev.out>n1.in", {"n1$in1":"Hello! Mind the enemies."})},
     funcs:[{name:"Talk", ins:[{id:"in1", name:"Words", type:"string", val:"Hello!"}], rule:rule("self say sound", "ev.out>n2.in n1.v>n2.t ev.in1>n2.n n2.out>n3.in", {n3:"coin"})}]},
-  drone:{name:"Helper drone", is:"Follows the player and fires at the nearest enemy.", obj:{name:"Drone", shape:"orb", comps:PARTS.filter(p => p !== "Health"), speed:3, mind:"chase", damage:10, against:"enemy", tint:"blue", size:.5},
+  drone:{name:"Helper drone", is:"Follows the player and fires at the nearest enemy.", obj:{name:"Drone", shape:"orb", comps:PARTS.filter(p => p !== "Health" && p !== "Projectile"), speed:3, mind:"chase", damage:10, against:"enemy", tint:"blue", size:.5},
     rules:{tick:rule("self near valid branch call:@0", "ev.out>n4.in n1.v>n2.t n2.v>n3.a n3.v>n4.c n4.t>n5.in n2.v>n5.in1", {n2:"enemy"})}, funcs:[FIRE_AT],
     also:{shot:rule("getc getdmg hurt", "ev.out>n3.in ev.touched>n1.a n1.v>n3.t ev.by>n2.t n2.v>n3.n", {n1:"Health"}), defeat:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":2})}}
 };
 /* The objects that every game has. comps and parts say what is in them, on lists the events they start, and copy makes one that can be changed. */
 const BUILT = {
   player:{is:"The one that the keys move. Its speed and HP are in Settings.", comps:[...BODY,"Movement","Health"], on:["action","fire","ouch"]},
-  coin:{is:"Something to collect. Get coins left counts them.", comps:BODY, on:["coin"], copy:{name:"My coin", shape:"coin", rules:{touch:rule("points self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t")}}},
-  enemy:{is:"It wanders, or chases if Settings says so.", comps:PARTS, on:["enemy","shot","defeat","hear"], copy:{name:"My enemy", shape:"enemy", hp:20, speed:2, damage:10,
+  coin:{is:"Something to collect. Get Coins Left counts them.", comps:BODY, on:["coin"], copy:{name:"My coin", shape:"coin", rules:{touch:rule("points self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t")}}},
+  enemy:{is:"It wanders, or chases if Settings says so.", comps:WALKER, on:["enemy","shot","defeat","hear"], copy:{name:"My enemy", shape:"enemy", hp:20, speed:2, damage:10,
     rules:{touch:rule("player getc self getdmg hurt hp cmp branch lose", "ev.out>n5.in n1.v>n2.a n2.v>n5.t n3.v>n4.t n4.v>n5.n n5.out>n8.in " + ONE_OUT, {n2:"Health", n7:"<="}), hit:LOSE_HP, dead:GONE(1)}, also:{ouch:OUCH}}},
-  medkit:{is:"It does nothing until a rule heals the player.", comps:BODY, on:["medkit"], copy:{name:"My medkit", shape:"medkit", rules:{touch:rule("player getc health clamp self remove", "ev.out>n3.in n1.v>n2.a n2.v>n3.t n3.out>n4.in n2.v>n4.t n4.out>n6.in n5.v>n6.t", {n2:"Health", "n3#":25})}}},
-  key:{is:"It does nothing until a rule uses it.", comps:BODY, on:["key"], copy:{name:"My key", shape:"key", rules:{touch:rule("message self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t", {"n1$":"You have a key"})}}},
-  door:{is:"It blocks the way until a rule removes it.", comps:BODY, solid:true, on:["door"], copy:{name:"My door", shape:"door", solid:true, rules:{touch:rule("message", "ev.out>n1.in", {"n1$":"It is locked"})}}},
+  medkit:{is:"It does nothing until an event heals the player.", comps:BODY, on:["medkit"], copy:{name:"My medkit", shape:"medkit", rules:{touch:rule("player getc health clamp self remove", "ev.out>n3.in n1.v>n2.a n2.v>n3.t n3.out>n4.in n2.v>n4.t n4.out>n6.in n5.v>n6.t", {n2:"Health", "n3#":25})}}},
+  key:{is:"It does nothing until an event uses it.", comps:BODY, on:["key"], copy:{name:"My key", shape:"key", rules:{touch:rule("message self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t", {"n1$":"You have a key"})}}},
+  door:{is:"It blocks the way until an event removes it.", comps:BODY, solid:true, on:["door"], copy:{name:"My door", shape:"door", solid:true, rules:{touch:rule("message", "ev.out>n1.in", {"n1$":"It is locked"})}}},
   wall:{is:"It blocks the player, enemies and shots.", comps:BODY, solid:true, on:[], copy:{name:"My wall", shape:"wall", solid:true}},
-  shot:{is:"Fire a shot makes one. It goes when it hits something.", comps:[...BODY,"Movement","Damage"], on:["shot","ouch"], copy:{name:"My bullet", shape:"orb", tint:"yellow", size:.5, speed:12, mind:"ahead", damage:10, against:"enemy", count:0,
-    rules:{begin:rule("wait self remove", "ev.out>n1.in n1.out>n3.in n2.v>n3.t", {"n1#":2}), foe:rule("getc self getdmg hurt remove", "ev.out>n4.in ev.touched>n1.a n1.v>n4.t n2.v>n3.t n3.v>n4.n n4.out>n5.in n2.v>n5.t", {n1:"Health"})}, also:{defeat:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1})}}},
-  exit:{is:"The way out. A rule decides what happens there.", comps:BODY, on:["exit"]}
+  shot:{is:"Spawn Projectile makes one. It goes when it hits something.", comps:[...BODY,"Movement","Damage"], on:["shot","ouch"], copy:{name:"My bullet", shape:"orb", tint:"yellow", size:.5, comps:[...BODY,"Projectile","Damage"], speed:12, fly:{dir:"front", hit:"gone", keep:1, drag:0, life:2}, damage:10, against:"enemy", count:0,
+    rules:{foe:rule("getc self getdmg hurt remove", "ev.out>n4.in ev.touched>n1.a n1.v>n4.t n2.v>n3.t n3.v>n4.n n4.out>n5.in n2.v>n5.t", {n1:"Health"})}, also:{fire:THROW, defeat:rule("points remove", "ev.out>n1.in n1.out>n2.in ev.touched>n2.t", {"n1#":1})}}},
+  exit:{is:"The way out. An event decides what happens there.", comps:BODY, on:["exit"]}
 };
 /* These are built from parts, and they have animations. */
 Object.assign(KITS, {
   lid:{name:"Chest with a lid", is:"The lid swings open once, and the player gets 5 points.", obj:{name:"Lid chest", comps:BODY, solid:true, ...madeFrom("chest")}, rules:{touch:rule("once self anim sound points", "ev.out>n1.in n1.out>n3.in n2.v>n3.t n3.out>n4.in n4.out>n5.in", {n3:"@a1", n4:"power", "n5#":5})}},
   robot:{name:"Robot that waves", is:"Waves and says hello when the player comes up to it.", obj:{name:"Robot", comps:BODY, ...madeFrom("person")}, rules:{touch:rule("self anim say sound", "ev.out>n2.in n1.v>n2.t n2.out>n3.in n1.v>n3.t n3.out>n4.in", {n2:"@a2", "n3$":"Hello!", n4:"coin"})}},
-  slime:{name:"Slime", is:"An enemy that wobbles about. Its rules are the same as an enemy\u2019s.", obj:{name:"Slime", comps:PARTS, hp:20, speed:2, damage:10, ...madeFrom("slime")}, rules:BUILT.enemy.copy.rules, also:BUILT.enemy.copy.also},
-  sentry:{name:"Guard with states", is:"A small state machine. It patrols until it sees the player, and then it chases. Its State is an Enum.", obj:{name:"Guard", shape:"person", tint:"red", comps:PARTS, hp:20, speed:2.5, mind:"patrol", damage:10}, vars:[{name:"State", names:["Patrol","Chase"]}],
+  slime:{name:"Slime", is:"An enemy that wobbles about. Its events are the same as an enemy\u2019s.", obj:{name:"Slime", comps:WALKER, hp:20, speed:2, damage:10, ...madeFrom("slime")}, rules:BUILT.enemy.copy.rules, also:BUILT.enemy.copy.also},
+  sentry:{name:"Guard with states", is:"A small state machine. It patrols until it sees the player, and then it chases. Its State is an Enum.", obj:{name:"Guard", shape:"person", tint:"red", comps:WALKER, hp:20, speed:2.5, mind:"patrol", damage:10}, vars:[{name:"State", names:["Patrol","Chase"]}],
     rules:{...BUILT.enemy.copy.rules, tick:rule("switch:@0 self player see branch branch set:@0 mind say set:@0 mind", "ev.out>n1.in n2.v>n4.t n3.v>n4.b n1.e1>n5.in n4.v>n5.c n5.t>n7.in n7.out>n8.in n2.v>n8.t n8.out>n9.in n2.v>n9.t n1.e2>n6.in n4.v>n6.c n6.f>n10.in n10.out>n11.in n2.v>n11.t", {"n4#n":5, n7:"e2", n8:"chase", "n9$":"I see you!", n10:"e1", n11:"patrol"})}, also:BUILT.enemy.copy.also},
-  windmill:{name:"Windmill", is:"Its sails turn all the time. It has no rules.", obj:{name:"Windmill", comps:BODY, solid:true, ...madeFrom("windmill")}},
-  tree:{name:"Tree", is:"It sways in the wind, and it blocks the way. It has no rules.", obj:{name:"Tree", comps:BODY, solid:true, ...madeFrom("tree")}}
+  windmill:{name:"Windmill", is:"Its sails turn all the time. It has no events.", obj:{name:"Windmill", comps:BODY, solid:true, ...madeFrom("windmill")}},
+  tree:{name:"Tree", is:"It sways in the wind, and it blocks the way. It has no events.", obj:{name:"Tree", comps:BODY, solid:true, ...madeFrom("tree")}}
 });
 const copyOf = k => { const {rules, also, ...obj} = BUILT[k].copy; return {obj:{comps:BUILT[k].comps, ...obj}, rules, also}; };
 /* Adds an object to a game, with its rules and functions. It takes a ready-made, a copy of a built-in, or what outOf gives back. Returns {o, also}, or null if there is no room. */
@@ -1746,9 +1809,9 @@ function addObject(g, {obj, rules = {}, funcs = [], also = {}, vars = [], twin})
   if (g.cfg.vars.length + vars.length > MAX_VARS) return null;
   const id = Array.from({length:MAX_OBJS}, (_, i) => "ob" + (i + 1)).find(k => !objOf(g.cfg, k)), o = id && cleanOb({count:g.cfg.rooms.length ? 0 : 1, ...obj, id}, g.cfg.objs); if (!o) return null;
   g.cfg.objs.push(o); obKeys(g.cfg, id).forEach(k => g.rules[k] = blankRule());
-  const ids = funcs.map(f => { const n = cleanFunc({...f, id:"fn" + g.next++, of:id, on:f.on ? id + "_" + f.on : ""}, g.cfg.funcs, g.cfg.objs); if (n) g.cfg.funcs.push(n); return n ? n.id : ""; });
+  const ids = funcs.map(f => { const n = cleanFunc({...f, id:"fn" + g.next++, of:id, on:f.on ? id + "_" + f.on : ""}, g.cfg.funcs, g.cfg.objs); if (n) { if (isSlow(f.rule)) n.ev = true; g.cfg.funcs.push(n); } return n ? n.id : ""; });
   const kept = vars.map(v => { const x = tidyVar({id:"v" + g.next++, name:varName(g.cfg.vars, v.name), type:"enum", start:"e1", show:true, names:namesFrom(v.names), each:true}); g.cfg.vars.push(x); return x.id; });   // an Enum that a ready-made brings with it, written as set:@0 in its rules
-  const put = (k, r) => { if (k && r) g.rules[k] = {nodes:r.nodes.map(n => ({id:n.id, b:n.b && n.b.replace(/^call:@(\d+)$/, (_, i) => "call:" + ids[i]).replace(/^(\w+):@(\d+)$/, (_, w, i) => w + ":" + kept[i]), x:n.x, y:n.y})), wires:r.wires.slice(), ops:Object.fromEntries(Object.entries(r.ops).map(([p, v]) => [p, typeof v === "string" && /^@a\d$/.test(v) ? id + v.slice(1) : v]))}; if (k && r && (!twin || r.kit)) g.rules[k].kit = twin ? r.kit : printOf(g.rules[k]); };   // kit: what the rule looked like when it arrived
+  const put = (k, r) => { if (k && r) g.rules[k] = {nodes:r.nodes.map(n => ({id:n.id, b:n.b && n.b.replace(/^call:@(\d+)$/, (_, i) => "call:" + ids[i]).replace(/^(\w+):@(\d+)$/, (_, w, i) => w + ":" + kept[i]), x:n.x, y:n.y})), wires:r.wires.slice(), ops:Object.fromEntries(Object.entries(r.ops).map(([p, v]) => [p, v === "@me" ? id : typeof v === "string" && /^@a\d$/.test(v) ? id + v.slice(1) : v]))}; if (k && r && (!twin || r.kit)) g.rules[k].kit = twin ? r.kit : printOf(g.rules[k]); };   // kit: what the rule looked like when it arrived
   Object.entries(rules).forEach(([e, r]) => put(id + "_" + e, r)); funcs.forEach((f, i) => put(ids[i], f.rule));
   const extra = Object.keys(also).filter(k => g.rules[k].nodes.length < 2 && !listeners(g, k).length); extra.forEach(k => put(k, also[k])); return {o, also:extra};
 }
@@ -1771,7 +1834,7 @@ function dropObject(g, id) {
   g.cfg.rooms = g.cfg.rooms.map(r => r.split(markOf(id)).join(".")); g.cfg.objs = g.cfg.objs.filter(o => o.id !== id); return [...by].filter(k => !own.includes(k));
 }
 /* True for a rule that still has exactly the blocks and choices that a ready-made came with. */
-const printOf = r => JSON.stringify([r.nodes.map(n => (n.b || "").replace(/^call:.*/, "call").replace(/^(set|switch|is|get):.*/, "$1")).sort(), Object.values(r.ops).map(v => String(v).replace(/^ob\d(a\d)$/, "@$1")).sort(), r.wires.length]);
+const printOf = r => JSON.stringify([r.nodes.map(n => (n.b || "").replace(/^call:.*/, "call").replace(/^(set|switch|is|get):.*/, "$1")).sort(), Object.values(r.ops).map(v => String(v).replace(/^ob\d(a\d)$/, "@$1").replace(/^ob\d$/, "@me")).sort(), r.wires.length]);
 let kitPrints = null;
 const fromKit = r => (kitPrints = kitPrints || new Set(Object.values(KITS).concat(Object.keys(BUILT).filter(k => BUILT[k].copy).map(copyOf)).flatMap(x => Object.values(x.rules || {}).concat((x.funcs || []).map(f => f.rule))).map(printOf))).has(printOf(r));
 

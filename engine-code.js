@@ -3,7 +3,7 @@
 /* ---------- My Game: the same rule in each engine ----------
    Follows the wires in the order the signal does and writes one row for each step: the Blueprint node, and the C# for it.
    The C# for the game's own rules belongs on the player. The C# for an object that a learner made belongs on that object, and reaches the player's script through "game". Values with a sum or a question in them carry op, so they get brackets when they sit inside another. */
-const UNITY = {Health:"Health", Movement:"Movement", Damage:"Damage", Mesh:"MeshRenderer", Collider:"Collider"}, UNREAL = {Health:"BP_Health", Movement:"Character Movement", Damage:"BP_Damage", Mesh:"Static Mesh", Collider:"Box Collision"};
+const UNITY = {Health:"Health", Movement:"Movement", Projectile:"Projectile", Damage:"Damage", Mesh:"MeshRenderer", Collider:"Collider"}, UNREAL = {Health:"BP_Health", Movement:"Character Movement", Projectile:"Projectile Movement", Damage:"BP_Damage", Mesh:"Static Mesh", Collider:"Box Collision"};
 /* The kind of thing a reference variable holds, worked out from the rules that set it. */
 function refKind(g, vid, deep = 0) {
   const kinds = new Set();
@@ -14,7 +14,7 @@ function refKind(g, vid, deep = 0) {
   return kinds.size === 1 ? [...kinds][0] : "GameObject";
 }
 /* A function's name in C#. Some names already mean something in a Unity script, or in the code around the rule. */
-const FN_TAKEN = new Set("Start Update Awake Jump Fire Destroy Instantiate Invoke InvokeRepeating StartCoroutine StopCoroutine GetComponent RandomSpot ShowMessage ShakeCamera WinGame ShowKOScreen Nearest EverySecond JumpRule FireRule SecondRule FrameRule ShotRule DefeatRule OnJump OnFire OnShotHit OnEnemyDefeated OnTriggerEnter OnCollisionEnter Health Movement Enemy Shot TriggerBox SpeechBubble LookAhead GlideTo Ask Counter CameraFollow OnSceneLoaded RoomRule GameObject Transform Vector3 Quaternion Mathf Random Time Color Collider Collision MeshRenderer Rigidbody AudioSource SceneManager EnemyState OnOutOfHP EmptyRule Damage MoveState Game".split(" "));
+const FN_TAKEN = new Set("Start Update Awake Jump Fire Destroy Instantiate Invoke InvokeRepeating StartCoroutine StopCoroutine GetComponent RandomSpot ShowMessage ShakeCamera WinGame ShowKOScreen Nearest EverySecond JumpRule FireRule SecondRule FrameRule ShotRule DefeatRule OnJump OnFire OnShotHit OnEnemyDefeated OnTriggerEnter OnCollisionEnter Health Movement Enemy Shot TriggerBox SpeechBubble LookAhead GlideTo Ask Counter CameraFollow OnSceneLoaded RoomRule GameObject Transform Vector3 Quaternion Mathf Random Time Color Collider Collision MeshRenderer Rigidbody AudioSource SceneManager EnemyState OnOutOfHP EmptyRule Damage MoveState Game Projectile WallAnswer OtherRule WallRule".split(" "));
 const pascal = name => name.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join("");
 /* The name of an object's own script. Unity already uses some words for types of its own. */
 const OB_TAKEN = new Set("Object Component Behaviour MonoBehaviour Light Camera Tree Terrain Sprite Animation Animator Screen Input Physics Application Debug Ray Bounds Resources Material Mesh Texture Shader Font Event Canvas Button Text Image Slider String Math Console Action Timer Array Exception Attribute Type Enum Path File Range Header Coroutine Gizmos Joint Motion Skybox Scene Avatar Cursor Display Flare Gradient Hash128 Keyframe Pose Rect Plane Touch Ping".split(" "));
@@ -101,6 +101,45 @@ public class Movement : MonoBehaviour
     public float speed = 9f;
     public int damage = 10;
     void Update() { transform.position += transform.forward * speed * Time.deltaTime; }
+}`, Projectile:`public enum WallAnswer { Bounce, Stop, Gone }
+public class Projectile : MonoBehaviour
+{
+    // Its prefab also needs a Rigidbody, with Use Gravity switched off
+    public float speed = 9f;
+    public float lifeSpan = 3f;     // in seconds. 0 means for ever
+    public float bounciness = 1f;
+    public float friction = 0f;
+    public WallAnswer onWall = WallAnswer.Bounce;
+    void Start()
+    {
+        if (lifeSpan > 0f)
+            Destroy(gameObject, lifeSpan);
+    }
+    public void Launch(Vector3 direction, float newSpeed)
+    {
+        transform.forward = direction;
+        speed = newSpeed;
+    }
+    void Update()
+    {
+        // It always flies the way it faces
+        transform.position += transform.forward * speed * Time.deltaTime;
+        speed -= speed * friction * Time.deltaTime;
+    }
+    void OnCollisionEnter(Collision hit)
+    {
+        if (!hit.gameObject.CompareTag("Wall"))
+            return;
+        if (onWall == WallAnswer.Gone)
+            Destroy(gameObject);
+        if (onWall == WallAnswer.Stop)
+            speed = 0f;
+        if (onWall == WallAnswer.Bounce)
+        {
+            transform.forward = Vector3.Reflect(transform.forward, hit.contacts[0].normal);
+            speed *= bounciness;
+        }
+    }
 }`, TriggerBox:`public class TriggerBox : MonoBehaviour
 {
     public int number = 1;
@@ -209,11 +248,11 @@ public void ShowKOScreen()
 const IS_CLASS = /^public (class|enum) /;
 /* The code around a function that starts it from an event or a key. */
 function starters(g, id, slow) {
-  const f = fnOf(g.cfg, id), name = fnName(g.cfg, id), E = obEvent(f.on), me = f.of ? 'GameObject.FindWithTag("Player")' : "gameObject", who = f.of ? "Get Player Character" : "Self", first = f.ins.find(p => p.type === "ref"), run = o => { const c = `${name}(${f.ins.map(p => p.type !== "ref" ? typedAs(p.type, p.val).cs : p === first ? o : me).join(", ")})`; return slow ? `StartCoroutine(${c});` : c + ";"; }, out = [], L = E ? {touch:"Player", foe:"Enemy"}[E.on] : LABEL[f.on === "ouch" ? "shot" : f.on], pins = o => [["exec", `Then ${f.name}`], ...f.ins.map(p => [p.type, `${p.name}: ${p.type !== "ref" ? typedAs(p.type, p.val).ue : p === first ? o : who}`])];
-  if (f.key) out.push([[`Input Action: ${f.name}, on the ${keyName(f.key)} key`, [["exec", f.up ? "Completed" : "Started"], ...pins(who).slice(1)]], `// Called by ${f.of ? "a Player Input component on this object" : "the Player Input component"}, from an action named ${name} on the ${keyName(f.key)} key${f.up ? "\n// Give the action a Press interaction set to Release Only" : ""}\nvoid On${name}()\n{\n    ${run(me)}\n}`]);
-  if (f.on && L && f.on !== "shot") { const hard = E ? isHard(g.cfg, f.of) : f.on === "door"; out.push([[hard ? "Event Hit" : "Event ActorBeginOverlap", [["string", "Actor Has Tag: " + L], ...pins(hard ? "Other" : "Other Actor")]], `void ${hard ? "OnCollisionEnter(Collision" : "OnTriggerEnter(Collider"} touched)\n{\n    if (touched${hard ? ".gameObject" : ""}.CompareTag("${L}"))\n        ${run("touched.gameObject")}\n}`]); }
-  else if (f.on) { const [ue, o, cs, give] = {start:["Event BeginPlay", "Self", "void Start()", "gameObject"], tick:["Set Timer by Event, every 1.0 seconds", who, "// Start this off once, in Start():\n// InvokeRepeating(\"EverySecond\", 1f, 1f);\nvoid EverySecond()", me], frame:["Event Tick", "Self", "void Update()", "gameObject"], newroom:["Event BeginPlay, in the Level Blueprint", who, "// Add this once, in Start():\n// SceneManager.sceneLoaded += OnSceneLoaded;\nvoid OnSceneLoaded(Scene scene, LoadSceneMode mode)", me],
-    begin:["Event BeginPlay", who, "void Start()", me], hear:E ? ["On Target Perception Updated (AI Perception, hearing)", "Instigator", "// MakeNoise calls this when a noise is close enough\nvoid OnHearNoise(GameObject noiseFrom)", "noiseFrom"] : ["On Target Perception Updated (AI Perception, hearing)", "Enemy", "// Your Enemy script calls this from its own OnHearNoise function\nvoid OnEnemyHears(GameObject hearer, GameObject noiseFrom)", "hearer"], hit:["Custom Event: Shot Hit", "Shot", "// Your Shot script calls this when it touches this object\nvoid OnShotHit(GameObject hitShot)", "hitShot"], dead:["Custom Event: Out of HP", who, "// Your Health script calls this when this object reaches 0 HP\nvoid OnOutOfHP()", me],
+  const f = fnOf(g.cfg, id), name = fnName(g.cfg, id), E = obEvent(f.on), me = f.of ? 'GameObject.FindWithTag("Player")' : "gameObject", who = f.of ? "Get Player Character" : "Self", first = f.ins.find(p => p.type === "ref"), run = o => { const c = `${name}(${f.ins.map(p => p.type !== "ref" ? typedAs(p.type, p.val).cs : p === first ? o : me).join(", ")})`; return slow ? `StartCoroutine(${c});` : c + ";"; }, out = [], L = E ? {touch:"Player", foe:"Enemy", wall:"Wall"}[E.on] : LABEL[f.on === "ouch" ? "shot" : f.on], pins = o => [["exec", `Then ${f.name}`], ...f.ins.map(p => [p.type, `${p.name}: ${p.type !== "ref" ? typedAs(p.type, p.val).ue : p === first ? o : who}`])];
+  if (f.key) out.push([[`Input Action ${f.name}, on the ${keyName(f.key)} key`, [["exec", f.up ? "Completed" : "Started"], ...pins(who).slice(1)]], `// Called by ${f.of ? "a Player Input component on this actor" : "the Player Input component"}, from an action named ${name} on the ${keyName(f.key)} key${f.up ? "\n// Give the action a Press interaction set to Release Only" : ""}\nvoid On${name}()\n{\n    ${run(me)}\n}`]);
+  if (f.on && L && f.on !== "shot") { const hard = E ? E.on === "wall" || isHard(g.cfg, f.of) : f.on === "door"; out.push([[hard ? "Event Hit" : "Event ActorBeginOverlap", [["string", "Actor Has Tag: " + L], ...pins(hard ? "Other" : "Other Actor")]], `void ${hard ? "OnCollisionEnter(Collision" : "OnTriggerEnter(Collider"} touched)\n{\n    if (touched${hard ? ".gameObject" : ""}.CompareTag("${L}"))\n        ${run("touched.gameObject")}\n}`]); }
+  else if (f.on) { const [ue, o, cs, give] = {start:["Event BeginPlay", "Self", "void Start()", "gameObject"], tick:["Set Timer by Event, every 1.0 seconds", who, "// Start this off once, in Start():\n// InvokeRepeating(\"EverySecond\", 1f, 1f);\nvoid EverySecond()", me], frame:["Event Tick", who, "void Update()", me], other:["Event ActorBeginOverlap", "Other Actor", "// This runs for anything with a collider, so check its tag if you need to\nvoid OnTriggerEnter(Collider touched)", "touched.gameObject"], newroom:["Event BeginPlay, in the Level Blueprint", who, "// Add this once, in Start():\n// SceneManager.sceneLoaded += OnSceneLoaded;\nvoid OnSceneLoaded(Scene scene, LoadSceneMode mode)", me],
+    begin:["Event BeginPlay", who, "void Start()", me], hear:E ? ["On Target Perception Updated (AI Perception, hearing)", "Instigator", "// MakeNoise calls this when a noise is close enough\nvoid OnHearNoise(GameObject noiseFrom)", "noiseFrom"] : ["On Target Perception Updated (AI Perception, hearing)", "Enemy", "// Your Enemy script calls this from its own OnHearNoise function\nvoid OnEnemyHears(GameObject hearer, GameObject noiseFrom)", "hearer"], hit:["Custom Event: Shot Hit", "Shot", "// Your Shot script calls this when it touches this actor\nvoid OnShotHit(GameObject hitShot)", "hitShot"], dead:["Custom Event: Out of HP", who, "// Your Health script calls this when this actor reaches 0 HP\nvoid OnOutOfHP()", me],
     shot:["Custom Event: Shot Hit", "Enemy", "// Your Shot script calls this when it touches an enemy\nvoid OnShotHit(GameObject hitEnemy, GameObject hitShot)", "hitEnemy"], defeat:["Custom Event: Enemy Defeated", "Enemy", "// Your Health script calls this when an enemy reaches 0 HP\nvoid OnEnemyDefeated(GameObject lostEnemy)", "lostEnemy"]}[E ? E.on : f.on]; out.push([[ue, pins(o)], `${cs}\n{\n    ${run(give)}\n}`]); }
   return out;
 }
@@ -222,7 +261,7 @@ function translate(g, ev) {
   const r = g.rules[ev], lv = ruleLevel(ev, r, g.cfg), node = id => nodeIn(lv, id), kindOf = id => (r.nodes.find(n => n.id === id) || {}).b, src = {}, next = {};
   r.wires.forEach(w => { const [f, t] = w.split(">"); if (pinIn(lv, f).p.type === "exec") next[f] = t.split(".")[0]; else src[t] = f; });
   if (!next["ev.out"]) return null;
-  const owner = ownerOf(g.cfg, ev), E = obEvent(ev), hard = E ? isHard(g.cfg, owner) : ev === "door", bp = k => className(g.cfg, k), tag = k => kindName(g.cfg, k); let main = false;   // main: an object's rule needs something from the player's script
+  const owner = ownerOf(g.cfg, ev), E = obEvent(ev), hard = E ? E.on === "wall" || isHard(g.cfg, owner) : ev === "door", bp = k => className(g.cfg, k), tag = k => kindName(g.cfg, k); let main = false;   // main: an object's rule needs something from the player's script
   const ours = x => owner ? (main = true, "game." + x) : x, aPlayer = owner ? {cs:'GameObject.FindWithTag("Player")', ue:"Get Player Character", whose:"the player", type:"GameObject", name:"player"} : {cs:"gameObject", on:"", ue:"Self", whose:"the player", type:"GameObject", name:"player"};
   const clip = k => (/^sn\d$/.test(k) ? csName(soundName(g.cfg, k)) : k) + "Sound", sounds = new Set(), onces = [], cools = [], fields = new Map(), field = (type, name, kind, more) => { let n = name; while (inUse.has(n)) n += "2"; fields.set(n, [[kind, `${n[0].toUpperCase() + n.slice(1)}: ${more}`], `public ${type} ${n};`]); return n; }, harm = t => t.type === "Damage" || isOb(t.thing) ? "Damage" : t.thing === "shot" ? "Shot" : "Enemy", hurts = t => t.type === "Damage" ? t.cs + ".amount" : partOf(t, harm(t)) + (harm(t) === "Damage" ? ".amount" : ".damage"), pick = n => [n.title, [], `// Choose from the menu on ${n.title} first.`]; let slow = false;   // slow: the rule has a Wait in it
   const rows = [], parts = new Map(), yours = new Set(), vars = new Set(), named = new Map(), made = new Map(), pad = d => "    ".repeat(d);
@@ -244,12 +283,12 @@ function translate(g, ev) {
   };
   function out(id, pid, deep) {
     const n = node(id), b = kindOf(id), get = p => val(n, p, deep) || none;
-    if (id === "ev" && mine) { const p = mine.ins.find(x => x.id === pid), cs = args[pid]; return p.type === "ref" ? {cs, ue:p.name, whose:p.name === "Object" ? "the object" : p.name, type:"GameObject", name:cs} : {cs, ue:p.name}; }
+    if (id === "ev" && mine) { const p = mine.ins.find(x => x.id === pid), cs = args[pid]; return p.type === "ref" ? {cs, ue:p.name, whose:p.name === "Actor" ? "the actor" : p.name, type:"GameObject", name:cs} : {cs, ue:p.name}; }
     if (id === "ev" && pid === "delta") return {cs:"Time.deltaTime", ue:"Delta Seconds"};
     if (id === "ev" && pid === "by") return ev === "hear" ? NOISE : {cs:"hitShot", ue:"Shot", whose:"the shot", type:"GameObject", name:"hitShot", thing:"shot"};
     if (id === "ev" && E && E.on === "hear") return NOISE;
     if (id === "ev" && E && E.on === "hit") return {cs:"hitShot", ue:"Shot", whose:"the shot", type:"GameObject", name:"hitShot", thing:"shot"};
-    if (id === "ev" && E) return {cs:"touched.gameObject", on:hard ? null : "touched.", ue:hard ? "Other" : "Other Actor", whose:E.on === "foe" ? "the enemy" : "the player", type:"GameObject", name:"touched", thing:E.on === "foe" ? "enemy" : "player"};
+    if (id === "ev" && E) return {cs:"touched.gameObject", on:hard ? null : "touched.", ue:hard ? "Other" : "Other Actor", whose:{foe:"the enemy", wall:"the wall", other:"the other actor"}[E.on] || "the player", type:"GameObject", name:"touched", thing:{foe:"enemy", wall:"wall", other:""}[E.on] ?? "player"};
     if (id === "ev" && pid === "touched" && ["shot", "defeat", "hear"].includes(ev)) { const cs = {shot:"hitEnemy", defeat:"lostEnemy", hear:"hearer"}[ev]; return {cs, ue:"Enemy", whose:"the enemy", type:"GameObject", name:cs}; }
     if (id === "ev" && ev === "newroom") return {cs:"scene.buildIndex", ue:"Get Current Level Name"};
     if (id === "ev") return pid === "no" ? (yours.add("TriggerBox"), {cs:"touched.GetComponent<TriggerBox>().number", ue:"Box Number from Other Actor"}) : pid === "touched" ? {cs:"touched.gameObject", on:ev === "door" ? null : "touched.", ue:"Other Actor", whose:`the ${ev === "ouch" ? "shot" : LABEL[ev].toLowerCase()}`, type:"GameObject", name:"touched", thing:ev === "ouch" ? "shot" : ev} : none;
@@ -274,17 +313,19 @@ function translate(g, ev) {
     if (n.kind === "valid") { const a = get("a"); return {cs:`${a.cs} != null`, ue:`Is Valid: ${a.ue}`, op:true}; }
     if (n.kind === "loop") return pid === "i" ? named.get(id + ".i") || none : Object.assign({type:n.outs.find(p => p.id === "el").type === "ref" ? "GameObject" : null}, named.get(id) || none);
     if (n.kind === "getc") {
-      const a = val(n, "a", deep), want = r.ops[id]; if (!a || !want) return {cs:"/* choose an object and a component */", ue:"not finished yet"};
-      if (["Health","Movement","Damage"].includes(want)) yours.add(want);
-      const call = `${a.on != null ? a.on : a.cs + "."}GetComponent<${UNITY[want]}>()`, mine = {ue:`${want} on ${a.whose || a.ue}`, type:UNITY[want]}; if (!a.name) return Object.assign(mine, {cs:call});
-      let name = a.name + want; while (inUse.has(name)) name += "2"; parts.set(name, [["Get Component by Class: " + UNREAL[want], [["ref", "Target: " + a.ue]]], `${pad(1)}${UNITY[want]} ${name} = ${call};`]); return Object.assign(mine, {cs:name});
+      const a = val(n, "a", deep), want = r.ops[id]; if (!a || !want) return {cs:"/* choose an actor and a component */", ue:"not finished yet"};
+      const kind = a.thing === "shot" && /^(Movement|Projectile)$/.test(want) ? "Shot" : UNITY[want]; if (["Health","Movement","Damage","Projectile","Shot"].includes(kind)) yours.add(kind);   // the speed of a shot is kept in its own script
+      const call = `${a.on != null ? a.on : a.cs + "."}GetComponent<${kind}>()`, mine = {ue:`${COMP[want]} on ${a.whose || a.ue}`, type:kind}; if (!a.name) return Object.assign(mine, {cs:call});
+      let name = a.name + want; while (inUse.has(name)) name += "2"; parts.set(name, [["Get Component by Class: " + UNREAL[want], [["ref", "Target: " + a.ue]]], `${pad(1)}${kind} ${name} = ${call};`]); return Object.assign(mine, {cs:name});
     }
     if (b === "player") return aPlayer;
-    if (b === "self") return {cs:"gameObject", on:"", ue:"Self", whose:"this object", type:"GameObject", name:"my", thing:owner};
+    if (b === "self") return {cs:"gameObject", on:"", ue:"Self", whose:"this actor", type:"GameObject", name:"my", thing:owner};
     if (b === "all") { const k = r.ops[id]; return k ? {cs:`GameObject.FindGameObjectsWithTag("${tag(k)}")`, ue:`Get All Actors of Class: BP_${bp(k)}`, each:k, arr:true} : none; }
     if (b === "hp" || b === "getspeed") { const t = get("t"), w = b === "hp" ? "hp" : "speed"; return {cs:`${t.cs}.${w}`, ue:`${w === "hp" ? "HP" : "Speed"} from ${t.ue}`}; }
     if (b === "getdmg") { const t = get("t"); yours.add(harm(t)); return {cs:hurts(t), ue:`Damage from ${t.ue}`}; }
     if (b === "getpos") { const t = get("t"); return {cs:`${t.cs}.transform.position.${pid === "x" ? "x" : "z"}`, ue:`${pid.toUpperCase()} of Get Actor Location: ${t.ue}`}; }
+    if (b === "getrot") { const t = get("t"); return {cs:`90f - ${t.cs}.transform.eulerAngles.y`, ue:`Yaw of Get Actor Rotation: ${t.ue}`, op:true}; }
+    if (b === "lookrot") { const t = get("t"), o = get("b"); return {cs:`Mathf.Atan2(${o.cs}.transform.position.z - ${t.cs}.transform.position.z, ${o.cs}.transform.position.x - ${t.cs}.transform.position.x) * Mathf.Rad2Deg`, ue:`Yaw of Find Look at Rotation, from ${t.ue} to ${o.ue}`, op:true}; }
     if (b === "dist") { const t = get("t"), o = get("b"); return {cs:`Vector3.Distance(${t.cs}.transform.position, ${o.cs}.transform.position)`, ue:`Get Distance To: ${t.ue}, ${o.ue}`}; }
     if (b === "inside") { const t = get("t"), k = r.ops[id]; if (!k) return {cs:"/* choose a trigger box */", ue:"not finished yet"}; boxes.add(+k); return {cs:`box${k}.bounds.Contains(${t.cs}.transform.position)`, ue:`Is Overlapping Actor: Box ${k}, ${t.ue}`}; }
     if (b === "round") { const k = r.ops[id], a = get("a"); return k ? {cs:`Mathf.${{near:"Round", down:"Floor", up:"Ceil"}[k]}ToInt(${a.cs})`, ue:`${{near:"Round", down:"Floor", up:"Ceil"}[k]}: ${a.ue}`} : {cs:"/* choose which way to round */", ue:"not finished yet"}; }
@@ -311,7 +352,7 @@ function translate(g, ev) {
   function step(n, b) {
     const t = n.ins.some(p => p.id === "t") ? val(n, "t") : {}, tp = t && t.ue ? [["ref", "Target: " + t.ue]] : [], kind = n.num ? n.ins.find(p => p.id === n.num.pin).type : "", a = n.num ? amount(n, kind === "float") : null;
     const more = (to, name) => a.n < 0 ? [`${name} \u2212 ${show(-a.n)}`, `${to} -= ${lit(-a.n, kind === "float")};`] : [`${name} + ${wrapU(a)}`, `${to} += ${a.cs};`], own = f => { yours.add(f); return f; };
-    if (/^set:/.test(b) && g.cfg.vars.some(v => v.id === n.vid && v.type === "enum")) { const v = g.cfg.vars.find(v => v.id === n.vid), at = keptAt(n, v), x = val(n, "n") || nameIn(v, r.ops[n.id]); vars.add(v); return at.cs === none.cs ? [n.title, [], `// ${n.title} does not know which object yet.`] : ["Set " + v.name, [...at.on, ["enum", x.ue]], `${at.cs} = ${x.cs};`]; }
+    if (/^set:/.test(b) && g.cfg.vars.some(v => v.id === n.vid && v.type === "enum")) { const v = g.cfg.vars.find(v => v.id === n.vid), at = keptAt(n, v), x = val(n, "n") || nameIn(v, r.ops[n.id]); vars.add(v); return at.cs === none.cs ? [n.title, [], `// ${n.title} does not know which actor yet.`] : ["Set " + v.name, [...at.on, ["enum", x.ue]], `${at.cs} = ${x.cs};`]; }
     if (!t) return [n.title, [], `// ${n.title} has no target yet.`];
     if (n.fn) {
       const F = fnOf(g.cfg, n.fn), who = F.of && val(n, "self"), same = F.of && F.of === owner && (!who || who.cs === "gameObject"), all = F.ins.map(p => { const pid = callPin(p); return [p, val(n, pid) || (p.type === "ref" ? aPlayer : typedAs(p.type, pinVal(n, pid, r.ops)))]; }); if (F.of && !who && !same) return [F.name, [], `// ${F.name} has no target yet.`];
@@ -323,7 +364,7 @@ function translate(g, ev) {
       if (/^add:/.test(b)) { const [u, c] = more(to, v.name); return ["Set " + v.name, [[v.type, u]], c]; }
       if (isList(v.type)) {
         const kind = b.split(":")[0], array = [v.type, "Target Array: " + v.name], e = ELEM[v.type], o = /^(put|cut|swap)$/.test(kind) ? itemAt(n, "n") : null, i = kind === "swap" ? beside(n, "i") : null; uses.list = true;
-        if (kind === "set") { const l = val(n, "n"); return ["Set " + v.name, [[v.type, l ? l.ue : none.ue]], l ? `${to} = ${own2(l, v.type)};` : `// ${n.title} has no list yet.`]; }
+        if (kind === "set") { const l = val(n, "n"); return ["Set " + v.name, [[v.type, l ? l.ue : none.ue]], l ? `${to} = ${own2(l, v.type)};` : `// ${n.title} has no array yet.`]; }
         return {put:() => ["Add", [array, [e, "New Item: " + o.ue]], `${to}.Add(${o.cs});`], cut:() => ["Find Item, then Remove Index", [array, [e, "Item to Find: " + o.ue]], `${to}.Remove(${o.cs});`],
           swap:() => ["Set Array Elem", [array, ["int", "Index: " + i.ue], [e, "Item: " + o.ue]], `${to}[${i.cs}] = ${o.cs};`], wipe:() => ["Clear", [array], `${to}.Clear();`]}[kind]();
       }
@@ -339,8 +380,10 @@ function translate(g, ev) {
     }
     if (b === "spawnat") {
       const k = r.ops[n.id]; if (!k) return pick(n); const x = beside(n, "x"), y = beside(n, "y"), name = Object.values(src).includes(n.id + ".made") ? keep(bp(k)) + " = " : "";
-      const flies = k === "shot" || isOb(k) && objOf(g.cfg, k).mind === "ahead"; if (k === "shot") own("Shot");   // it needs to face the same way as whatever made it
-      return ["Spawn Actor from Class: BP_" + bp(k), [["float", `Spawn Transform: X ${x.ue}, Y ${y.ue}${flies ? ", with its own rotation" : ""}`]], `${name}Instantiate(${ours(prefabOf(g.cfg, k) + "Prefab")}, new Vector3(${x.cs}, 0, ${y.cs}), ${flies ? "transform.rotation" : "Quaternion.identity"});`];
+      const o = isOb(k) && objOf(g.cfg, k), y0 = o && o.fly, spin = v => `Quaternion.Euler(0, 90f - ${wrap(v)}, 0)`, place = val(n, "b"), turn = val(n, "turn"), go = y0 && {right:0, down:90, left:180, up:270}[y0.dir]; if (k === "shot") own("Shot"); if (y0) yours.add("Projectile");
+      const put = place ? at(place) : `new Vector3(${x.cs}, 0, ${y.cs})`, flies = k === "shot" || y0 || o && o.mind === "ahead" || place;   // it needs to face the same way as whatever made it
+      const [cs, ue] = turn ? [spin(turn), `Yaw ${turn.ue}`] : go != null ? [`Quaternion.Euler(0, ${90 - go}, 0)`, `Yaw ${go}`] : y0 && y0.dir === "any" ? ["Quaternion.Euler(0, Random.Range(0f, 360f), 0)", "a random Yaw"] : y0 && y0.dir !== "front" ? [`Quaternion.LookRotation(${y0.dir === "away" ? `${put} - ${at(aPlayer)}` : `${at(aPlayer)} - ${put}`})`, `Find Look at Rotation, ${y0.dir === "away" ? "away from" : "to"} the player`] : place ? [`${place.cs}.transform.rotation`, `rotation of ${place.ue}`] : flies ? ["transform.rotation", "its own rotation"] : ["Quaternion.identity", ""];
+      return ["Spawn Actor from Class: BP_" + bp(k), [["float", `Spawn Transform: ${place ? "location of " + place.ue : `X ${x.ue}, Y ${y.ue}`}${ue ? `, with ${ue}` : ""}`]], `${name}Instantiate(${ours(prefabOf(g.cfg, k) + "Prefab")}, ${put}, ${cs});`];
     }
     if (n.kind === "action" && ["coin","enemy","medkit","enemyat"].includes(b)) {
       const mine = b === "enemyat", L = mine ? "Enemy" : LABEL[b], used = mine || Object.values(src).includes(n.id + ".made"); if (!mine) own("RandomSpot"); let name = "";
@@ -356,6 +399,11 @@ function translate(g, ev) {
     const by = {
       attach:() => { const o = other(); return ["Attach Actor To Actor", [...tp, ["ref", "Parent Actor: " + o.ue]], `${t.cs}.transform.SetParent(${o.cs}.transform);`]; }, letgo:() => ["Detach From Actor", tp, `${t.cs}.transform.SetParent(null);`],
       face:() => { const o = other(); return ["Set Actor Rotation", [...tp, ["float", `New Rotation: Find Look at Rotation, to ${o.ue}`]], `${t.cs}.transform.LookAt(${o.cs}.transform);`]; },
+      setrot:() => ["Set Actor Rotation", [...tp, ["float", "New Rotation: Yaw " + a.ue]], `${t.cs}.transform.rotation = Quaternion.Euler(0, 90f - ${wrap(a)}, 0);`],
+      vel:() => {
+        if (!chosen) return pick(n); const o = other(), v = beside(n, "speed"), q = beside(n, "angle"), shot = t.thing === "shot" || t.type === "Shot", dir = {face:`${t.cs}.transform.forward`, same:`${o.cs}.transform.forward`, at:away(o, t), away:away(t, o), angle:`Quaternion.Euler(0, 90f - ${wrap(q)}, 0) * Vector3.forward`}[chosen], C = own(shot ? "Shot" : "Projectile"), part = t.type === C ? t.cs : partOf(t, C);
+        return ["Set Velocity, on Projectile Movement", [...tp, ["float", `New Velocity: ${{face:"Get Actor Forward Vector", same:`Get Actor Forward Vector of ${o.ue}`, at:`Get Unit Direction, ${t.ue} to ${o.ue}`, away:`Get Unit Direction, ${o.ue} to ${t.ue}`, angle:`Get Forward Vector of Yaw ${q.ue}`}[chosen]}, times ${wrapU(v)}`]], shot ? `${t.cs}.transform.forward = ${dir};\n${part}.speed = ${v.cs};` : `${part}.Launch(${dir}, ${v.cs});`];
+      },
       slow:() => ["Set Global Time Dilation", [["float", "Time Dilation: " + a.ue]], `Time.timeScale = ${a.cs};`],
       setown:() => { if (!chosen) return pick(n); yours.add("Counter"); const at = partOf(t, "Counter") + ".number"; if (chosen === "add") { const [u, c] = more(at, "Number"); return ["Set Number", [...tp, ["int", u]], c]; } return ["Set Number", [...tp, ["int", a.ue]], `${at} = ${a.cs};`]; },
       keepnum:() => { const x = word("name"); return ["Set " + (x.ue.replace(/^"|"$/g, "") || "a number") + " on BP_Save, then Save Game to Slot", [["int", a.ue]], `PlayerPrefs.SetInt(${x.cs}, ${a.cs});\nPlayerPrefs.Save();`]; },
@@ -366,7 +414,7 @@ function translate(g, ev) {
       bar:() => { const x = word("name"), v = beside(n, "v"), top = beside(n, "top"), raw = val(n, "name") ? "my" : String(pinVal(n, "name", r.ops)), f = field("Slider", csName(raw || "my") + "Bar", "ref", "a Progress Bar"); return ["Set Percent, on a Progress Bar", [["ref", "Target: " + cap1(f)], ["float", `Percent: ${wrapU(v)} \u00f7 ${wrapU(top)}`]], `${f}.maxValue = ${top.cs};\n${f}.value = ${v.cs};`]; },
       points:() => { const [u, c] = more(ours("score"), "Score"); return ["Set Score", [["int", u]], c]; }, setscore:() => ["Set Score", [["int", a.ue]], `${ours("score")} = ${a.cs};`],
       health:() => { const [u, c] = more(t.cs + ".hp", "HP"); return ["Set HP", [...tp, ["int", u]], c]; }, sethp:() => ["Set HP", [...tp, ["int", a.ue]], `${t.cs}.hp = ${a.cs};`],
-      clamp:() => ["Set HP", [...tp, ["int", "Clamp (Integer): HP, 0, 100"]], `${t.cs}.hp = Mathf.Clamp(${t.cs}.hp, 0, 100);`], speed:() => ["Set Max Walk Speed", [...tp, ["float", a.ue]], `${t.cs}.speed = ${a.cs};`],
+      clamp:() => ["Set HP", [...tp, ["int", "Clamp (Integer): HP, 0, 100"]], `${t.cs}.hp = Mathf.Clamp(${t.cs}.hp, 0, 100);`], speed:() => [["Projectile","Shot"].includes(t.type) ? "Set Max Speed, on Projectile Movement" : "Set Max Walk Speed", [...tp, ["float", a.ue]], `${t.cs}.speed = ${a.cs};`],
       remove:() => ["Destroy Actor", tp, `Destroy(${t.cs});`], place:() => ["Set Actor Location", [...tp, ["exec", "New Location: a random spot"]], `${t.cs}.transform.position = ${ours(own("RandomSpot"))}();`], jump:() => ["Jump", tp, `${t.cs}.Jump();`],
       hurt:() => ["Take Damage", [...tp, ["int", "Amount: " + a.ue]], `${t.cs}.TakeDamage(${a.cs});`],
       setdmg:() => { own(harm(t)); return ["Set Damage", [...tp, ["int", a.ue]], `${hurts(t)} = ${a.cs};`]; },
@@ -399,8 +447,8 @@ function translate(g, ev) {
   function walk(id, d, via, seen) {
     while (id) {
       const n = node(id), b = kindOf(id), pins = via ? [["exec", via]] : []; via = "";
-      if (seen.includes(id)) return emit("Back to " + n.title, pins, "// This wire goes back to an earlier block. Code would need a loop here.", d);
-      if (rows.length > 60) return emit("And so on", pins, "// This rule is long, so the rest is left out here.", d);
+      if (seen.includes(id)) return emit("Back to " + n.title, pins, "// This wire goes back to an earlier node. Code would need a loop here.", d);
+      if (rows.length > 60) return emit("And so on", pins, "// This event is long, so the rest is left out here.", d);
       seen = seen.concat(id);
       if (b === "branch") {
         const c = val(n, "c"), t = next[id + ".t"], f = next[id + ".f"], flip = !t && f; pins.push(["bool", "Condition: " + (c ? c.ue : "nothing wired in")]);
@@ -452,35 +500,36 @@ function translate(g, ev) {
   }
   walk(next["ev.out"], 1, "", []); rows[rows.length - 1][1] += "\n}";
   /* The first lines. A rule with a Wait in it becomes a coroutine, which is what lets Unity hold one signal while the game carries on. */
-  const L = E ? {touch:"Player", foe:"Enemy"}[E.on] : ev === "ouch" ? "Shot" : ev === "shot" ? null : LABEL[ev], top = (slow ? "// At the top of the file: using System.Collections;\n" : "") + (uses.list || uses.linq || [...vars].some(v => isList(v.type)) ? "// At the top of the file: using System.Collections.Generic;\n" : "") + (uses.linq ? "// At the top of the file: using System.Linq;\n" : "") + (r.nodes.some(n => n.b === "goroom" || n.b === "room") || ev === "newroom" ? "// At the top of the file: using UnityEngine.SceneManagement;\n" : "") + (r.nodes.some(n => n.b === "bar") ? "// At the top of the file: using UnityEngine.UI;\n" : ""), type = slow ? "IEnumerator" : "void";
+  const L = E ? {touch:"Player", foe:"Enemy", wall:"Wall"}[E.on] : ev === "ouch" ? "Shot" : ev === "shot" ? null : LABEL[ev], top = (slow ? "// At the top of the file: using System.Collections;\n" : "") + (uses.list || uses.linq || [...vars].some(v => isList(v.type)) ? "// At the top of the file: using System.Collections.Generic;\n" : "") + (uses.linq ? "// At the top of the file: using System.Linq;\n" : "") + (r.nodes.some(n => n.b === "goroom" || n.b === "room") || ev === "newroom" ? "// At the top of the file: using UnityEngine.SceneManagement;\n" : "") + (r.nodes.some(n => n.b === "bar") ? "// At the top of the file: using UnityEngine.UI;\n" : ""), type = slow ? "IEnumerator" : "void";
   const later = (note, name, rule, put, give) => `${top}${note}void ${name}(${put || ""})\n{${slow ? `\n    StartCoroutine(${rule}(${give || ""}));\n}\nIEnumerator ${rule}(${put || ""})\n{` : ""}`;
   const head = L ? [[[hard ? "Event Hit" : "Event ActorBeginOverlap", [["ref", hard ? "Other" : "Other Actor"]]], `${top}${type} ${hard ? "OnCollisionEnter(Collision" : "OnTriggerEnter(Collider"} touched)\n{`], [["Actor Has Tag, then Branch", [["string", "Tag: " + L]]], `    if (!touched${hard ? ".gameObject" : ""}.CompareTag("${L}"))\n        ${slow ? "yield break" : "return"};   // not the ${L.toLowerCase()}, so stop here`]]
     : {hear:() => [[["On Target Perception Updated (AI Perception, hearing)", E ? [["ref", "Instigator"]] : [["ref", "Enemy"], ["ref", "Instigator"]]], E ? later("// MakeNoise calls this when a noise is close enough\n", "OnHearNoise", "HearRule", "GameObject noiseFrom", "noiseFrom") : later("// Your Enemy script calls this from its own OnHearNoise function\n", "OnEnemyHears", "HearRule", "GameObject hearer, GameObject noiseFrom", "hearer, noiseFrom")]],
-      hit:() => [[["Custom Event: Shot Hit", [["ref", "Shot"]]], later("// Your Shot script calls this when it touches this object\n", "OnShotHit", "ShotRule", "GameObject hitShot", "hitShot")]], dead:() => [[["Custom Event: Out of HP", [["exec", "Execution out"]]], later("// Your Health script calls this when this object reaches 0 HP\n", "OnOutOfHP", "EmptyRule")]],
+      other:() => [[[hard ? "Event Hit" : "Event ActorBeginOverlap", [["ref", hard ? "Other" : "Other Actor"]]], `${top}// This runs for anything with a collider, so check its tag if you need to\n${type} ${hard ? "OnCollisionEnter(Collision" : "OnTriggerEnter(Collider"} touched)\n{`]],
+      hit:() => [[["Custom Event: Shot Hit", [["ref", "Shot"]]], later("// Your Shot script calls this when it touches this actor\n", "OnShotHit", "ShotRule", "GameObject hitShot", "hitShot")]], dead:() => [[["Custom Event: Out of HP", [["exec", "Execution out"]]], later("// Your Health script calls this when this actor reaches 0 HP\n", "OnOutOfHP", "EmptyRule")]],
       start:() => [[["Event BeginPlay", [["exec", "Execution out"]]], `${top}${type} Start()\n{`]], action:() => [[["Input Action: Jump", [["exec", "Started"]]], later("// Called by the Player Input component\n", "OnJump", "JumpRule")]], fire:() => [[["Input Action: Fire", [["exec", "Started"]]], later("// Called by the Player Input component\n", "OnFire", "FireRule")]],
       tick:() => [[["Set Timer by Event", [["float", "Time: 1.0 seconds"], ["bool", "Looping: true"]]], later("// Start this off once, in Start():\n// InvokeRepeating(\"EverySecond\", 1f, 1f);\n", "EverySecond", "SecondRule")]], frame:() => [[["Event Tick", [["float", "Delta Seconds"]]], later("", "Update", "FrameRule")]],
       shot:() => [[["Custom Event: Shot Hit", [["ref", "Enemy"], ["ref", "Shot"]]], later("// Your Shot script calls this when it touches an enemy\n", "OnShotHit", "ShotRule", "GameObject hitEnemy, GameObject hitShot", "hitEnemy, hitShot")]], defeat:() => [[["Custom Event: Enemy Defeated", [["ref", "Enemy"]]], later("// Your Health script calls this when an enemy reaches 0 HP\n", "OnEnemyDefeated", "DefeatRule", "GameObject lostEnemy", "lostEnemy")]],
       newroom:() => [[["Event BeginPlay, in the Level Blueprint", [["int", "Each level has its own"]]], later("// Add this once, in Start():\n// SceneManager.sceneLoaded += OnSceneLoaded;\n", "OnSceneLoaded", "RoomRule", "Scene scene, LoadSceneMode mode", "scene, mode")]],
-      func:() => [...starters(g, ev, slow), [[`${slow ? "Custom Event" : "Function"}: ${ruleName(g.cfg, ev)}`, [...mine.ins.map(p => [p.type, "Input: " + p.name]), ...(slow ? [["exec", "A function cannot hold a Delay, so this one is an event"]] : [])]], `${top}${objsOf(g.cfg).length ? "public " : ""}${type} ${fnName(g.cfg, ev)}(${mine.ins.map(p => `${CS_TYPE[p.type]} ${args[p.id]}`).join(", ")})\n{`]]}[isFn(ev) ? "func" : E ? {begin:"start"}[E.on] || E.on : ev]();
+      func:() => [...starters(g, ev, slow), [[`${mine.ev || slow ? "Custom Event" : "Function"}: ${mine.name}`, mine.ins.map(p => [p.type, "Input: " + p.name])], `${top}${objsOf(g.cfg).length ? "public " : ""}${type} ${fnName(g.cfg, ev)}(${mine.ins.map(p => `${CS_TYPE[p.type]} ${args[p.id]}`).join(", ")})\n{`]]}[isFn(ev) ? "func" : E ? {begin:"start"}[E.on] || E.on : ev]();
   if (sounds.size) head.unshift([["Your sounds", [...sounds].map(k => ["string", `${soundName(g.cfg, k)}: Sound Wave`])], [...sounds].map(k => `public AudioClip ${clip(k)};`).join("\n")]);
   if (fields.size) head.unshift([["Your references", [...fields.values()].map(x => x[0])], [...fields.values()].map(x => x[1]).join("\n")]);
   if (cools.length) head.unshift([["The cooldown keeps its own time", cools.map(k => ["float", `${k[0].toUpperCase() + k.slice(1)}: Float, default 0.0`])], cools.map(k => `float ${k} = 0f;`).join("\n")]);
   if (onces.length) head.unshift([["Do Once keeps its own memory", []], onces.map(k => `bool ${k} = false;`).join("\n")]);
   if (boxes.size) head.unshift([["Your trigger boxes", [...boxes].sort().map(b => ["ref", `Box ${b}: Box Collision`])], [...boxes].sort().map(b => `public Collider box${b};`).join("\n")]);
   const own = [...vars].filter(v => !!owner === !!v.each); if (own.length) head.unshift([["Your variables", own.map(v => [v.type, ueLine(v, refKind(g, v.id), g.cfg)])], own.map(v => csLine(v, refKind(g, v.id), g.cfg)).join("\n")]);
-  const reach = main ? [[["Cast To BP_Player", [["ref", "Object: Get Player Character"], ["ref", "As BP Player: score, variables and shared functions are kept there"]]], '    Game game = GameObject.FindWithTag("Player").GetComponent<Game>();']] : [];
+  const reach = main ? [[["Cast To BP_Player", [["ref", "Actor: Get Player Character"], ["ref", "As BP Player: score, variables and shared functions are kept there"]]], '    Game game = GameObject.FindWithTag("Player").GetComponent<Game>();']] : [];
   return {rows:[...head, ...reach, ...parts.values(), ...rows], yours:[...yours].sort(), slow, main};
 }
 /* The scripts and functions that a rule uses, folded away under its code. */
-const helpersHtml = (names, S = scriptsOf(G().cfg)) => { const l = names.filter(n => has(S, n)); return l.length ? `<details class="helps"><summary>C# to go with it: ${esc(l.join(", "))}</summary>${l.map(n => `<h4>${esc(n)}</h4><p class="note">${IS_CLASS.test(S[n]) ? `A script of its own. Name the file ${esc(n)}.cs, and add it to the object.` : n === "startColour" ? "Goes inside the same script as the rule." : "Goes inside the script on the player, so every rule can use it."}</p><pre><code>${esc(S[n])}</code></pre>`).join("")}</details>` : ""; };
+const helpersHtml = (names, S = scriptsOf(G().cfg)) => { const l = names.filter(n => has(S, n)); return l.length ? `<details class="helps"><summary>C# to go with it: ${esc(l.join(", "))}</summary>${l.map(n => `<h4>${esc(n)}</h4><p class="note">${IS_CLASS.test(S[n]) ? `A script of its own. Name the file ${esc(n)}.cs, and add it to the actor.` : n === "startColour" ? "Goes inside the same script as the event." : "Goes inside the script on the player, so every event can use it."}</p><pre><code>${esc(S[n])}</code></pre>`).join("")}</details>` : ""; };
 const pairHtml = ([bp, code]) => `<div class="pair">${bpHtml(bp)}<pre><code>${esc(code)}</code></pre></div>`;
 /* Fills the panel under the canvas, but only while it is open. */
 function drawCode() {
   const box = $("#ruleCode"); if (!box || !box.open) return;
   const t = translate(G(), G().tab), names = t && t.yours, list = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   const known = scriptsOf(G().cfg), gives = names ? names.filter(n => has(known, n)) : [], made = names ? names.filter(n => !has(known, n)) : [], fn = isFn(G().tab), at = fn ? fnOf(G().cfg, G().tab).on : G().tab, on = (obEvent(at) || {on:at}).on, of = ownerOf(G().cfg, G().tab), own = of && className(G().cfg, of);
-  $("#ruleRows").innerHTML = !t ? '<p class="note">Wire a block to ' + (fn ? "the start of the function" : "the event") + ', and its code appears here.</p>'
-    : `<p class="note">This is your ${fn ? "function" : "rule"}, in the order it runs. ${of ? `The C# would go in a script called ${esc(own)}, on the ${esc(own)} prefab.${t.main ? " It uses things that are kept on the player, such as the score, so it finds the player\'s script first and calls it game." : ""}` : "The C# would go in a script on the player."}${gives.length ? ` It also uses ${esc(list(gives))}, which Unity does not have. You can copy ${gives.length > 1 ? "them" : "it"} from below.` : ""}${made.length ? ` ${esc(list(made))} ${made.length > 1 ? "come" : "comes"} from another script of your own.` : ""}${["shot","defeat","hit","dead","hear"].includes(on) ? " Another script announces this event, as an event dispatcher does." : ""}${t.slow ? " If the event happens again during a Wait, Unity starts a second count, while the Wait block and Delay ignore it." : ""}${t.slow && fn ? " A rule that calls this function carries on without waiting for it." : ""}${["coin","enemy","medkit","key","exit","zone","ouch"].includes(on) || ["touch","foe"].includes(on) && !isHard(G().cfg, of) ? " A Unity script can hold only one OnTriggerEnter, so give each touch rule its own script, or put the rules together with one if for each tag." : ""}</p><div class="pair head"><div>Unreal Engine 5 Blueprint</div><div>Unity C#</div></div>${t.rows.map(x => pairHtml(x)).join("")}${helpersHtml(names)}<div class="bar"><button class="btn" id="copyCs">Copy the C#</button><span role="status" class="note" id="copyCsMsg"></span></div>`;
+  $("#ruleRows").innerHTML = !t ? '<p class="note">Wire a node to ' + (fn && !isEv(fnOf(G().cfg, G().tab)) ? "the start of the function" : "the event") + ', and its code appears here.</p>'
+    : `<p class="note">This is your ${fn && !isEv(fnOf(G().cfg, G().tab)) ? "function" : "event"}, in the order it runs. ${of ? `The C# would go in a script called ${esc(own)}, on the ${esc(own)} prefab.${t.main ? " It uses things that are kept on the player, such as the score, so it finds the player\'s script first and calls it game." : ""}` : "The C# would go in a script on the player."}${gives.length ? ` It also uses ${esc(list(gives))}, which Unity does not have. You can copy ${gives.length > 1 ? "them" : "it"} from below.` : ""}${made.length ? ` ${esc(list(made))} ${made.length > 1 ? "come" : "comes"} from another script of your own.` : ""}${["shot","defeat","hit","dead","hear"].includes(on) ? " Another script announces this event, as an event dispatcher does." : ""}${t.slow ? " If the event happens again during a Delay, Unity starts a second count, while the Delay node ignores it, here and in Unreal." : ""}${t.slow && fn ? " Whatever calls this event carries on without waiting for it." : ""}${["coin","enemy","medkit","key","exit","zone","ouch"].includes(on) || ["touch","foe"].includes(on) && !isHard(G().cfg, of) ? " A Unity script can hold only one OnTriggerEnter, so give each touch event its own script, or put the events together with one if for each tag." : ""}</p><div class="pair head"><div>Unreal Engine 5 Blueprint</div><div>Unity C#</div></div>${t.rows.map(x => pairHtml(x)).join("")}${helpersHtml(names)}<div class="bar"><button class="btn" id="copyCs">Copy the C#</button><span role="status" class="note" id="copyCsMsg"></span></div>`;
   if (t) $("#copyCs").onclick = async () => $("#copyCsMsg").textContent = await copyText(t.rows.map(x => x[1]).join("\n")) ? "Copied. Compare it with a script from your own project." : "Your browser blocked copying. Select the code and press Ctrl+C.";
 }
 

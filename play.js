@@ -133,7 +133,7 @@ function models(k) {
 }
 
 /* The shapes that only learners' objects use, about 36 wide so that a solid one fills its square. The other shapes share the figures above. */
-const SHARED = {coin:"coin", enemy:"enemy", medkit:"medkit", key:"key", door:"lock", wall:"wall"}, FLOATS = ["bolt","gem","orb","coin","key","medkit"];
+const SHARED = {coin:"coin", enemy:"enemy", medkit:"medkit", key:"key", door:"lock", wall:"wall"}, FLOATS = ["bolt","gem","orb","disc","coin","key","medkit"];
 function obModel(shape, tint, cfg) {
   const s = new Shape(), c = colourOf(shape, tint, cfg), white = [1, 1, 1], lift = (a, t) => blend(a, white, t), dim = (a, t) => blend(a, [0, 0, 0], t), gold = [1, .77, .2], steel = [.3, .34, .42];
   ({
@@ -146,6 +146,7 @@ function obModel(shape, tint, cfg) {
     bolt() { s.spike([-3.500, 16, 0], [.42, 1, 0], 24, 6, glow(c)); s.spike([3.500, 20, 0], [-.42, -1, 0], 22, 6, glow(lift(c, .18))); },
     person() { const skin = [.94, .76, .6], hair = [.32, .2, .13]; [-1, 1].forEach(e => { s.box(e * 4.400, 0, 1, 6, 3, 9, [.2, .2, .26]); s.box(e * 4.400, 3, 0, 5, 7, 5, dim(c, .5)); s.box(e * 11, 11, 0, 4, 11, 5, dim(c, .16)); s.box(e * 11, 8.500, 0, 4, 3, 4, skin); s.box(e * 2.600, 31, 6.400, 1.800, 2.800, 1, [.1, .1, .14]); }); s.turned([[9, 0], [9, 8.500], [20, 9.500], [25, 6], [25, 0]], 10, c); s.turned(ball(31.500, 7, 6), 12, skin); s.turned([[33.500, 7.500], [37, 6], [39.500, 0]], 12, hair); s.box(0, 29, -4, 12, 7, 5, hair); },
     gem() { s.turned([[4, 0], [19, 13]], 6, c); s.turned([[19, 13], [27, 8], [27, 0]], 6, lift(c, .25)); },
+    disc() { s.turned([[13.500, 0], [13.500, 11], [15, 16], [17, 16.500], [18.500, 13], [18.500, 0]], 22, c); s.turned([[18.400, 6.500], [20, 5.500], [20, 0]], 16, white); s.turned([[15.300, 16.300], [16.200, 18], [17.100, 16.300]], 22, glow(lift(c, .5))); [-1, 1].forEach(e => s.box(e * 9.500, 18.400, 0, 3, 1, 3, dim(c, .35))); },
     orb() { s.turned(ball(17, 12, 8), 14, c); s.turned([[15.500, 12.200], [17, 14.500], [18.500, 12.200]], 18, glow(lift(c, .45))); }
   })[shape](); return s.d;
 }
@@ -284,7 +285,7 @@ function get3D() {
           if (t.own) {   // painted in its own colour, and turned to face the way it goes or fires
             const built = SHARED[t.shape], floats = FLOATS.includes(t.shape) && !t.block && !t.anims, faint = t.comps.Collider && !on(t, "Collider"), pose = t.anims ? poseNow(w, t, calm.matches) : null, grey = o.dim ? tint : faint ? [...rgb(look.grid), .6] : null, up = pose && pose.all ? m => joinM(m, poseM(pose.all.m, pose.all.r, pose.all.s)) : m => m;
             if (t.model) { const base = mat(t.x, t.z, t.y, t.comps.Movement ? f.a : Math.atan2(t.fx, t.fy), size); placed(t.model, pose).forEach(q => add(own(partGeo(q.p, w.cfg)), joinM(base, q.m), t.tint ? tint : grey)); return; }
-            add(built || own(shapeGeo(t.shape, t.tint, w.cfg)), up(mat(t.x, t.z + (floats ? hover : t.shape === "enemy" && live && on(t, "Movement") && !t.anims ? Math.abs(Math.sin(t0 * 7 + i)) * 4 : 0), t.y, t.shape === "coin" ? live && !t.anims ? t0 * 2.4 + i : .5 : floats ? live ? Math.sin(t0 + i) * .4 : .25 : t.comps.Movement ? f.a : Math.atan2(t.fx, t.fy), size)), built ? tint : grey);
+            add(built || own(shapeGeo(t.shape, t.tint, w.cfg)), up(mat(t.x, t.z + (floats ? hover : t.shape === "enemy" && live && on(t, "Movement") && !t.anims ? Math.abs(Math.sin(t0 * 7 + i)) * 4 : 0), t.y, t.shape === "coin" || t.shape === "disc" ? live && !t.anims ? t0 * 2.4 + i : .5 : floats ? live ? Math.sin(t0 + i) * .4 : .25 : t.comps.Movement ? f.a : Math.atan2(t.fx, t.fy), size)), built ? tint : grey);
           } else if (t.k === "player") {
             const y = t.z, sw = Math.sin(f.step) * f.go * .9, m = (dx, dy, r) => { const c = Math.cos(f.a), q = Math.sin(f.a); return mat(t.x + dx * c * size, y + dy * size, t.y - dx * q * size, f.a, size, r); }, air = t.z > 0;
             const top = mat(t.x, y + Math.abs(Math.cos(f.step)) * f.go * 1.6, t.y, f.a, size); add("body", top, tint); add(hat && kit["hat-" + hat] ? "hat-" + hat : "aerial", top, tint);
@@ -390,7 +391,7 @@ function setPause(v, quiet) {
   if (paused) {
     const own = G().cfg.vars.filter(v => !v.each), p = world.player.comps, rows = [["score","int","Score",() => world.score,v => world.score = v],["hp","int","HP",() => world.hp,v => world.hp = v],["speed","float","Player speed",() => p.Movement.speed,v => p.Movement.speed = Math.max(0, Math.min(12, v))],
       ...own.map(o => [o.id, o.type, o.name, () => varOf(world, o.id), v => world.vars[o.id] = v])];
-    $("#tweak").innerHTML = `<h2>Paused</h2><p class="note">These are the values right now. Change one, then carry on and see what your rules do.</p><div class="twk">${rows.map(([k, t, n, get]) => `<label class="t-${t}">${glyph(t)}<span>${esc(n)}</span>${t === "ref" || isList(t) ? `<b>${esc(spell(get()))}</b>` : t === "enum" ? `<select class="txt" data-tw="${k}">${own.find(v => v.id === k).names.map(x => `<option ${x.name === get() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : t === "bool" ? `<input type="checkbox" data-tw="${k}" ${get() ? "checked" : ""}>` : `<input class="txt" data-tw="${k}" ${t === "string" ? 'type="text" maxlength="40"' : `type="number" step="${t === "float" ? .1 : 1}"`} value="${esc(get())}">`}</label>`).join("")}</div><div class="bar"><button class="btn main" id="twGo">Carry on</button></div>`;
+    $("#tweak").innerHTML = `<h2>Paused</h2><p class="note">These are the values right now. Change one, then carry on and see what your events do.</p><div class="twk">${rows.map(([k, t, n, get]) => `<label class="t-${t}">${glyph(t)}<span>${esc(n)}</span>${t === "ref" || isList(t) ? `<b>${esc(spell(get()))}</b>` : t === "enum" ? `<select class="txt" data-tw="${k}">${own.find(v => v.id === k).names.map(x => `<option ${x.name === get() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : t === "bool" ? `<input type="checkbox" data-tw="${k}" ${get() ? "checked" : ""}>` : `<input class="txt" data-tw="${k}" ${t === "string" ? 'type="text" maxlength="40"' : `type="number" step="${t === "float" ? .1 : 1}"`} value="${esc(get())}">`}</label>`).join("")}</div><div class="bar"><button class="btn main" id="twGo">Carry on</button></div>`;
     $("#twGo").onclick = () => setPause(false);
     $$("[data-tw]").forEach(i => i.onchange = () => { const [, t, , get, set] = rows.find(x => x[0] === i.dataset.tw); set(t === "bool" ? i.checked : t === "string" || t === "enum" ? i.value : i.value === "" ? get() : convert(+i.value, t)); if (t !== "bool") i.value = get(); drawGame(); drawHud(); });
     drawGame(); drawHud(); ($("[data-tw]") || $("#gPause")).focus({preventScroll:true});
@@ -449,7 +450,7 @@ function bubble(x, text, a, b, font) {
 }
 /* What to write above an object: every Enum that it keeps for itself and that is shown on the screen. */
 function tagOf(w, t) {
-  const vs = w.cfg.vars && w.cfg.vars.filter(v => v.each && v.show); if (!vs || !vs.length || !w.game) return "";
+  const vs = w.cfg && w.cfg.vars && w.cfg.vars.filter(v => v.each && v.show); if (!vs || !vs.length || !w.game) return "";
   if (!w.tags) w.tags = Object.fromEntries(vs.map(v => [v.id, new Set(ruleKeys(w.cfg).filter(k => w.game.rules[k].nodes.some(n => n.b && n.b.endsWith(":" + v.id))).map(k => ownerOf(w.cfg, k)))]));
   return vs.filter(v => t.states && t.states[v.id] || t.own && w.tags[v.id].has(t.k)).map(v => stateOf(w, v, t)).join(", ");
 }
@@ -601,10 +602,10 @@ const QKIND = {
   },
   choose(el, v) {
     L = quizGraph(v); D = {wires:L.start.slice(), ops:{}}; let pickd = null;
-    el.innerHTML = `<p class="note" style="margin-bottom:10px">Follow the signal, then select the block.</p>${boardHtml("choose")}`;
+    el.innerHTML = `<p class="note" style="margin-bottom:10px">Follow the signal, then select the node.</p>${boardHtml("choose")}`;
     bindBoard(); refreshPins(null);
     $$("[data-ch]").forEach(b => b.onclick = () => { pickd = b.dataset.ch; $$("[data-ch]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-    return {ready:() => pickd ? "" : "Select a block first.", right:() => pickd === v[0], lock:freeze};
+    return {ready:() => pickd ? "" : "Select a node first.", right:() => pickd === v[0], lock:freeze};
   },
   compare(el, v) {
     const [rule, name, , good, samples] = v;
@@ -666,7 +667,7 @@ Completed: Display = Alive</code></pre><div class="big" style="margin-top:18px">
     el.innerHTML = `<p class="said" style="font-size:1.2rem;margin-bottom:14px">${esc(f.say)}</p>${boardHtml("suspect")}`;
     bindBoard(); refreshPins(null);
     $$("[data-ch]").forEach(b => b.onclick = () => { pickd = b.dataset.ch; $$("[data-ch]").forEach(x => x.setAttribute("aria-pressed", x === b)); });
-    return {ready:() => pickd ? "" : "Select a block first.", right:() => pickd === f.right, lock:freeze};
+    return {ready:() => pickd ? "" : "Select a node first.", right:() => pickd === f.right, lock:freeze};
   },
   code(el, v) {
     const [text, gaps] = v || ["void OnTriggerEnter(Collider other)\n{\n    Health health = @0;\n    if (health @1 null)\n        @2;\n}", CODE_GAPS];
@@ -722,9 +723,9 @@ function summaryText() {
   });
   if (g.played) {
     const c = g.cfg, ok = goalsMet(g);
-    out.push("", `MY GAME: ${c.title}`, `Settings: speed ${c.speed}, HP ${c.hp}, coins ${c.coins}, enemies ${c.enemies}, medkits ${c.medkits}, enemies ${c.chase ? "chase the player" : "wander"}`, ...c.rooms.map((r, i) => `Room ${i + 1}: ${Object.entries(MARKS).filter(([m]) => m !== "p" && m !== "x").map(([m, k]) => [r.split(m).length - 1, k]).filter(([n]) => n).map(([n, k]) => `${n} ${n === 1 ? k : MANY[k]}`).concat(objsOf(c).map(o => [r.split(markOf(o.id)).length - 1, o]).filter(([n]) => n).map(([n, o]) => `${n} ${o.name}`)).join(", ") || "empty"}`), ...(objsOf(c).length ? ["Objects I made:", ...c.objs.map(o => `  - ${o.name}: ${["Transform", ...o.comps].join(", ")}`)] : []), ...(c.vars.length ? ["My variables:", ...c.vars.map(v => `  - ${v.name}: ${TYPES[v.type].name}${v.type === "ref" ? "" : v.type === "enum" ? ` with ${listed(v.names.map(n => n.name))}, starts at ${startOf(v)}${v.each ? ", and each object has its own" : ""}` : ", starts at " + show(v.start)}`)] : []), ...(c.boxes.length ? ["Trigger boxes:", ...c.boxes.map((b, i) => `  - Box ${i + 1}: X ${b.x}, Y ${b.y}, ${b.w} wide, ${b.d} deep, ${b.show ? "visible" : "hidden"}`)] : []), "Goals:");
+    out.push("", `MY GAME: ${c.title}`, `Settings: speed ${c.speed}, HP ${c.hp}, coins ${c.coins}, enemies ${c.enemies}, medkits ${c.medkits}, enemies ${c.chase ? "chase the player" : "wander"}`, ...c.rooms.map((r, i) => `Room ${i + 1}: ${Object.entries(MARKS).filter(([m]) => m !== "p" && m !== "x").map(([m, k]) => [r.split(m).length - 1, k]).filter(([n]) => n).map(([n, k]) => `${n} ${n === 1 ? k : MANY[k]}`).concat(objsOf(c).map(o => [r.split(markOf(o.id)).length - 1, o]).filter(([n]) => n).map(([n, o]) => `${n} ${o.name}`)).join(", ") || "empty"}`), ...(objsOf(c).length ? ["Classes I made:", ...c.objs.map(o => `  - ${o.name}: ${["Transform", ...o.comps].join(", ")}`)] : []), ...(c.vars.length ? ["My variables:", ...c.vars.map(v => `  - ${v.name}: ${TYPES[v.type].name}${v.type === "ref" ? "" : v.type === "enum" ? ` with ${listed(v.names.map(n => n.name))}, starts at ${startOf(v)}${v.each ? ", and each actor has its own" : ""}` : ", starts at " + show(v.start)}`)] : []), ...(c.boxes.length ? ["Trigger boxes:", ...c.boxes.map((b, i) => `  - Box ${i + 1}: X ${b.x}, Y ${b.y}, ${b.w} wide, ${b.d} deep, ${b.show ? "visible" : "hidden"}`)] : []), "Goals:");
     GOALS.forEach((o, i) => { if (!o.more || ok[i]) out.push(`  - ${o.title}${o.more ? " (challenge)" : ""}: ${ok[i] ? "met" : "not met yet"}`); });
-    ruleKeys(c).forEach(k => { const r = g.rules[k]; if (r.wires.length) out.push(isFn(k) ? `Function, ${ruleName(c, k)}. ${startsOn(c, k)}:` : `Rule, ${ruleName(c, k)}:`, ...describe(ruleLevel(k, r, c), r.wires, r.ops)); });
+    ruleKeys(c).forEach(k => { const r = g.rules[k]; if (r.wires.length) out.push(isFn(k) ? `${isEv(fnOf(c, k)) ? "Custom event" : "Function"}, ${ruleName(c, k)}. ${startsOn(c, k)}:` : `Event, ${ruleName(c, k)}:`, ...describe(ruleLevel(k, r, c), r.wires, r.ops)); });
     out.push("What did I improve, and why?", `  ${g.note.trim() || "(not answered yet)"}`);
   }
   if (bugsFixed()) out.push("", "BUGS I FOUND AND FIXED", ...BUGS.flatMap((b, i) => S.bugs[i] && S.bugs[i].solved ? [`  - ${b.title} (${b.kind.toLowerCase()}): ${b.why}`] : []));

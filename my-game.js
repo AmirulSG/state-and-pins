@@ -10,12 +10,12 @@ const G = () => S.guest ? S.guest.game : S.game;   // a guest is an arcade game 
 function renderGame() {
   const gu = S.guest, info = guestInfo(); document.title = `${gu ? G().cfg.title : "My Game"} | State & Pins`;
   if (!gu && !S.gameIntro) {
-    main.innerHTML = `<div class="lvl"><div><h1>Before you build: which one?</h1><p class="brief">In your own game there are many coins and enemies, so blocks need to be told which one to work on.</p></div></div><section class="card" id="card">${lessonHtml("target", "h2")}<div class="bar"><button class="btn main" id="next">Start building</button></div></section>`;
+    main.innerHTML = `<div class="lvl"><div><h1>Before you build: which one?</h1><p class="brief">In your own game there are many coins and enemies, so nodes need to be told which one to work on.</p></div></div><section class="card" id="card">${lessonHtml("target", "h2")}<div class="bar"><button class="btn main" id="next">Start building</button></div></section>`;
     bindLesson("target", $("#card")); $("#next").onclick = () => { S.gameIntro = true; go("game"); };
     world = null; return;
   }
-  main.innerHTML = `<div class="lvl"><div><div class="ttl"><h1 id="gTitle">${esc(G().cfg.title)}</h1></div><p class="brief">${gu ? (info ? esc(info.how || info.is + " Try it, then look inside to see how it works.") : `${gu.by ? `Made by ${esc(gu.by)}. ` : ""}This is your own copy, so you can look inside and change anything.`) : "You are the programmer now. Give each event a rule, and put any job you repeat in a function. Add blocks, drag them where you like, wire them up, and play to test. Select ? on any block to see what it does."}</p></div>
-      <div class="acts ${gu && !gu.inside ? "shut" : ""}">${gu ? `<button class="btn" id="lookIn" aria-expanded="${gu.inside}">${gu.inside ? "Hide the blocks" : "Look inside"}</button><button class="btn deep" id="keepIt" ${gameOpen() ? "" : 'disabled title="Opens after level 8"'}>Use it as My Game</button><button class="btn deep" id="fresh">Reset this game</button><button class="btn" id="toArc">${info && isRecipe(info.id) ? "Back to My Game" : "Back to the arcade"}</button>` : `<button class="btn" id="shareBtn">Share my game</button>${S.kept ? '<button class="btn" id="swapBtn">Swap to my other game</button>' : ""}`}</div></div>
+  main.innerHTML = `<div class="lvl"><div><div class="ttl"><h1 id="gTitle">${esc(G().cfg.title)}</h1></div><p class="brief">${gu ? (info ? esc(info.how || info.is + " Try it, then look inside to see how it works.") : `${gu.by ? `Made by ${esc(gu.by)}. ` : ""}This is your own copy, so you can look inside and change anything.`) : "You are the programmer now. This editor works like Unreal’s Blueprints. Everything in your game is made from a class, and each class has its own components, events and functions. Add nodes to an event, wire them up, and play to test. Select ? on any node to see what it does."}</p></div>
+      <div class="acts ${gu && !gu.inside ? "shut" : ""}">${gu ? `<button class="btn" id="lookIn" aria-expanded="${gu.inside}">${gu.inside ? "Hide the nodes" : "Look inside"}</button><button class="btn deep" id="keepIt" ${gameOpen() ? "" : 'disabled title="Opens after level 8"'}>Use it as My Game</button><button class="btn deep" id="fresh">Reset this game</button><button class="btn" id="toArc">${info && isRecipe(info.id) ? "Back to My Game" : "Back to the arcade"}</button>` : `<button class="btn" id="shareBtn">Share my game</button>${S.kept ? '<button class="btn" id="swapBtn">Swap to my other game</button>' : ""}`}</div></div>
     ${jamStrip()}<div class="studio ${gu && !gu.inside ? "shut" : ""}"><div><div class="editor" id="editor"><nav class="cb" id="tabs" aria-label="Everything in your game"></nav><div class="strip" id="strip" role="status"></div><div id="rule"></div></div>
       ${gu ? "" : `<div class="field"><label for="gNote">What did you improve, and why?</label><p class="note" id="gNoteN">Name one change that went past the goals. You could start with: I noticed that players…</p><textarea id="gNote" aria-describedby="gNoteN">${esc(G().note)}</textarea></div>
       <div class="bar">${testOpen() ? '<button class="btn main" id="toTest">Take the test</button>' : '<button class="btn main" id="toLevel">Back to the levels</button>'}</div>`}</div>
@@ -55,7 +55,7 @@ function openTab(k) {
 }
 /* What the editor shows is named by a key: set, map, kit (the ready-mades), ob1 (an object's own page), is:enemy (a built-in one), or else a rule or a function. */
 const isBuilt = k => /^is:/.test(k) && has(BUILT, k.slice(3)), isRule = k => !["set","map","kit","snd","col"].includes(k) && !isOb(k) && !isBuilt(k), gameFns = g => g.cfg.funcs.filter(f => !f.of);
-const TAB = k => k === "set" ? "Settings" : k === "map" ? "Level" : k === "snd" ? "Sounds" : k === "col" ? "Colours" : k === "kit" ? "New object" : isOb(k) ? kindName(G().cfg, k) : isBuilt(k) ? obTitle(k.slice(3)) : ruleName(G().cfg, k);
+const TAB = k => k === "set" ? "Settings" : k === "map" ? "Level" : k === "snd" ? "Sounds" : k === "col" ? "Colours" : k === "kit" ? "New class" : isOb(k) ? kindName(G().cfg, k) : isBuilt(k) ? obTitle(k.slice(3)) : ruleName(G().cfg, k);
 
 /* ---------- My Game: how an object looks ----------
    Each shape is its usual colour, then layers of [path in a 24 by 24 square, fill, line width, line colour]. m is the object's own colour and d is a darker one. */
@@ -70,6 +70,7 @@ const SHAPE_ART = {
   person:["#3f7fd6", ["M4 22v-4q0-6 8-6t8 6v4z","m",1.5], ["M12 2a4.800 4.800 0 1 0 .01 0z","#f0c9a0",1.5]],
   gem:["#b04be0", ["M6 3h12l5 7-11 12L1 10z","m",1.5], ["M1 10h22M8 10l4 12 4-12-4-7z","",1]],
   orb:["#35b5a0", ["M12 3a9 9 0 1 0 .01 0z","m",1.5], ["M8.500 6.500a2 2 0 1 0 .01 0z","#fff",0]],
+  disc:["#2aa6c9", ["M12 3a9 9 0 1 0 .01 0z","m",1.5], ["M12 6.500a5.500 5.500 0 1 0 .01 0z","d",1], ["M12 10a2 2 0 1 0 .01 0z","#fff",1], ["M5 9.500a7.500 7.500 0 0 1 4-4","",1.6,"#fff"]],
   coin:["#ffc42e", ["M12 4a8 8 0 1 0 .01 0z","m",1.5], ["M12 8.500v7","",2.5]],
   enemy:["#e0452f", ["M12 2l3 4.500 5-1-1 5L23 12l-4 1.500 1 5-5-1L12 22l-3-4.500-5 1 1-5L1 12l4-1.500-1-5 5 1z","m",1.5], ["M9.500 10.500v3M14.500 10.500v3","",2]],
   medkit:["#ffffff", ["M3 5h18v14H3z","m",1.5], ["M12 8v8M8 12h8","",3,"#0b8a57"]],
@@ -80,44 +81,51 @@ const SHAPE_ART = {
 const cssOf = c => `rgb(${c.map(v => Math.round(v * 255))})`, colourOf = (shape, tint, cfg) => hueOf(cfg, tint) || rgb(SHAPE_ART[shape][0]);
 const artOf = (shape, tint, cfg) => { const c = colourOf(shape, tint, cfg), own = {m:cssOf(c), d:cssOf(blend(c, [0, 0, 0], .28))}; return SHAPE_ART[shape].slice(1).map(([d, fill, w, line]) => ({d, w, fill:own[fill] || fill || "none", line:own[line] || line || "#16202e"})); };
 const shapeSvg = o => o.shape === "own" && o.model ? `<svg viewBox="0 0 24 24" aria-hidden="true"><image href="${modelIcon(o, G().cfg)}" width="24" height="24"/></svg>` : `<svg viewBox="0 0 24 24" aria-hidden="true">${artOf(o.shape, o.tint, G().cfg).map(l => `<path d="${l.d}" fill="${l.fill}" ${l.w ? `stroke="${l.line}" stroke-width="${l.w}" stroke-linejoin="round"` : ""}/>`).join("")}</svg>`;
-/* The same shape on a canvas, for the flat view. A solid one fills its square. */
+/* The same shape on a canvas, for the flat view. A solid one fills its square. Turning on Y looks like getting thinner and wider from here. */
 const drawnPaths = new Map();
 function drawShape(x, t, y, w) {
   const pose = t.anims ? poseNow(w, t, calm.matches) : null, all = pose && pose.all;
   if (t.model) { x.save(); if (t.comps.Collider && !t.comps.Collider.on) x.globalAlpha = .4; flatModel(x, {shape:"own", model:t.tint ? {parts:t.model.parts.map(p => ({...p, tint:t.tint}))} : t.model}, w.cfg, pose, t.x, y, t.block ? 1 : .82); x.restore(); return; }
-  const u = t.block ? 40 / 24 : 30 / 24; x.save(); if (all) { x.translate(t.x, y + 14); x.translate(all.m[0], -all.m[1]); x.rotate(-all.r[2] * RAD); x.scale(all.s[0] * (Math.cos(all.r[1] * RAD) || .02), all.s[1] * Math.max(.2, Math.abs(Math.cos(all.r[0] * RAD)))); x.translate(-t.x, -y - 14); }   // turning on Y looks like getting thinner and wider from here x.translate(t.x, y); x.scale(u, u); x.translate(-12, -12); x.lineJoin = "round"; if (t.comps.Collider && !t.comps.Collider.on) x.globalAlpha = .4;
+  const u = t.block ? 40 / 24 : 30 / 24; x.save(); if (all) { x.translate(t.x, y + 14); x.translate(all.m[0], -all.m[1]); x.rotate(-all.r[2] * RAD); x.scale(all.s[0] * (Math.cos(all.r[1] * RAD) || .02), all.s[1] * Math.max(.2, Math.abs(Math.cos(all.r[0] * RAD)))); x.translate(-t.x, -y - 14); }
+  x.translate(t.x, y); x.scale(u, u); x.translate(-12, -12); x.lineJoin = "round"; if (t.comps.Collider && !t.comps.Collider.on) x.globalAlpha = .4;
   artOf(t.shape, t.tint, w.cfg).forEach(l => { let p = drawnPaths.get(l.d); if (!p) drawnPaths.set(l.d, p = new Path2D(l.d)); if (l.fill !== "none") { x.fillStyle = l.fill; x.fill(p); } if (l.w) { x.strokeStyle = l.line; x.lineWidth = l.w; x.stroke(p); } });
   x.restore();
 }
 
 /* ---------- My Game: the browser. Folders are on the left, and what is inside the open one is on the right. ---------- */
-const FOLDERS = {game:"Game", objs:"Objects", events:"Events", funcs:"Functions", vars:"Variables"}, folderOf = k => ["set", "map", "snd", "col"].includes(k) ? "game" : !isRule(k) || ownerOf(G().cfg, k) ? "objs" : isFn(k) ? "funcs" : "events";
+const FOLDERS = {game:"Project", objs:"Classes", events:"Event Graph", funcs:"Functions", vars:"Variables"}, folderOf = k => ["set", "map", "snd", "col"].includes(k) ? "game" : !isRule(k) || ownerOf(G().cfg, k) ? "objs" : isFn(k) && !isEv(fnOf(G().cfg, k)) ? "funcs" : "events";
 const icon = (d, line) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="${d}" ${line ? 'fill="none" stroke="currentColor" stroke-width="2"' : 'fill="currentColor"'}/></svg>`;
 const ICONS = {folder:icon("M1 3h5l2 2h7v9H1z"), set:icon("M1 4h9M14 4h1M1 12h2M7 12h8M12 2v4M5 10v4", true), map:icon("M1 1h6v6H1zM9 1h6v6H9zM1 9h6v6H1zM9 9h6v6H9z"), event:icon("M9 0L2 9h5l-1 7 8-10H8z"), func:icon("M12 2.500C9 1 8 3 7.600 5L6.400 12c-.4 2-1.400 3-3.400 2M4.500 7h6", true), col:icon("M8 1q5 6 5 9a5 5 0 0 1-10 0q0-3 5-9z"), snd:icon("M1 5h3l5-4v14l-5-4H1zM11 5q2 3 0 6M13 3q3.500 5 0 10"), plus:icon("M8 2v12M2 8h12", true), back:icon("M10 2L4 8l6 6", true), parts:icon("M1 3h14v4H1zM1 9h14v4H1z")};
-let folder = null, moreEvents = false, moreObs = false, moreMarks = false;   // folder: the one being looked into. null means the folder that holds whatever is open
+let folder = null, moreEvents = false, moreObs = false, moreMarks = false, moreOwn = false;   // folder: the one being looked into. null means the folder that holds whatever is open
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-/* What starts a function, short enough for a tile. */
+/* What starts an event or a function that a learner made, short enough for a tile. */
 function startNote(g, f) {
-  const own = [f.key && `${keyName(f.key)} key`, f.on && "event"].filter(Boolean), n = callers(g, f.id).length;
-  return own.length ? own.join(" and ").replace(/^e/, "E") : n ? `Called by ${plural(n, "rule")}` : "Nothing starts it";
+  const own = [f.key && `${keyName(f.key)} key`, f.on && evName(f.on)].filter(Boolean), n = callers(g, f.id).length;
+  return own.length ? own.join(" and ") : n ? `Called ${n === 1 ? "once" : `from ${n} places`}` : "Not called yet";
 }
+/* The events of a class that are always in its Event Graph. The others wait behind More until they are used. */
+const plainEvent = (o, e) => ({begin:true, tick:true, touch:o.comps.includes("Collider"), foe:o.comps.includes("Collider") && (o.comps.includes("Damage") || !!o.fly), hit:o.comps.includes("Collider") && !o.fly, dead:o.comps.includes("Health"), wall:!!o.fly})[e] || false;
 const callers = (g, id) => ruleKeys(g.cfg).filter(k => callsIn(g, k).includes(id));
 function drawTabs() {
-  const g = G(), box = $("#tabs"), at = folder || folderOf(g.tab), vs = g.cfg.vars, all = g.cfg.funcs, fs = gameFns(g), board = isRule(g.tab), ob = !folder && objOf(g.cfg, isOb(g.tab) ? g.tab : board ? ownerOf(g.cfg, g.tab) : "");   // ob: the object whose own events and functions are listed
+  const g = G(), box = $("#tabs"), at = folder || folderOf(g.tab), vs = g.cfg.vars, all = g.cfg.funcs, fs = gameFns(g).filter(f => !f.ev), es = gameFns(g).filter(isEv), room = gameFns(g).length < MAX_FUNCS, board = isRule(g.tab), ob = !folder && objOf(g.cfg, isOb(g.tab) ? g.tab : board ? ownerOf(g.cfg, g.tab) : "");   // ob: the object whose own events and functions are listed
   const rare = MORE.filter(k => g.rules[k].nodes.length < 2 && g.tab !== k && !inPlay(g, k)), shown = EVENTS.filter(k => !rare.includes(k)), hid = MORE_OBS.filter(k => g.tab !== "is:" + k && !inPlay(g, k)), size = k => g.rules[k].nodes.length - 1;
-  const tile = (k, kind, name, note, dim, art) => `<button class="tile k-${kind} ${dim ? "dim" : ""}" data-tab="${k}" ${g.tab === k ? 'aria-current="true"' : ""}><i>${art || ICONS[kind]}</i><span>${esc(name)}<small>${esc(note)}</small></span></button>`;
-  const obTile = (k, art, name, note) => tile(k, "ob", name, note, false, art), fnTiles = l => l.map(f => tile(f.id, "func", f.name, size(f.id) ? startNote(g, f) : "Empty", !size(f.id))).join("");
-  const more = (id, open, n, word, tiles) => !n ? "" : (open ? `<p class="cbh">More ${word}s. These are optional.</p>` + tiles() : "") + `<button class="tile add" id="${id}" aria-expanded="${open}">${open ? `Show fewer ${word}s` : `More: ${plural(n, word)}`}</button>`;
-  const evTile = k => tile(k, "event", RULES[k], size(k) ? plural(size(k), "block") : "Empty", !size(k)), inTile = k => obTile("is:" + k, builtSvg(k), obTitle(k), "Built in");
+  const tile = (k, kind, name, note, dim, art, n) => `<button class="tile k-${kind} ${dim ? "dim" : ""}" data-tab="${k}" ${g.tab === k ? 'aria-current="true"' : ""}><i>${art || ICONS[kind]}</i><span>${esc(name)}<small>${esc(note)}</small></span>${n ? `<b title="${plural(n, "node")}">${n}<span class="vh"> ${n === 1 ? "node" : "nodes"}</span></b>` : ""}</button>`;
+  const obTile = (k, art, name, note) => tile(k, "ob", name, note, false, art), fnTiles = l => l.map(f => tile(f.id, f.ev ? "event" : "func", f.name, startNote(g, f), !size(f.id), "", size(f.id))).join("");
+  const more = (id, open, n, word, tiles, many = word + "s") => !n ? "" : (open ? `<p class="cbh">More ${many}. These are optional.</p>` + tiles() : "") + `<button class="tile add" id="${id}" aria-expanded="${open}">${open ? `Show fewer ${many}` : `More: ${n} ${n === 1 ? word : many}`}</button>`;
+  const evTile = k => tile(k, "event", evName(k), evIs(k), !size(k), "", size(k)), head = t => `<p class="cbh big">${t}</p>`, adder = (id, t) => `<button class="tile add" id="${id}"><i>${ICONS.plus}</i><span>${t}</span></button>`, limit = n => `<p class="note">${n} events and functions of your own is the limit.</p>`, inTile = k => obTile("is:" + k, builtSvg(k), obTitle(k), "Built in");
   const inside = {
     game:() => tile("set", "set", "Settings", "Title, player, look, variables") + tile("map", "map", "Level", g.cfg.rooms.length ? plural(g.cfg.rooms.length, "room") : "Rooms, walls, trigger boxes") + tile("snd", "snd", "Sounds", soundsOf(g.cfg).length || g.cfg.tune ? [soundsOf(g.cfg).length && plural(soundsOf(g.cfg).length, "sound"), g.cfg.tune && "a tune"].filter(Boolean).join(" and ") : "Optional: make your own") + tile("col", "col", "Colours", matsOf(g.cfg).length ? plural(matsOf(g.cfg).length, "colour") : "Optional: make your own"),
-    events:() => shown.map(evTile).join("") + more("moreEv", moreEvents, rare.length, "event", () => rare.map(evTile).join("")),
-    objs:() => { if (ob) { const own = all.filter(f => f.of === ob.id); return `<button class="tile k-back" data-fo="objs"><i>${ICONS.back}</i><span>All objects</span></button>` + obTile(ob.id, shapeSvg(ob), ob.name, plural(ob.comps.length, "component")) + Object.entries(OB_EVENTS).map(([e, t]) => { const k = ob.id + "_" + e; return tile(k, "event", t, size(k) ? plural(size(k), "block") : "Empty", !size(k)); }).join("") + fnTiles(own) + (own.length < MAX_OWN ? `<button class="tile add" id="fnNew"><i>${ICONS.plus}</i><span>New function</span></button>` : `<p class="note">${MAX_OWN} functions is the limit for one object.</p>`); }
-      return objsOf(g.cfg).map(o => obTile(o.id, shapeSvg(o), o.name, "Made by you")).join("") + (objsOf(g.cfg).length < MAX_OBJS ? `<button class="tile add" data-tab="kit" ${g.tab === "kit" ? 'aria-current="true"' : ""}><i>${ICONS.plus}</i><span>New object</span></button>` : `<p class="note">${MAX_OBJS} objects is the limit.</p>`) + Object.keys(BUILT).filter(k => !hid.includes(k)).map(inTile).join("") + more("moreOb", moreObs, hid.length, "object", () => hid.map(inTile).join("")) + (board ? '<p class="note tipdrag">Open one to see inside it, or drag it onto the canvas to get a reference to it.</p>' : ""); },
-    funcs:() => fnTiles(fs) + (fs.length < MAX_FUNCS ? `<button class="tile add" id="fnNew"><i>${ICONS.plus}</i><span>New function</span></button>` : `<p class="note">${MAX_FUNCS} functions is the limit.</p>`) + (board && fs.length ? '<p class="note tipdrag">Open one to change it, or drag it onto the canvas to call it.</p>' : ""),
+    events:() => shown.map(evTile).join("") + fnTiles(es) + (room ? adder("evNew", "Add a custom event") : limit(MAX_FUNCS)) + more("moreEv", moreEvents, rare.length, "event", () => rare.map(evTile).join("")) + '<p class="note tipdrag">These events belong to the whole game. Every class also has an Event Graph of its own.</p>',
+    objs:() => { if (ob) {
+        const own = all.filter(f => f.of === ob.id), evs = Object.keys(OB_EVENTS).map(e => ob.id + "_" + e), wait = evs.filter(k => !size(k) && g.tab !== k && !plainEvent(ob, obEvent(k).on)), free = own.length < MAX_OWN;
+        return `<button class="tile k-back" data-fo="objs"><i>${ICONS.back}</i><span>All classes</span></button>` + obTile(ob.id, shapeSvg(ob), ob.name, plural(ob.comps.length, "component"))
+          + head("Event Graph") + evs.filter(k => !wait.includes(k)).map(evTile).join("") + fnTiles(own.filter(isEv)) + (free ? adder("evNew", "Add a custom event") : "") + more("moreOwn", moreOwn, wait.length, "event", () => wait.map(evTile).join(""))
+          + head("Functions") + fnTiles(own.filter(f => !f.ev)) + (free ? adder("fnNew", "Add a function") : limit(MAX_OWN)); }
+      return objsOf(g.cfg).map(o => obTile(o.id, shapeSvg(o), o.name, "Made by you")).join("") + (objsOf(g.cfg).length < MAX_OBJS ? `<button class="tile add" data-tab="kit" ${g.tab === "kit" ? 'aria-current="true"' : ""}><i>${ICONS.plus}</i><span>New class</span></button>` : `<p class="note">${MAX_OBJS} classes is the limit.</p>`) + Object.keys(BUILT).filter(k => !hid.includes(k)).map(inTile).join("") + more("moreOb", moreObs, hid.length, "class", () => hid.map(inTile).join(""), "classes") + (board ? '<p class="note tipdrag">Open one to see inside it, or drag it onto the canvas to get a reference to it.</p>' : ""); },
+    funcs:() => fnTiles(fs) + (room ? adder("fnNew", "Add a function") : limit(MAX_FUNCS)) + `<p class="note tipdrag">A function runs when an event calls it.${board && fs.length ? " Drag one onto the canvas to call it." : ""}</p>`,
     vars:() => vs.map(v => `<button class="tile t-${v.type}" data-vgo="${v.id}">${glyph(v.type)}<span>${esc(v.name)}<small>${TYPES[v.type].name}</small></span></button>`).join("") + (vs.length < MAX_VARS ? `<button class="tile add" id="varNew"><i>${ICONS.plus}</i><span>New variable</span></button>` : `<p class="note">${MAX_VARS} variables is the limit.</p>`) + (board && vs.length ? '<p class="note tipdrag">Open one to change it, or drag it onto the canvas to read it.</p>' : "")
   }[at]();
-  const count = {game:"", objs:objsOf(g.cfg).length || "", events:EVENTS.filter(k => size(k)).length || "", funcs:fs.length || "", vars:vs.length || ""};
+  const count = {game:"", objs:objsOf(g.cfg).length || "", events:EVENTS.filter(k => size(k)).length + es.filter(f => size(f.id)).length || "", funcs:fs.length || "", vars:vs.length || ""};
   const html = `<div class="cbf" role="group" aria-label="Folders">${Object.entries(FOLDERS).map(([k, t]) => `<button data-fo="${k}" aria-pressed="${at === k}">${ICONS.folder}<span>${t}</span><b>${count[k]}</b></button>`).join("")}</div><div class="cbi" role="group" aria-label="${FOLDERS[at]}">${inside}</div>`;
   if (box._h !== html) {
     const where = at + (ob ? ob.id : ""), y = box._at === where && $(".cbi", box) ? $(".cbi", box).scrollTop : null; box._h = html; box._at = where; box.dataset.at = at; box.innerHTML = html;
@@ -127,42 +135,50 @@ function drawTabs() {
     $$("[data-vgo]", box).forEach(b => { b.onclick = () => { if (!justDragged) showVar(b.dataset.vgo); }; dragOut(b, "get:" + b.dataset.vgo); });
     if ($("#moreEv")) $("#moreEv").onclick = () => { moreEvents = !moreEvents; drawTabs(); $("#moreEv").focus({preventScroll:true}); };
     if ($("#moreOb")) $("#moreOb").onclick = () => { moreObs = !moreObs; drawTabs(); $("#moreOb").focus({preventScroll:true}); };
-    if ($("#fnNew")) $("#fnNew").onclick = () => newFunc(ob ? ob.id : "");
+    if ($("#moreOwn")) $("#moreOwn").onclick = () => { moreOwn = !moreOwn; drawTabs(); $("#moreOwn").focus({preventScroll:true}); };
+    if ($("#fnNew")) $("#fnNew").onclick = () => newFunc(ob ? ob.id : ""); if ($("#evNew")) $("#evNew").onclick = () => newFunc(ob ? ob.id : "", true);
     if ($("#varNew")) $("#varNew").onclick = () => { showVar(); $("#varAdd").click(); };
   }
-  $("#fires").innerHTML = shown.concat(objsOf(g.cfg).filter(o => obKeys(g.cfg, o.id).concat(all.filter(f => f.of === o.id).map(f => f.id)).some(k => isWired(g, k))).map(o => o.id), fs.filter(f => isWired(g, f.id)).map(f => f.id)).map(k => `<span data-ev="${k}">${esc(TAB(k))}</span>`).join("");
+  $("#fires").innerHTML = shown.concat(objsOf(g.cfg).filter(o => obKeys(g.cfg, o.id).concat(all.filter(f => f.of === o.id).map(f => f.id)).some(k => isWired(g, k))).map(o => o.id), gameFns(g).filter(f => isWired(g, f.id)).map(f => f.id)).map(k => `<span data-ev="${k}">${esc(TAB(k))}</span>`).join("");
   const mine = [...new Set(all.filter(ownKey).map(f => f.key))].map(k => [k, all.filter(f => ownKey(f) && f.key === k).map(f => f.name).join(" and ")]);
   $("#fnKeys").textContent = mine.map(([k, n]) => ` ${keyName(k)} runs ${n}.`).join("");
 }
-function focusTab() { const t = $(`[data-tab="${G().tab}"]`) || $("#fnNew") || $("[data-fo]"); if (t) t.focus({preventScroll:true}); }
+function focusTab() { const t = $(`[data-tab="${G().tab}"]`) || $("#fnNew") || $("#evNew") || $("[data-fo]"); if (t) t.focus({preventScroll:true}); }
 /* Opens Settings at one variable, or at the whole list. */
 function showVar(id) {
   setFull(false); openTab("set"); const f = $(id ? `[data-vn="${id}"]` : "#varAdd"); if (f) f.focus({preventScroll:true}); (id ? f.closest(".vrow") : $("#varH")).scrollIntoView({block:"center", behavior:"instant"});
 }
 
-/* ---------- My Game: making functions ---------- */
-function newFunc(of) {   // of: the object it belongs to, or nothing for one that the whole game can use
-  const g = G(), f = cleanFunc({id:"fn" + g.next++, name:"New function", ...(of ? {of, ins:[]} : {})}, g.cfg.funcs, g.cfg.objs); if (!f) return;
+/* ---------- My Game: making events and functions ---------- */
+function newFunc(of, ev) {   // of: the class it belongs to, or nothing for one that the whole game can use. ev: a custom event, not a function
+  const g = G(), f = cleanFunc({id:"fn" + g.next++, name:ev ? "New event" : "New function", ins:[], ...(ev ? {ev:true} : {}), ...(of ? {of} : {})}, g.cfg.funcs, g.cfg.objs); if (!f) return;
   g.cfg.funcs.push(f); g.rules[f.id] = blankRule(); gameEdited(); openTab(f.id); $("#fnName").focus({preventScroll:true}); $("#fnName").select();
+}
+/* Where the open graph is, as the bar above a graph in Unreal says it. */
+function crumbHtml(g, k) {
+  const of = ownerOf(g.cfg, k), f = isFn(k) && fnOf(g.cfg, k), on = f && !f.ev ? "Functions" : "Event Graph", arrow = icon("M5 2l6 6-6 6", true);
+  return `<nav class="crumb" aria-label="Where this graph is">${of ? `<button data-go="${of}">${esc(kindName(g.cfg, of))}</button>${arrow}<span>${on}</span>` : `<button data-go="${f && !f.ev ? "funcs" : "events"}">${on}</button>`}${arrow}<b>${esc(f ? f.name : evName(k))}</b></nav>`;
 }
 function funcBar(g, id) {
   const f = fnOf(g.cfg, id), E = obEvent(f.on), of = f.of && kindName(g.cfg, f.of), by = callers(g, id).filter(k => k !== id), opt = (v, t, on) => `<option value="${v}" ${on ? "selected" : ""}>${esc(t)}</option>`, thing = E ? {foe:"the enemy", hit:"the shot", hear:"whatever"}[E.on] || "the player" : f.on && TOUCHED[f.on] ? "the " + LABEL[{shot:"enemy", ouch:"shot", defeat:"enemy", hear:"enemy"}[f.on] || f.on].toLowerCase() : "the player";
   const touched = f.key && f.on && thing !== "the player" ? `${thing} that was touched, or the player for the key` : thing + (thing === "the player" ? "" : E ? E.on === "hear" ? " made the noise" : E.on === "foe" ? " that touched it" : " that hit it" : f.on === "defeat" ? " that lost" : f.on === "hear" ? " that heard it" : f.on === "shot" ? " that was hit" : " that was touched"), first = f.ins.find(p => p.type === "ref");
   const then = listed(f.ins.map(p => `${p.name} is ${p.type !== "ref" ? show(p.val) : p === first ? touched : "the player"}`).map(esc));
   const from = by.map(k => `<button class="link" data-vr="${k}">${esc(ruleName(g.cfg, k))}</button>`).join(" ");
-  return `<section class="fnbar" aria-label="About this function"><label>Name<input class="txt" type="text" id="fnName" maxlength="20" value="${esc(f.name)}"></label>
-    <label>Start on an event<select class="txt" id="fnOn">${opt("", "No event", !f.on)}${(f.of ? obKeys(g.cfg, f.of) : FN_EVENTS).map(k => opt(k, evName(k), f.on === k)).join("")}</select></label>
-    <label>Start on a key<select class="txt" id="fnKey">${opt("", "No key", !f.key)}${FN_KEYS.map(k => opt(k, keyName(k), f.key === k)).join("")}</select></label>
-    ${f.key ? `<label>When<select class="txt" id="fnUp">${opt("", "It is pressed", !f.up)}${opt("1", "It is let go", f.up)}</select></label>` : ""}
-    <button class="btn" id="fnDel" aria-label="Delete ${esc(f.name)}">Delete</button>
+  const word = f.ev ? "event" : "function", slow = isSlow(g.rules[id]), mine = of ? `It belongs to ${esc(of)}, so Self is the ${esc(of)} that runs it.${f.key ? ` The key runs it on every ${esc(of)} in the room.` : ""} ` : "";
+  const say = f.key || f.on ? `${esc(startsOn(g.cfg, id))}. ${then ? `Then ${then}.` : ""}${from ? ` Also called from: ${from}` : ""}` : from ? `Called from: ${from}. ${f.ins.length ? `Each call hands over its own ${listed(f.ins.map(p => esc(p.name)))}.` : ""}` : f.ev ? `Nothing starts this event yet. Choose an input key, bind it to another event, or add Call ${esc(f.name)} somewhere else.` : `Nothing calls this function yet. Add Call ${esc(f.name)} to an event.`;
+  return `<section class="fnbar" aria-label="About this ${word}"><label>${f.ev ? "Custom event" : "Function"}<input class="txt" type="text" id="fnName" maxlength="20" aria-label="Name of this ${word}" value="${esc(f.name)}"></label>
+    ${f.ev ? `<label>Input key<select class="txt" id="fnKey">${opt("", "None", !f.key)}${FN_KEYS.map(k => opt(k, keyName(k), f.key === k)).join("")}</select></label>
+    ${f.key ? `<label>When<select class="txt" id="fnUp">${opt("", "Pressed", !f.up)}${opt("1", "Released", f.up)}</select></label>` : ""}
+    <label>Bind to event<select class="txt" id="fnOn">${opt("", "None", !f.on)}${(f.of ? obKeys(g.cfg, f.of) : FN_EVENTS).map(k => opt(k, evName(k), f.on === k)).join("")}</select></label>` : ""}
+    <div class="end"><button class="btn" id="fnTurn" ${slow ? 'disabled title="It has a node that takes time, and a function has to finish straight away"' : ""}>Convert to ${f.ev ? "function" : "event"}</button><button class="btn" id="fnDel" aria-label="Delete ${esc(f.name)}">Delete</button></div>
     ${insHtml(f)}
-    <p class="note" id="fnNote">${of ? `Belongs to ${esc(of)}, so This object is the ${esc(of)} that runs it.${f.key ? ` The key runs it on every ${esc(of)} in the room.` : ""} ` : ""}${f.key || f.on ? `${esc(startsOn(g.cfg, id))}. ${then ? `Then ${then}.` : ""}${from ? ` Also called from: ${from}` : ""}` : from ? `Called from: ${from}. ${f.ins.length ? `Each call hands over its own ${listed(f.ins.map(p => esc(p.name)))}.` : ""}` : `Nothing starts this function yet. Choose an event or a key, or add Call ${esc(f.name)} to another rule.`}</p></section>`;
+    <p class="note" id="fnNote">${mine}${say}</p>${f.ev ? "" : '<p class="note">A function finishes straight away. Delay, Move Actor To and Ask Player take time, so they only work in events.</p>'}</section>`;
 }
 /* The inputs of a function: a name, a type and a default for each. */
 function insHtml(f) {
   const val = p => { const at = `class="txt" data-iv="${p.id}" aria-label="Default for ${esc(p.name)}"`;
     return p.type === "ref" ? "" : `<span class="fid">Default ${p.type === "bool" ? `<select ${at}>${[true, false].map(b => `<option ${p.val === b ? "selected" : ""}>${b}</option>`).join("")}</select>` : p.type === "string" ? `<input ${at} type="text" maxlength="40" value="${esc(p.val)}">` : `<input ${at} type="number" min="-1000" max="1000" step="${p.type === "float" ? .1 : 1}" value="${p.val}">`}</span>`; };
-  return `<div class="fnins" role="group" aria-labelledby="insH"><h3 id="insH">Inputs</h3><p class="note">What this function is handed when it starts. Each one is a pin on the function and on its Call blocks.</p>
+  return `<div class="fnins" role="group" aria-labelledby="insH"><h3 id="insH">Inputs</h3><p class="note">What this ${f.ev ? "event" : "function"} is handed when it starts. Each one is a pin on its first node, and on every Call ${esc(f.name)}.</p>
     <div class="fnlist">${f.ins.map(p => { const an = `${/^[IOE]/.test(TYPES[p.type].name) ? "an" : "a"} ${TYPES[p.type].name}`; return `<div class="fin t-${p.type}" role="group" aria-label="Input ${esc(p.name)}"><button class="tq" data-ih="${p.type}" title="What is ${an}?" aria-label="What is ${an}?">${glyph(p.type)}</button>
       <input class="txt" type="text" maxlength="20" data-in="${p.id}" aria-label="Input name" value="${esc(p.name)}"><select class="txt" data-it="${p.id}" aria-label="Type of ${esc(p.name)}">${IN_TYPES.map(t => `<option value="${t}" ${p.type === t ? "selected" : ""}>${TYPES[t].name}</option>`).join("")}</select>${val(p)}
       <button class="rem" data-id="${p.id}" aria-label="Remove ${esc(p.name)}" title="Remove this input">\u00d7</button></div>`; }).join("")}
@@ -176,7 +192,7 @@ function bindIns(g, f) {
   $$("[data-ih]").forEach(b => b.onclick = () => openGuide(b.dataset.ih));
   $("#insAdd").onclick = () => {
     let i = 1; while (get("in" + i)) i++; const p = {id:"in" + i, name:varName(f.ins, "New input"), type:"int", val:0}; f.ins.push(p);
-    tell(`[data-in="${p.id}"]`, `${p.name} is added.`, "Give it a name that says what it holds, then choose its type. Its pin is on the function now, and on every Call block for it."); $(`[data-in="${p.id}"]`).select();
+    tell(`[data-in="${p.id}"]`, `${p.name} is added.`, "Give it a name that says what it holds, then choose its type. Its pin is on the first node now, and on every Call node."); $(`[data-in="${p.id}"]`).select();
   };
   $$("[data-in]").forEach(e => e.onchange = () => { const p = get(e.dataset.in), n = varName(f.ins, e.value.trim() || p.name, p); if (n === p.name) { e.value = n; return; } p.name = n; tell(); });
   $$("[data-iv]").forEach(e => e.onchange = () => { const p = get(e.dataset.iv); p.val = p.type === "bool" ? e.value === "true" : p.type === "string" ? e.value : convert(e.value === "" ? p.val : p.type === "int" ? Math.round(+e.value) : +e.value, p.type); tell(`[data-iv="${p.id}"]`); });
@@ -185,7 +201,7 @@ function bindIns(g, f) {
     const p = get(e.dataset.it), was = {...p}, calls = callsTo(g, f.id); p.type = e.value; p.val = convert(was.val, p.type);
     calls.forEach(([k, n]) => { const o = g.rules[k].ops, at = slot(n, was), v = o[at]; delete o[at]; if (v != null && was.type !== "ref" && p.type !== "ref") { const to = convert(v, p.type); o[slot(n, p)] = p.type === "bool" ? String(to) : to; } });
     const bad = ruleKeys(g.cfg).filter(k => { const lv = ruleLevel(k, g.rules[k], g.cfg), mine = calls.filter(c => c[0] === k).map(c => `${c[1].id}.${callPin(p)}`); return g.rules[k].wires.some(w => { const [x, y] = w.split(">"); return (k === f.id && x === "ev." + p.id || mine.includes(y)) && !fits(pinIn(lv, x).p.type, pinIn(lv, y).p.type); }); });
-    tell(`[data-it="${p.id}"]`, `${p.name} is now ${a(p.type)}.`, (p.type === "ref" ? "It holds an object from the game." : `Its default is ${show(p.val)}.`) + (bad.length ? ` Check your wires in: ${names(bad)}. The new type does not fit there.` : ""));
+    tell(`[data-it="${p.id}"]`, `${p.name} is now ${a(p.type)}.`, (p.type === "ref" ? "It holds an actor from the game." : `Its default is ${show(p.val)}.`) + (bad.length ? ` Check your wires in: ${names(bad)}. The new type does not fit there.` : ""));
   });
   $$(".fin [data-id]").forEach(b => b.onclick = () => {
     const p = get(b.dataset.id), at = f.ins.indexOf(p), cut = [], drop = (k, test) => { const r = g.rules[k], left = r.wires.filter(w => !test(w)); if (left.length < r.wires.length) cut.push(k); r.wires = left; };
@@ -196,88 +212,99 @@ function bindIns(g, f) {
 function bindFunc(g, id) {
   const f = fnOf(g.cfg, id), done = focus => { edited(); renderRule(); $(focus).focus({preventScroll:true}); };
   $("#fnName").onchange = e => { const n = varName(g.cfg.funcs.filter(x => (x.of || "") === (f.of || "")), e.target.value.trim() || f.name, f); if (n === f.name) { e.target.value = n; return; } f.name = n; edited(); renderRule(); };
-  $("#fnOn").onchange = e => { f.on = e.target.value; done("#fnOn"); }; $("#fnKey").onchange = e => { f.key = e.target.value; if (!f.key) f.up = false; done("#fnKey"); };
+  if (f.ev) { $("#fnOn").onchange = e => { f.on = e.target.value; done("#fnOn"); }; $("#fnKey").onchange = e => { f.key = e.target.value; if (!f.key) f.up = false; done("#fnKey"); }; }
+  $("#fnTurn").onclick = () => {
+    if (f.ev) { const had = f.on || f.key; f.on = f.key = ""; f.up = false; delete f.ev; done("#fnTurn"); say("", `${f.name} is a function now.`, `It runs when an event calls it.${had ? " It no longer has an input key, and it is not bound to an event." : ""}`); }
+    else { f.ev = true; done("#fnTurn"); say("", `${f.name} is an event now.`, "It can have an input key, be bound to another event, and hold a Delay. It can still be called."); }
+  };
   if ($("#fnUp")) $("#fnUp").onchange = e => { f.up = !!e.target.value; done("#fnUp"); };
   bindIns(g, f);
   $$(".fnbar [data-vr]").forEach(b => b.onclick = () => { openTab(b.dataset.vr); focusTab(); });
   $("#fnDel").onclick = () => {
     const by = callers(g, id).filter(k => k !== id).map(k => ruleName(g.cfg, k)); g.cfg.funcs = g.cfg.funcs.filter(x => x !== f); if (id === "func") g.rules.func = blankRule(); else delete g.rules[id];
     dropCalls(g, id);
-    const next = gameFns(g)[0]; g.tab = f.of || (next ? next.id : "coin"); folder = f.of ? null : "funcs"; picked = null; views[id] = null; gameEdited(); save(); renderRule(); focusTab();
-    say("", `${f.name} is deleted.`, by.length ? `Its Call blocks were removed from: ${by.join(", ")}. Select Undo to bring everything back.` : "Select Undo to bring it back.");
+    const next = gameFns(g).find(x => !x.ev === !f.ev); g.tab = f.of || (next ? next.id : "coin"); folder = f.of ? null : f.ev ? "events" : "funcs"; picked = null; views[id] = null; gameEdited(); save(); renderRule(); focusTab();
+    say("", `${f.name} is deleted.`, by.length ? `Its Call nodes were removed from: ${by.join(", ")}. Select Undo to bring everything back.` : "Select Undo to bring it back.");
   };
 }
 
 /* ---------- My Game: making objects ---------- */
-const PART_IS = {Transform:"Where it is, and how big. Every object has one.", Mesh:"What you see.", Collider:"Lets it be touched and shot.", Movement:"Lets it move by itself.", Health:"Gives it HP to lose.", Damage:"How much harm it does. Get damage reads it."};
+const PART_IS = {Transform:"Where it is, and how big. Every actor has one.", Mesh:"What you see.", Collider:"Lets it be touched and shot.", Movement:"Lets it walk around by itself.", Projectile:"Lets it fly in a straight line, like a bullet, a ball or a disc.", Health:"Gives it HP to lose.", Damage:"How much harm it does. Get Damage reads it."};
+const compName = p => COMP[p] || p;
 /* The Objects folder calls a shot a Bullet, which is the word most learners look for. Blocks, events and lessons say shot. */
 const obTitle = k => k === "shot" ? "Bullet" : LABEL[k];
 const builtSvg = k => k === "shot" ? shapeSvg({shape:"orb", tint:"yellow"}) : SHAPE_ART[k] ? shapeSvg({shape:k, tint:""}) : `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK_ART[k === "player" ? "p" : "x"]}</svg>`;
-const kitParts = o => o.comps.join(", ");
+const compsOf = (o, k) => o.comps.map(p => k === "shot" && p === "Movement" ? "Projectile" : p), kitParts = (o, k) => compsOf(o, k).map(compName).join(", ");
 function kitHtml(g) {
-  const full = objsOf(g.cfg).length >= MAX_OBJS, card = (at, art, name, is, o) => `<button ${at} ${full ? "disabled" : ""}>${art}<span>${esc(name)}</span><small>${esc(is)}</small><small>${esc(kitParts(o))}</small></button>`;
+  const full = objsOf(g.cfg).length >= MAX_OBJS, card = (at, art, name, is, o, k) => `<button ${at} ${full ? "disabled" : ""}>${art}<span>${esc(name)}</span><small>${esc(is)}</small><small>${esc(kitParts(o, k))}</small></button>`;
   const kits = want => Object.entries(KITS).filter(([k]) => want(k)).map(([k, x]) => card(`data-kit="${k}"`, shapeSvg({...x.obj, tint:x.obj.tint || ""}), x.name, x.is, x.obj)).join("");
-  return `<section class="obj" aria-labelledby="obH"><h2 id="obH">New object</h2><p class="note">Start from an empty one. Everything about it can be changed afterwards: its components, its events and its functions.${full ? ` ${MAX_OBJS} objects is the limit, so delete one first.` : ""}</p>
+  return `<section class="obj" aria-labelledby="obH"><h2 id="obH">New class</h2><p class="note">A class is the design for one kind of actor. It has its own components, events and functions, and all of them can be changed afterwards.${full ? ` ${MAX_OBJS} classes is the limit, so delete one first.` : ""}</p>
     <div class="kits">${kits(k => k === "empty")}</div>
-    <details class="vcode" id="kitMore" ${S.kitMore ? "open" : ""}><summary>More: ${Object.keys(KITS).length - 1} ready-made objects, and copies of the built-in ones</summary><p class="note">These are optional. Each one comes with rules that you can open, take apart and change.</p>
+    <details class="vcode" id="kitMore" ${S.kitMore ? "open" : ""}><summary>More: ${Object.keys(KITS).length - 1} ready-made classes, and copies of the built-in ones</summary><p class="note">These are optional. Each one comes with events that you can open, take apart and change.</p>
     <div class="kits">${kits(k => k !== "empty")}</div>
-    <h3>Copy one that the game already has</h3><p class="note">The copy starts with rules that do what most games do with it. The built-in one stays as it is.</p>
-    <div class="kits">${Object.keys(BUILT).filter(k => BUILT[k].copy).map(k => card(`data-copy="${k}"`, builtSvg(k), obTitle(k), BUILT[k].copy.rules ? `With rules for: ${Object.keys(BUILT[k].copy.rules).map(e => small(OB_EVENTS[e])).join(", ")}.` : "No rules yet.", BUILT[k])).join("")}</div></details></section><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
+    <h3>Copy one that the game already has</h3><p class="note">The copy starts with events that do what most games do with it. The built-in one stays as it is.</p>
+    <div class="kits">${Object.keys(BUILT).filter(k => BUILT[k].copy).map(k => card(`data-copy="${k}"`, builtSvg(k), obTitle(k), BUILT[k].copy.rules ? `With events for: ${Object.keys(BUILT[k].copy.rules).map(e => OB_EVENTS[e]).join(", ")}.` : "No events yet.", BUILT[k], k)).join("")}</div></details></section><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
 }
 /* ---------- My Game: how to get hold of an object ----------
    Every object's page says which blocks give a reference to it. Each line is [when, which pin or block]. */
 function waysTo(g, k) {
   const own = objOf(g.cfg, k), n = own ? own.name : kindWord(k), menu = own ? n : BLOCKS.getob.ops[k];
-  if (k === "player") return [["Any time", "The Player block"], ["A shot hits the player", "Player again. The Shot pin on that event is the bullet"]];
-  return [...(own ? [["In its own rules and functions", "This object"]] : []),
-    ...(k === "shot" ? [["You fire one", "The New shot pin on Fire a shot"], ["One hits an enemy", "The Shot pin on A shot hits an enemy"], ["One hits the player", "The Shot pin on A shot hits the player"]] : own ? [] : TOUCHED[k] ? [["The player touches one", `The ${TOUCHED[k]} pin on ${RULES[k]}`]] : []),
-    ...(k === "enemy" ? [["A shot hits one", "The Enemy hit pin on A shot hits an enemy"]] : []), ["A rule makes one", `The New object pin on Spawn object at, set to ${menu}`],
-    ["You want the closest one", `Get nearest, set to ${menu}`], ["You want any one that is there", `Get object, set to ${menu}`], ["You want all of them", `Get all, set to ${own ? n : MANY[k]}, then For each item`]];
+  if (k === "player") return [["Any time", "Get Player Character"], ["On Hit (Player)", "Player again. The Shot pin on that event is the bullet"]];
+  return [...(own ? [["In its own events and functions", "Self"]] : []),
+    ...(k === "shot" ? [["You fire one", "The New Shot pin on Spawn Projectile"], ["One hits an enemy", "The Shot pin on On Hit (Enemy)"], ["One hits the player", "The Shot pin on On Hit (Player)"]] : own ? [] : TOUCHED[k] ? [["The player touches one", `The ${TOUCHED[k]} pin on ${RULES[k]}`]] : []),
+    ...(k === "enemy" ? [["A shot hits one", "The Enemy hit pin on On Hit (Enemy)"]] : []), ["An event makes one", `The New actor pin on Spawn Actor from Class, set to ${menu}`],
+    ["You want the closest one", `Find Nearest Actor, set to ${menu}`], ["You want any one that is there", `Get Actor of Class, set to ${menu}`], ["You want all of them", `Get All Actors of Class, set to ${own ? n : MANY[k]}, then For Each Loop`]];
 }
 function refsHtml(g, k) {
   return `<h3>How to get a reference to it</h3><table class="refs"><thead><tr><th scope="col">When</th><th scope="col">Use</th></tr></thead><tbody>${waysTo(g, k).map(([a, b]) => `<tr><td>${esc(a)}</td><td class="t-ref">${glyph("ref")}<span>${esc(b)}</span></td></tr>`).join("")}</tbody></table>
-    <p class="note">${k === "shot" ? "Blocks and events call it a shot. To change a bullet after you fire it, wire New shot into Set damage, Set size, Set colour or Turn to face. To change its speed, wire New shot into Get component, choose Movement, and wire that into Set speed." : "Open a rule or a function, then drag this object from the Objects folder onto the canvas."} <button class="link" id="obRef">What is a reference?</button></p>`;
+    <p class="note">${k === "shot" ? "Nodes and events call it a shot. To change a bullet after you fire it, wire New Shot into Set Damage, Set Actor Scale, Set Material or Look at Actor. To change its speed or its direction, wire New Shot into Set Velocity." : "Open an event or a function, then drag this class from the Classes folder onto the canvas."} <button class="link" id="obRef">What is a reference?</button></p>`;
 }
 function builtHtml(k) {
   const b = BUILT[k];
   return `<section class="obj" aria-labelledby="obH"><div class="obhead"><span class="obpic">${builtSvg(k)}</span><div><h2 id="obH">${obTitle(k)}</h2><p class="note" style="margin:0">${esc(b.is)}</p></div>${b.copy ? '<div class="end"><button class="btn main" id="obMake">Make your own from this</button></div>' : ""}</div>
-    <h3>Components</h3><div class="obparts">${["Transform", ...b.comps].map(p => `<div class="part"><h4>${p}</h4><p>${p === "Collider" ? b.solid ? "It blocks the way." : "The player walks through it, and it notices." : PART_IS[p]}</p></div>`).join("")}</div>
-    ${b.on.length ? `<h3>Events it starts</h3><div class="addparts">${b.on.map(e => `<button class="btn" data-goev="${e}">${esc(RULES[e])}</button>`).join("")}</div>` : ""}
+    <h3>Components</h3><div class="obparts">${["Transform", ...compsOf(b, k)].map(p => `<div class="part"><h4>${compName(p)}</h4><p>${p === "Collider" ? b.solid ? "It blocks the way." : "The player walks through it, and it notices." : PART_IS[p]}</p></div>`).join("")}</div>
+    ${b.on.length ? `<h3>Events about it</h3><div class="addparts">${b.on.map(e => `<button class="btn" data-goev="${e}">${esc(RULES[e])}</button>`).join("")}</div>` : ""}
     ${refsHtml(G(), k)}
     <p class="note">This one is built in, so its components stay as they are.${b.copy ? " Your own copy can be changed in every way." : ""}</p></section><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
 }
 function obHtml(g, o) {
-  const num = (k, a, b, st, label) => `<label>${label}<input class="txt" type="number" data-ok="${k}" min="${a}" max="${b}" step="${st}" value="${o[k]}"></label>`, sel = (k, list, label) => `<label>${label}<select class="txt" data-ok="${k}">${list.map(([v, t]) => `<option value="${v}" ${String(o[k]) === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
-  const part = (p, body) => `<div class="part ${p === "Mesh" ? "wide" : ""}" role="group" aria-label="${p}"><h4>${p}</h4><p>${PART_IS[p]}</p>${body}${p === "Transform" ? "" : `<button class="rem" data-off="${p}" aria-label="Remove ${p}" title="Remove this component">\u00d7</button>`}</div>`, letter = markOf(o.id), placed = g.cfg.rooms.reduce((n, r) => n + r.split(letter).length - 1, 0);
+  const val = k => k.startsWith("fly.") ? o.fly[k.slice(4)] : o[k], list = Object.entries;
+  const num = (k, a, b, st, label) => `<label>${label}<input class="txt" type="number" data-ok="${k}" min="${a}" max="${b}" step="${st}" value="${val(k)}"></label>`, sel = (k, list, label) => `<label>${label}<select class="txt" data-ok="${k}">${list.map(([v, t]) => `<option value="${v}" ${String(val(k)) === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+  const part = (p, body) => `<div class="part ${p === "Mesh" ? "wide" : p === "Projectile" ? "wide stack" : ""}" role="group" aria-label="${compName(p)}"><h4>${compName(p)}</h4><p>${PART_IS[p]}</p>${body}${p === "Transform" ? "" : `<button class="rem" data-off="${p}" aria-label="Remove ${compName(p)}" title="Remove this component">\u00d7</button>`}</div>`, letter = markOf(o.id), placed = g.cfg.rooms.reduce((n, r) => n + r.split(letter).length - 1, 0);
   const body = {Mesh:() => `${o.shape === "own" ? `<p style="margin:0">Your own model, with ${plural(o.model.parts.length, "part")}. Each part has its own colour.</p>` : sel("tint", [["", "Its usual colour"], ...COLOURS.map(c => [c, c[0].toUpperCase() + c.slice(1)]), ...matsOf(g.cfg).map(m => [m.id, m.name])], "Colour")}<div class="shapes" role="group" aria-label="Shape">${o.model ? `<button data-shape="own" aria-pressed="${o.shape === "own"}" aria-label="Your own model" title="Your own model">${shapeSvg({shape:"own", model:o.model})}</button>` : ""}${Object.entries(SHAPES).map(([k, t]) => `<button data-shape="${k}" aria-pressed="${o.shape === k}" aria-label="${t}" title="${t}">${shapeSvg({shape:k, tint:o.tint})}</button>`).join("")}</div><div class="obmake"><button class="btn" id="obModel">${o.model ? "Change your model" : "Make your own model"}</button><button class="btn" id="obAnims">${(o.anims || []).length ? `Animations: ${o.anims.length}` : "Animations"}</button></div>`,
-    Collider:() => sel("solid", [["false", "Walks through it"], ["true", "Is blocked by it"]], "The player"), Movement:() => num("speed", 0, 12, .5, "Speed") + sel("mind", Object.entries(MINDS).map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)]), "Behaviour"),
+    Collider:() => sel("solid", [["false", "Walks through it"], ["true", "Is blocked by it"]], "The player"), Projectile:() => num("speed", 0, 20, .5, "Initial speed") + sel("fly.dir", list(FLY.dir), "Direction when it is spawned") + sel("fly.hit", list(FLY.hit), "When it hits a wall") + (o.fly.hit === "bounce" ? num("fly.keep", 0, 1, .1, "Bounciness, from 0 to 1") : "") + num("fly.drag", 0, 5, .1, "Friction, 0 for none") + num("fly.life", 0, 30, .5, "Life span in seconds, 0 for ever"),
+    Movement:() => num("speed", 0, 12, .5, "Speed") + sel("mind", Object.entries(MINDS).map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)]), "Behaviour"),
     Health:() => num("hp", 1, 1000, 1, "Starting HP"), Damage:() => num("damage", 0, 1000, 1, "Amount") + sel("against", [["player", "The player"], ["enemy", "Enemies"]], "Its shots can hit")}, off = PARTS.filter(p => !o.comps.includes(p));
+  const own = g.cfg.funcs.filter(f => f.of === o.id), evs = obKeys(g.cfg, o.id), full = own.length >= MAX_OWN, used = evs.filter(k => g.rules[k].nodes.length > 1), go = (k, t, ic) => `<button class="btn" data-goev="${k}">${ICONS[ic]}${esc(t)}</button>`;
   return `<section class="obj" aria-label="${esc(o.name)}"><div class="obhead"><span class="obpic">${shapeSvg(o)}</span><label>Name<input class="txt" type="text" id="obName" maxlength="20" value="${esc(o.name)}"></label><div class="end"><button class="btn" id="obTwin" ${objsOf(g.cfg).length < MAX_OBJS ? "" : "disabled"}>Make a copy</button><button class="btn" id="obDel" aria-label="Delete ${esc(o.name)}">Delete</button></div></div>
-    <p class="note">This page is the design. In Unreal it would be a Blueprint class, and in Unity a prefab. Every ${esc(o.name)} in the game is made from it. Its events and functions are with it in the Objects folder.</p>
+    <p class="note">This page is the class, which is the design. In Unreal it would be a Blueprint class, and in Unity a prefab. Every ${esc(o.name)} in the game is an actor made from it.</p>
     <h3>Components</h3><div class="obparts">${part("Transform", num("size", .5, 4, .5, "Size"))}${o.comps.map(p => part(p, body[p]())).join("")}</div>
-    <div class="addparts">${off.map(p => `<button class="btn" data-on="${p}" title="${PART_IS[p]}">Add ${p}</button>`).join("")}<button class="link" id="obHelp">What is a component?</button></div>
+    <div class="addparts">${off.map(p => `<button class="btn" data-on="${p}" title="${PART_IS[p]}">Add ${compName(p)}</button>`).join("")}<button class="link" id="obHelp">What is a component?</button></div>
+    <h3>Event Graph</h3><p class="note">What makes it do something. Self is the ${esc(o.name)} that the event is running on.</p><div class="addparts">${used.map(k => go(k, evName(k), "event")).join("")}${own.filter(isEv).map(f => go(f.id, f.name, "event")).join("")}<label class="obadd"><span class="vh">Add an event</span><select class="txt" id="obEv"><option value="">Add an event</option>${evs.filter(k => !used.includes(k)).map(k => `<option value="${k}">${esc(evName(k))}: ${esc(evIs(k)[0].toLowerCase() + evIs(k).slice(1))}</option>`).join("")}${full ? "" : '<option value="new">Custom event: you choose what starts it</option>'}</select></label></div>
+    <h3>Functions</h3><p class="note">Steps with a name, which any of its events can call.</p><div class="addparts">${own.filter(f => !f.ev).map(f => go(f.id, f.name, "func")).join("")}<button class="btn" id="obFn" ${full ? "disabled" : ""}>Add a function</button></div>
     <h3>In the game</h3><div class="addparts"><label class="obcount">How many land at random <input class="txt" type="number" data-ok="count" min="0" max="10" step="1" value="${o.count}" style="width:74px"></label><button class="btn" id="obPlace">Choose where they go</button>${placed ? `<span class="note">${placed} placed in your level.</span>` : ""}</div>
-    <p class="note">A rule can also make one while the game runs, with Spawn object at.</p>
+    <p class="note">An event can also make one while the game runs, with Spawn Actor from Class.</p>
     ${refsHtml(g, o.id)}</section>
-    <details class="vcode" id="obCode" ${S.obCode ? "open" : ""}><summary>See this object in Unreal and Unity</summary>${obCode(g, o)}</details><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
+    <details class="vcode" id="obCode" ${S.obCode ? "open" : ""}><summary>See this class in Unreal and Unity</summary>${obCode(g, o)}</details><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
 }
 /* The same object in each engine: what its components are called there, and where their values go. */
 function obCode(g, o) {
-  const C = className(g.cfg, o.id), hard = isHard(g.cfg, o.id), has = p => o.comps.includes(p), row = ([p, ue, cs]) => `<div class="pair"><div class="bp"><b>${esc(ue[0])}</b>${ue.slice(1).map(t => `<div>${esc(t)}</div>`).join("")}</div><div class="bp"><b>${esc(cs[0])}</b>${cs.slice(1).map(t => `<div>${esc(t)}</div>`).join("")}</div></div>`;
-  const mine = g.cfg.funcs.filter(f => f.of === o.id).map(f => fnName(g.cfg, f.id)), rules = obKeys(g.cfg, o.id).filter(k => isWired(g, k)).map(k => small(evName(k)));
-  const rows = [["", [`BP_${C}, an Actor Blueprint`, `Scale: ${o.size}`], [`${C}, a prefab`, `Transform, Scale: ${o.size}`, `Tag: ${o.name}`]], has("Mesh") && (o.shape === "own" ? ["", ["Static Mesh components, one for each part", ...o.model.parts.map(p => p.name + (p.on ? `, attached to ${o.model.parts.find(q => q.id === p.on).name}` : ""))], ["Child objects, each with a Mesh Renderer", ...o.model.parts.map(p => p.name + (p.on ? `, a child of ${o.model.parts.find(q => q.id === p.on).name}` : ""))]] : ["", ["Static Mesh component", `Mesh: ${SHAPES[o.shape]}`], ["Mesh Renderer", `Mesh: ${SHAPES[o.shape]}`]]),
+  const C = className(g.cfg, o.id), hard = isHard(g.cfg, o.id), y = o.fly, has = p => o.comps.includes(p), row = ([p, ue, cs]) => `<div class="pair"><div class="bp"><b>${esc(ue[0])}</b>${ue.slice(1).map(t => `<div>${esc(t)}</div>`).join("")}</div><div class="bp"><b>${esc(cs[0])}</b>${cs.slice(1).map(t => `<div>${esc(t)}</div>`).join("")}</div></div>`;
+  const own = g.cfg.funcs.filter(f => f.of === o.id), mine = own.filter(f => !f.ev).map(f => fnName(g.cfg, f.id)), rules = obKeys(g.cfg, o.id).filter(k => isWired(g, k)).map(evName).concat(own.filter(isEv).map(f => fnName(g.cfg, f.id)));
+  const rows = [["", [`BP_${C}, an Actor Blueprint`, `Scale: ${o.size}`], [`${C}, a prefab`, `Transform, Scale: ${o.size}`, `Tag: ${o.name}`]], has("Mesh") && (o.shape === "own" ? ["", ["Static Mesh components, one for each part", ...o.model.parts.map(p => p.name + (p.on ? `, attached to ${o.model.parts.find(q => q.id === p.on).name}` : ""))], ["Child actors, each with a Mesh Renderer", ...o.model.parts.map(p => p.name + (p.on ? `, a child of ${o.model.parts.find(q => q.id === p.on).name}` : ""))]] : ["", ["Static Mesh component", `Mesh: ${SHAPES[o.shape]}`], ["Mesh Renderer", `Mesh: ${SHAPES[o.shape]}`]]),
     (o.anims || []).length && ["", ["Animations", ...o.anims.map(a => `${a.name}, ${show(a.len)} s${a.end === "loop" ? ", looping" : ""}`), "For parts like these, a Timeline that sets Relative Rotation"], ["Animator, with a clip for each one", ...o.anims.map(a => `${a.name}, ${show(a.len)} s${a.end === "loop" ? ", Loop Time on" : ""}`)]],
-    has("Collider") && ["", ["Box Collision component", `Collision Preset: ${hard ? "BlockAll" : "OverlapAll"}`], ["Box Collider", `Is Trigger: ${hard ? "off" : "on"}`]], has("Movement") && ["", ["Floating Pawn Movement, or your own BP_Movement", `Max Speed: from ${o.speed}`, `Move State: ${o.mind[0].toUpperCase() + o.mind.slice(1)}`], ["Movement, a script that you write", `Speed: ${o.speed}`, `State: ${o.mind[0].toUpperCase() + o.mind.slice(1)}`]],
+    has("Collider") && ["", ["Box Collision component", `Collision Preset: ${hard ? "BlockAll" : "OverlapAll"}`], ["Box Collider", `Is Trigger: ${hard ? "off" : "on"}`]], has("Movement") && ["", ["Character Movement, or your own BP_Movement", `Max Speed: from ${o.speed}`, `Move State: ${o.mind[0].toUpperCase() + o.mind.slice(1)}`], ["Movement, a script that you write", `Speed: ${o.speed}`, `State: ${o.mind[0].toUpperCase() + o.mind.slice(1)}`]],
+    y && ["", ["Projectile Movement component", `Initial Speed: ${o.speed}, Max Speed: 20`, `Should Bounce: ${y.hit === "bounce"}${y.hit === "bounce" ? `, Bounciness: ${y.keep}, Friction: ${y.drag}` : ""}`, "Projectile Gravity Scale: 0, so that it flies level", `Initial Life Span, in the class defaults: ${y.life}`, `Direction: ${FLY.dir[y.dir][0].toLowerCase() + FLY.dir[y.dir].slice(1)}`], ["Projectile, a script that you write", `Speed: ${o.speed}`, `On Wall: ${{bounce:"Bounce", stop:"Stop", gone:"Gone"}[y.hit]}`, `Bounciness: ${y.keep}, Friction: ${y.drag}`, `Life Span: ${y.life}`, "Rigidbody, with Use Gravity off"]],
     has("Health") && ["", ["BP_Health, an Actor Component", `HP: ${o.hp}`], ["Health, a script that you write", `Hp: ${o.hp}`]], has("Damage") && ["", ["BP_Damage, an Actor Component", `Amount: ${o.damage}`], ["Damage, a script that you write", `Amount: ${o.damage}`]],
-    ["", ["Event Graph and Functions", ...(rules.length ? ["Events: " + rules.join(", ")] : []), ...(mine.length ? ["Functions: " + mine.join(", ")] : []), ...(rules.length + mine.length ? [] : ["Nothing yet"])], [`${C}, a script for its own rules`, ...(rules.length ? ["Events: " + rules.join(", ")] : []), ...(mine.length ? ["Functions: " + mine.join(", ")] : []), ...(rules.length + mine.length ? [] : ["Nothing yet"])]]].filter(Boolean);
-  return `<p class="note">Components work the same way in both engines: small parts, each with one job. Open one of its rules to see that rule as nodes and as C#.</p><div class="pair head"><div>Unreal Engine 5 Blueprint</div><div>Unity prefab</div></div>${rows.map(row).join("")}`;
+    ["", ["Event Graph and Functions", ...(rules.length ? ["Events: " + rules.join(", ")] : []), ...(mine.length ? ["Functions: " + mine.join(", ")] : []), ...(rules.length + mine.length ? [] : ["Nothing yet"])], [`${C}, a script for its own events`, ...(rules.length ? ["Events: " + rules.join(", ")] : []), ...(mine.length ? ["Functions: " + mine.join(", ")] : []), ...(rules.length + mine.length ? [] : ["Nothing yet"])]]].filter(Boolean);
+  return `<p class="note">Components work the same way in both engines: small parts, each with one job. Open one of its events to see that event as nodes and as C#.</p><div class="pair head"><div>Unreal Engine 5 Blueprint</div><div>Unity prefab</div></div>${rows.map(row).join("")}`;
 }
 /* Rules and functions of an object that ask for a component it no longer has. */
-const needing = (g, id, part) => obKeys(g.cfg, id).concat(g.cfg.funcs.filter(f => f.of === id).map(f => f.id)).filter(k => { const r = g.rules[k], mine = r.nodes.filter(n => n.b === "self").map(n => n.id + "."); return r.nodes.some(n => (n.b === "getc" ? r.ops[n.id] === part : part === "Damage" ? /^[gs]etdmg$/.test(n.b) : part === "Movement" && n.b === "mind") && r.wires.some(w => { const [a, b] = w.split(">"); return b.startsWith(n.id + ".") && mine.some(m => a.startsWith(m)); })); });
+const needing = (g, id, part) => obKeys(g.cfg, id).concat(g.cfg.funcs.filter(f => f.of === id).map(f => f.id)).filter(k => { const r = g.rules[k], mine = r.nodes.filter(n => n.b === "self").map(n => n.id + "."); return r.nodes.some(n => (n.b === "getc" ? r.ops[n.id] === part : part === "Damage" ? /^[gs]etdmg$/.test(n.b) : part === "Movement" && n.b === "mind" || part === "Projectile" && n.b === "vel") && r.wires.some(w => { const [a, b] = w.split(">"); return b.startsWith(n.id + ".") && mine.some(m => a.startsWith(m)); })); });
 function bindOb(g, k) {
   const go = (id, r, title, more) => { gameEdited(); world = null; openTab(id); world = freshWorld(g.cfg); drawGame(); $("#obName").focus({preventScroll:true}); $("#obName").select(); say("", title, more); };
-  const add = (kit, name) => { const r = addObject(g, kit); if (!r) return kit.vars && say("", "There is no room for its variable.", `A game can hold ${MAX_VARS} variables. Delete one in Settings first.`); const own = g.cfg.funcs.filter(f => f.of === r.o.id).length, on = obKeys(g.cfg, r.o.id).filter(e => isWired(g, e)).length;
-    go(r.o.id, r, `${r.o.name} is in your game.`, `${on ? `It came with ${plural(on, "rule")}${own ? ` and ${plural(own, "function")}` : ""}. ` : "It has no rules yet. "}${r.also.length ? `A rule was also added for: ${r.also.map(e => RULES[e]).join(", ")}. ` : ""}${g.cfg.rooms.length ? "Choose where it goes to see it." : r.o.count ? "Press Play to try it, or give it a name first." : "Use Spawn object at in a rule to make one."}`); };
+  const add = (kit, name) => { const r = addObject(g, kit); if (!r) return kit.vars && say("", "There is no room for its variable.", `A game can hold ${MAX_VARS} variables. Delete one in Settings first.`); const evs = g.cfg.funcs.filter(f => f.of === r.o.id && f.ev).length, own = g.cfg.funcs.filter(f => f.of === r.o.id && !f.ev).length, on = obKeys(g.cfg, r.o.id).filter(e => isWired(g, e)).length;
+    go(r.o.id, r, `${r.o.name} is in your game.`, `${on ? `It came with ${plural(on + evs, "event")}${own ? ` and ${plural(own, "function")}` : ""}. ` : "It has no events yet. "}${r.also.length ? `The game\u2019s Event Graph also has new nodes in: ${r.also.map(e => RULES[e]).join(", ")}. ` : ""}${g.cfg.rooms.length ? "Choose where it goes to see it." : r.o.count ? "Press Play to try it, or give it a name first." : "Use Spawn Actor from Class in an event to make one."}`); };
   if ($("#kitMore")) $("#kitMore").ontoggle = () => { S.kitMore = $("#kitMore").open; save(); };
   $$("[data-kit]").forEach(b => b.onclick = () => add(KITS[b.dataset.kit])); $$("[data-copy]").forEach(b => b.onclick = () => add(copyOf(b.dataset.copy)));
   if ($("#obMake")) $("#obMake").onclick = () => add(copyOf(k.slice(3)));
@@ -288,16 +315,19 @@ function bindOb(g, k) {
   $("#obName").onchange = e => { const n = obName(g.cfg.objs, e.target.value.trim() || o.name, o); if (n === o.name) { e.target.value = n; return; } o.name = n; done("#obName"); };
   $$("[data-ok]").forEach(i => i.onchange = () => {
     const f = i.dataset.ok; let v = i.value; if (i.type === "number") { v = v === "" ? o[f] : +v; } else if (f === "solid") v = v === "true";
-    Object.assign(o, cleanOb({...o, [f]:v}, []), {name:o.name}); done(`[data-ok="${f}"]`);
+    Object.assign(o, cleanOb(f.startsWith("fly.") ? {...o, fly:{...o.fly, [f.slice(4)]:v}} : {...o, [f]:v}, []), {name:o.name}); done(`[data-ok="${f}"]`);
   });
   $$("[data-shape]").forEach(b => b.onclick = () => { o.shape = b.dataset.shape; done(`[data-shape="${o.shape}"]`); });
-  $$("[data-on]").forEach(b => b.onclick = () => { const p = b.dataset.on; o.comps = PARTS.filter(x => x === p || o.comps.includes(x)); done(`[data-off="${p}"]`, `${p} is added.`, {Mesh:"Choose a shape and a colour for it.", Collider:"The player touches it and A shot hits it can start now.", Movement:"It moves by itself. Choose how.", Health:"A rule can change its HP now, and It runs out of HP can start.", Damage:"Nothing happens by itself. A rule reads the amount and uses it, for example with Take damage."}[p]); });
-  $$("[data-off]").forEach(b => b.onclick = () => { const p = b.dataset.off, by = needing(g, o.id, p); o.comps = o.comps.filter(x => x !== p);
-    done(`[data-on="${p}"]`, `${p} is removed.`, `${{Mesh:"It is still in the game, but nobody can see it.", Collider:"Nothing can touch it or shoot it now.", Movement:"It stays where it is.", Health:"It has no HP, so it cannot run out.", Damage:"It has no damage amount for a rule to read."}[p]}${by.length ? ` Some of its rules still ask for ${p}: ${by.map(x => isFn(x) ? fnOf(g.cfg, x).name : evName(x)).join(", ")}.` : ""}`); });
+  /* A class moves in one way, so Character Movement and Projectile Movement take each other's place. */
+  const rebuild = comps => { const was = !!o.fly, n = cleanOb({...o, comps, ...(was === comps.includes("Projectile") ? {} : {speed:was ? 3 : 9})}, []); delete o.fly; Object.assign(o, n, {name:o.name}); };
+  $$("[data-on]").forEach(b => b.onclick = () => { const p = b.dataset.on, not = {Movement:"Projectile", Projectile:"Movement"}[p], swap = o.comps.includes(not); rebuild(PARTS.filter(x => x !== not && (x === p || o.comps.includes(x)))); done(`[data-off="${p}"]`, `${COMP[p]} is added.`, (swap ? `It takes the place of ${COMP[not]}, because a class moves in one way. ` : "") + {Mesh:"Choose a shape and a colour for it.", Collider:"On Begin Overlap (Player) and On Hit (Shot) can start now.", Movement:"It walks around by itself. Choose how.", Projectile:"Choose which way it flies. To launch one, use Spawn Actor from Class in an event, and wire Get Player Character into At actor.", Health:"An event can change its HP now, and On Death can start.", Damage:"Nothing happens by itself. An event reads the amount and uses it, for example with Take Damage."}[p]); });
+  $$("[data-off]").forEach(b => b.onclick = () => { const p = b.dataset.off, by = needing(g, o.id, p); rebuild(o.comps.filter(x => x !== p));
+    done(`[data-on="${p}"]`, `${COMP[p]} is removed.`, `${{Mesh:"It is still in the game, but nobody can see it.", Collider:"Nothing can touch it or shoot it now.", Movement:"It stays where it is.", Projectile:"It stays where it is.", Health:"It has no HP, so it cannot run out.", Damage:"It has no damage amount for an event to read."}[p]}${by.length ? ` Some of its events still ask for ${COMP[p]}: ${by.map(x => isFn(x) ? fnOf(g.cfg, x).name : evName(x)).join(", ")}.` : ""}`); });
+  $("#obEv").onchange = e => { const v = e.target.value; if (v === "new") newFunc(o.id, true); else if (v) { openTab(v); focusTab(); } }; $("#obFn").onclick = () => newFunc(o.id);
   $("#obHelp").onclick = () => openGuide("comp"); if ($("#obModel")) { $("#obModel").onclick = () => openMaker(g, o.id, "model"); $("#obAnims").onclick = () => openMaker(g, o.id, "anim"); }
   $("#obPlace").onclick = () => { brush = markOf(o.id); openTab("map"); focusTab(); };
   $("#obTwin").onclick = () => add(outOf(g, o.id));
-  $("#obDel").onclick = () => { const by = dropObject(g, o.id).map(x => ruleName(g.cfg, x)); g.tab = "kit"; folder = "objs"; picked = null; done(`.cbi [data-tab]`, `${o.name} is deleted.`, by.length ? `These rules used it, so check them: ${by.join(", ")}. Select Undo to bring everything back.` : "Select Undo to bring it back."); };
+  $("#obDel").onclick = () => { const by = dropObject(g, o.id).map(x => ruleName(g.cfg, x)); g.tab = "kit"; folder = "objs"; picked = null; done(`.cbi [data-tab]`, `${o.name} is deleted.`, by.length ? `These events used it, so check them: ${by.join(", ")}. Select Undo to bring everything back.` : "Select Undo to bring it back."); };
   $("#obCode").ontoggle = e => { if (e.target.isConnected) { S.obCode = e.target.open; save(); } };
 }
 
@@ -334,11 +364,12 @@ function renderRule() {
     const groups = paletteOf(g), first = groups.findIndex(([t, l]) => t === palAt && (S.allBlocks || !l.length || l.some(b => !isExtra(g, b)))), openAt = first < 0 ? groups.findIndex(([t]) => t.startsWith("Get")) : first;
     const all = !!S.allBlocks, isX = b => isExtra(g, b), only = l => l.length > 0 && l.every(isX), hidden = groups.flatMap(([, l]) => l).filter(isX).length;
     const blockBtn = b => { const d = defOf(b, g.cfg), v = d.vid && g.cfg.vars.find(x => x.id === d.vid), x = isX(b); return `<button data-add="${b}" ${x ? `data-x ${all ? "" : "hidden"}` : ""} class="c-${catOf(d)}">${v ? `<span class="t-${v.type}">${glyph(v.type)}</span>` : ""}${b.startsWith("get:") ? "Get " : ""}${esc(d.title)}<small>${esc(d.does || d.info)}</small></button>`; };
-    $("#rule").innerHTML = `${fn ? funcBar(g, k) : ""}<div class="kit"><button class="btn main" id="addBtn" aria-expanded="${palOpen}" aria-controls="pal">Add a block</button><button class="btn" id="undo">Undo</button><button class="btn" id="tidy">Tidy up</button><button class="link" id="clearRule">${fn ? "Clear the blocks" : "Clear this rule"}</button><span class="end"><button class="btn" id="fullPlay">Play</button><button class="btn" id="fullBtn">${full ? "Exit full screen" : "Full screen"}</button></span></div>
-      <div class="frame">${boardHtml("edit")}<div class="palette" id="pal" ${palOpen ? "" : "hidden"}><label class="pfind">Find a block<input class="txt" type="search" id="palFind" autocomplete="off"></label>
-        <div class="pcat" role="group" aria-label="Folders of blocks">${groups.map(([t, l], i) => `<button data-pc="${i}" aria-pressed="${i === openAt}" ${!all && only(l) ? "hidden" : ""}>${ICONS.folder}<span>${t.split(":")[0]}</span><b>${l.filter(b => all || !isX(b)).length || ""}</b></button>`).join("")}${hidden ? `<button class="pmore" id="palMore" aria-expanded="${all}">${all ? "" : ICONS.plus}<span>${all ? "Show fewer blocks" : "More blocks"}</span><b>${all ? "" : hidden}</b></button>` : ""}</div>
-        <div class="plist"><p class="note" id="palNone" hidden>No block has that name.</p>${groups.map(([t, l], i) => `<div data-pg="${i}" ${i === openAt ? "" : "hidden"}><h3>${t}</h3>${l.filter(b => !isX(b)).map(blockBtn).join("")}${all && l.some(isX) && !only(l) ? '<h4 class="cbh">More blocks</h4>' : ""}${l.filter(isX).map(blockBtn).join("")}${!all && l.some(isX) ? `<button class="btn" data-pm>Show ${plural(l.filter(isX).length, "more block")}</button>` : ""}${t === "Your variables" && !l.length ? '<button class="btn" id="palVar">Make a variable</button>' : t === "Your functions" ? `${l.length ? "" : '<p class="note">A function cannot call itself, so there is nothing to call yet.</p>'}<button class="btn" id="palFn" ${(ownerOf(g.cfg, k) ? g.cfg.funcs.filter(f => f.of === ownerOf(g.cfg, k)).length < MAX_OWN : gameFns(g).length < MAX_FUNCS) ? "" : "disabled"}>New function${ownerOf(g.cfg, k) ? ` for ${esc(kindName(g.cfg, ownerOf(g.cfg, k)))}` : ""}</button>` : ""}</div>`).join("")}</div></div></div>
-      <details class="vcode" id="ruleCode" ${S.ruleCode ? "open" : ""}><summary>See this ${fn ? "function" : "rule"} in Unreal and Unity</summary><div id="ruleRows"></div></details>`;
+    $("#rule").innerHTML = `${fn ? funcBar(g, k) : ""}<div class="kit"><button class="btn main" id="addBtn" aria-expanded="${palOpen}" aria-controls="pal">Add a node</button><button class="btn" id="undo">Undo</button><button class="btn" id="tidy">Tidy up</button><button class="link" id="clearRule">Clear the nodes</button><span class="end"><button class="btn" id="fullPlay">Play</button><button class="btn" id="fullBtn">${full ? "Exit full screen" : "Full screen"}</button></span></div>
+      ${crumbHtml(g, k)}<div class="frame">${boardHtml("edit")}<div class="palette" id="pal" ${palOpen ? "" : "hidden"}><label class="pfind">Find a node<input class="txt" type="search" id="palFind" autocomplete="off"></label>
+        <div class="pcat" role="group" aria-label="Folders of nodes">${groups.map(([t, l], i) => `<button data-pc="${i}" aria-pressed="${i === openAt}" ${!all && only(l) ? "hidden" : ""}>${ICONS.folder}<span>${t.split(":")[0]}</span><b>${l.filter(b => all || !isX(b)).length || ""}</b></button>`).join("")}${hidden ? `<button class="pmore" id="palMore" aria-expanded="${all}">${all ? "" : ICONS.plus}<span>${all ? "Show fewer nodes" : "More nodes"}</span><b>${all ? "" : hidden}</b></button>` : ""}</div>
+        <div class="plist"><p class="note" id="palNone" hidden>No node has that name.</p>${groups.map(([t, l], i) => `<div data-pg="${i}" ${i === openAt ? "" : "hidden"}><h3>${t}</h3>${l.filter(b => !isX(b)).map(blockBtn).join("")}${all && l.some(isX) && !only(l) ? '<h4 class="cbh">More nodes</h4>' : ""}${l.filter(isX).map(blockBtn).join("")}${!all && l.some(isX) ? `<button class="btn" data-pm>Show ${plural(l.filter(isX).length, "more node")}</button>` : ""}${t === "Your variables" && !l.length ? '<button class="btn" id="palVar">Make a variable</button>' : t === "Your events and functions" ? `${l.length ? "" : '<p class="note">There is nothing to call yet.</p>'}<button class="btn" id="palFn" ${(ownerOf(g.cfg, k) ? g.cfg.funcs.filter(f => f.of === ownerOf(g.cfg, k)).length < MAX_OWN : gameFns(g).length < MAX_FUNCS) ? "" : "disabled"}>Add a function${ownerOf(g.cfg, k) ? ` for ${esc(kindName(g.cfg, ownerOf(g.cfg, k)))}` : ""}</button>` : ""}</div>`).join("")}</div></div></div>
+      <details class="vcode" id="ruleCode" ${S.ruleCode ? "open" : ""}><summary>See this ${fn && !isEv(fnOf(g.cfg, k)) ? "function" : "event"} in Unreal and Unity</summary><div id="ruleRows"></div></details>`;
+    $$(".crumb [data-go]").forEach(b => b.onclick = () => { const to = b.dataset.go; if (to in FOLDERS) { folder = to; drawTabs(); $(`[data-fo="${to}"]`).focus({preventScroll:true}); } else { openTab(to); focusTab(); } });
     if (fn) bindFunc(g, k); if ($("#palFn")) $("#palFn").onclick = () => newFunc(ownerOf(g.cfg, k));
     $("#ruleCode").ontoggle = e => { if (!e.target.isConnected) return; S.ruleCode = e.target.open; save(); drawCode(); };
     if ($("#palVar")) $("#palVar").onclick = () => showVar();
@@ -370,24 +401,24 @@ const VAR_IDEAS = [["Lives","int",3],["Has key","bool",false],["Boost","float",0
 const usesOf = (g, id) => ruleKeys(g.cfg).filter(k => g.rules[k].nodes.some(n => n.b && n.b.split(":")[1] === id));
 /* The list of names behind an Enum, and who keeps the value. */
 const namesHtml = v => `<div class="vnames" role="group" aria-label="Names on the list of ${esc(v.name)}"><span class="note">Names on the list</span>${v.names.map((n, i) => `<span class="vname"><input class="txt" type="text" maxlength="16" data-nn="${v.id} ${n.id}" aria-label="Name ${i + 1}" value="${esc(n.name)}"><button data-nx="${v.id} ${n.id}" aria-label="Take ${esc(n.name)} off the list" title="Take it off the list" ${v.names.length < 3 ? "disabled" : ""}>\u00d7</button></span>`).join("")}${v.names.length < MAX_NAMES ? `<button class="btn" data-na="${v.id}">Add a name</button>` : `<span class="note">${MAX_NAMES} is the limit.</span>`}
-      <label class="vkeep"><span class="note">Who keeps it</span><select class="txt" data-ve="${v.id}"><option value="">The whole game shares one</option><option value="1" ${v.each ? "selected" : ""}>Each object has its own</option></select></label></div>`;
+      <label class="vkeep"><span class="note">Who keeps it</span><select class="txt" data-ve="${v.id}"><option value="">The whole game shares one</option><option value="1" ${v.each ? "selected" : ""}>Each actor has its own</option></select></label></div>`;
 function varsHtml(g) {
-  const vs = g.cfg.vars, start = v => v.type === "ref" ? '<span class="note">Empty until a rule sets it</span>' : v.type === "refs" ? '<span class="note">Empty until a rule adds to it</span>'
+  const vs = g.cfg.vars, start = v => v.type === "ref" ? '<span class="note">Empty until an event sets it</span>' : v.type === "refs" ? '<span class="note">Empty until an event adds to it</span>'
     : isList(v.type) ? `<input class="txt" type="text" maxlength="200" data-vs="${v.id}" aria-label="Starting items of ${esc(v.name)}, with commas between them" placeholder="${v.type === "ints" ? "1, 2, 3" : "Torch, Map"}" value="${esc(v.start.join(", "))}">`
     : v.type === "enum" ? `<select class="txt" data-vs="${v.id}" aria-label="Starting value of ${esc(v.name)}">${v.names.map(n => `<option value="${n.id}" ${v.start === n.id ? "selected" : ""}>${esc(n.name)}</option>`).join("")}</select>`
     : v.type === "bool" ? `<select class="txt" data-vs="${v.id}" aria-label="Starting value of ${esc(v.name)}">${["true","false"].map(b => `<option ${String(v.start) === b ? "selected" : ""}>${b}</option>`).join("")}</select>`
     : v.type === "string" ? `<input class="txt" type="text" maxlength="40" data-vs="${v.id}" aria-label="Starting value of ${esc(v.name)}" value="${esc(v.start)}">`
     : `<input class="txt" type="number" min="-1000" max="1000" step="${v.type === "float" ? .1 : 1}" data-vs="${v.id}" aria-label="Starting value of ${esc(v.name)}" value="${v.start}">`;
-  return `<section class="myvars" aria-labelledby="varH"><h2 id="varH">Your variables</h2><p class="note">Add anything your game needs to remember. Each variable gets its own blocks, and you can use them in every rule.</p><p class="varmsg" id="varMsg" role="status"></p>
+  return `<section class="myvars" aria-labelledby="varH"><h2 id="varH">Your variables</h2><p class="note">Add anything your game needs to remember. Each variable gets its own nodes, and you can use them in every event.</p><p class="varmsg" id="varMsg" role="status"></p>
     ${vs.length ? `<div class="vrow vhead" aria-hidden="true"><span></span><span>Name</span><span>Type</span><span>Starting value</span><span>On screen</span><span></span></div>` : ""}
     ${vs.map(v => { const u = usesOf(g, v.id); return `<div class="vrow t-${v.type}" role="group" aria-label="${esc(v.name)}">${`<button class="tq" data-vh="${v.type}" title="What is ${anType(v.type)}?" aria-label="What is ${anType(v.type)}?">${glyph(v.type)}</button>`}
       <input class="txt" type="text" maxlength="20" data-vn="${v.id}" aria-label="Variable name" value="${esc(v.name)}">
       <select class="txt" data-vt="${v.id}" aria-label="Type of ${esc(v.name)}">${Object.keys(VAR_TYPES).map(t => `<option value="${t}" ${v.type === t ? "selected" : ""}>${TYPES[t].name}</option>`).join("")}</select>
       <span class="vstart">${start(v)}</span><label class="vshow"><input type="checkbox" data-vo="${v.id}" ${v.show ? "checked" : ""} aria-label="Show ${esc(v.name)} on screen"><span>On screen</span></label>
       <button class="btn" data-vd="${v.id}" aria-label="Delete ${esc(v.name)}">Delete</button>
-      ${v.type === "enum" ? namesHtml(v) : ""}<p class="note vuse">${TYPES[v.type].name}: ${TYPES[v.type].is}. ${u.length ? "Used in: " + u.map(k => `<button class="link" data-vr="${k}">${esc(ruleName(g.cfg, k))}</button>`).join(" ") : "Not used in a rule yet."}</p></div>`; }).join("")}
+      ${v.type === "enum" ? namesHtml(v) : ""}<p class="note vuse">${TYPES[v.type].name}: ${TYPES[v.type].is}. ${u.length ? "Used in: " + u.map(k => `<button class="link" data-vr="${k}">${esc(ruleName(g.cfg, k))}</button>`).join(" ") : "Not used in an event yet."}</p></div>`; }).join("")}
     <div class="bar"><button class="btn main" id="varAdd" ${vs.length >= MAX_VARS ? "disabled" : ""}>Add a variable</button>${vs.length >= MAX_VARS ? `<span class="note">${MAX_VARS} is the limit.</span>` : `<span class="note">or try</span>${VAR_IDEAS.map(([n, t], i) => vs.some(v => v.name.toLowerCase() === n.toLowerCase()) ? "" : `<button class="btn idea t-${t}" data-vi="${i}">${glyph(t)}${n}</button>`).join("")}`}</div>
-    ${vs.length ? `<details class="vcode" ${S.varCode ? "open" : ""}><summary>See these variables in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5 variables</div><div>Unity C#</div></div><div class="pair"><div class="bp">${vs.map(v => `<div class="t-${v.type}">${glyph(v.type)}<span style="color:var(--ink)">${esc(ueLine(v, refKind(g, v.id), g.cfg))}</span></div>`).join("")}</div><pre><code>${vs.map(v => esc(csLine(v, refKind(g, v.id), g.cfg))).join("\n")}</code></pre></div></details>` : ""}${Object.keys(g.saved || {}).length ? `<div class="bar"><span class="note">Kept by Save number: ${esc(Object.entries(g.saved).map(([k, v]) => `${k} is ${show(v)}`).join(", "))}.</span><button class="btn" id="savedClear">Forget them</button></div>` : ""}</section>`;
+    ${vs.length ? `<details class="vcode" ${S.varCode ? "open" : ""}><summary>See these variables in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5 variables</div><div>Unity C#</div></div><div class="pair"><div class="bp">${vs.map(v => `<div class="t-${v.type}">${glyph(v.type)}<span style="color:var(--ink)">${esc(ueLine(v, refKind(g, v.id), g.cfg))}</span></div>`).join("")}</div><pre><code>${vs.map(v => esc(csLine(v, refKind(g, v.id), g.cfg))).join("\n")}</code></pre></div></details>` : ""}${Object.keys(g.saved || {}).length ? `<div class="bar"><span class="note">Kept by Save Game to Slot: ${esc(Object.entries(g.saved).map(([k, v]) => `${k} is ${show(v)}`).join(", "))}.</span><button class="btn" id="savedClear">Forget them</button></div>` : ""}</section>`;
 }
 function bindVars(g) {
   if ($("#savedClear")) $("#savedClear").onclick = () => { g.saved = {}; save(); renderRule(); $("#varAdd").focus(); };
@@ -395,13 +426,13 @@ function bindVars(g) {
   const done = (focus, title, text) => { edited(); world = freshWorld(g.cfg); renderRule(); drawGame(); const f = focus && $(focus); if (f) f.focus({preventScroll:true}); if (title) $("#varMsg").innerHTML = `<b>${esc(title)}</b> ${esc(text)}`; };
   const add = (name, type, start, show) => {
     const v = tidyVar({id:"v" + g.next++, name:varName(vs, name), type, start, show:show !== false, ...(type === "enum" ? {names:namesFrom(start)} : {})}); vs.push(v);
-    done(`[data-vn="${v.id}"]`, `${v.name} is ready.`, `It is ${anType(v.type)}.${type === "enum" ? " Change the names on its list to anything you like." : ""} Open any rule and select Add a block. Its blocks are at the top.`); $(`[data-vn="${v.id}"]`).select();
+    done(`[data-vn="${v.id}"]`, `${v.name} is ready.`, `It is ${anType(v.type)}.${type === "enum" ? " Change the names on its list to anything you like." : ""} Open any event and select Add a node. Its nodes are at the top.`); $(`[data-vn="${v.id}"]`).select();
   };
   $("#varAdd").onclick = () => add("My variable", "int", 0);
   $$("[data-vi]").forEach(b => b.onclick = () => add(...VAR_IDEAS[b.dataset.vi]));
   $$("[data-vh]").forEach(b => b.onclick = () => openGuide(b.dataset.vh));
   $$("[data-vr]").forEach(b => b.onclick = () => { openTab(b.dataset.vr); focusTab(); });
-  $$("[data-vn]").forEach(i => i.onchange = () => { const v = get(i.dataset.vn), old = v.name; v.name = varName(vs, i.value, v); if (v.name === old) { i.value = old; return; } done(null, `${old} is now called ${v.name}.`, usesOf(g, v.id).length ? "Its blocks changed their names too, in every rule." : ""); });
+  $$("[data-vn]").forEach(i => i.onchange = () => { const v = get(i.dataset.vn), old = v.name; v.name = varName(vs, i.value, v); if (v.name === old) { i.value = old; return; } done(null, `${old} is now called ${v.name}.`, usesOf(g, v.id).length ? "Its nodes changed their names too, in every event." : ""); });
   $$("[data-vo]").forEach(i => i.onchange = () => { get(i.dataset.vo).show = i.checked; done(`[data-vo="${i.dataset.vo}"]`); });
   $$("[data-vs]").forEach(i => i.onchange = () => { const v = get(i.dataset.vs); v.start = v.type === "bool" ? i.value === "true" : v.type === "string" || v.type === "enum" ? i.value : isList(v.type) ? convert(i.value, v.type) : convert(i.value === "" ? v.start : +i.value, v.type); done(`[data-vs="${v.id}"]`); });
   $$("[data-vt]").forEach(i => i.onchange = () => {
@@ -409,14 +440,14 @@ function bindVars(g) {
     if (v.type === "enum") Object.values(g.rules).forEach(r => r.nodes.filter(n => n.b === "set:" + v.id).forEach(n => { r.ops[n.id] = v.names[0].id; }));
     /* Change blocks only make sense for numbers, and Add to only for lists. Other wires stay, so learners can find and fix a type that no longer fits. */
     let cut = 0; Object.values(g.rules).forEach(r => r.nodes.filter(n => n.b && n.b.split(":")[1] === v.id && VAR_KINDS.includes(n.b.split(":")[0]) && !defOf(n.b, g.cfg)).forEach(n => { cut++; r.nodes = r.nodes.filter(x => x !== n); r.wires = r.wires.filter(w => !w.split(">").some(q => q.startsWith(n.id + "."))); }));
-    const bad = misfits(g, v.id), told = v.type === "enum" ? "Write your own names on its list. It has a Switch block with one route for each name." : v.type === "ref" ? "It starts empty, and a rule can put an object in it." : isList(v.type) ? `It starts with ${v.start.length ? spell(v.start) : "nothing in it"}. Its new blocks can add items and take them out.` : old === "ref" ? `It starts at ${show(v.start)}.` : show(was) === show(v.start) ? `The starting value is still ${show(was)}.` : `The starting value ${show(was)} became ${show(v.start)}.`;
-    done(`[data-vt="${v.id}"]`, `${v.name} is now ${anType(v.type)}.`, told + (cut ? ` ${cut === 1 ? "One block was" : cut + " blocks were"} removed, because ${cut === 1 ? "it does" : "they do"} not work on ${anType(v.type)}.` : "") + (bad.length ? ` Check your wires in: ${bad.map(k => ruleName(g.cfg, k)).join(", ")}. The new type does not fit there.` : ""));
+    const bad = misfits(g, v.id), told = v.type === "enum" ? "Write your own names on its list. It has a Switch node with one route for each name." : v.type === "ref" ? "It starts empty, and an event can put an actor in it." : isList(v.type) ? `It starts with ${v.start.length ? spell(v.start) : "nothing in it"}. Its new nodes can add items and take them out.` : old === "ref" ? `It starts at ${show(v.start)}.` : show(was) === show(v.start) ? `The starting value is still ${show(was)}.` : `The starting value ${show(was)} became ${show(v.start)}.`;
+    done(`[data-vt="${v.id}"]`, `${v.name} is now ${anType(v.type)}.`, told + (cut ? ` ${cut === 1 ? "One node was" : cut + " nodes were"} removed, because ${cut === 1 ? "it does" : "they do"} not work on ${anType(v.type)}.` : "") + (bad.length ? ` Check your wires in: ${bad.map(k => ruleName(g.cfg, k)).join(", ")}. The new type does not fit there.` : ""));
   });
   const parts = at => { const [a, b] = at.split(" "); return [get(a), b]; };
   $$("[data-nn]").forEach(i => i.onchange = () => {
     const [v, k] = parts(i.dataset.nn), n = v.names.find(x => x.id === k), old = n.name, want = plainText(i.value, 16).replace(/\s+/g, " "); if (!want || want === old) { i.value = old; return; }
     v.names = cleanNames(v.names.filter(x => x !== n).concat({id:k, name:want})).sort((a, b) => v.names.findIndex(x => x.id === a.id) - v.names.findIndex(x => x.id === b.id));
-    done(null, `${old} is now called ${nameOf(v, k)}.`, usesOf(g, v.id).length ? "The blocks that use it changed too." : "");
+    done(null, `${old} is now called ${nameOf(v, k)}.`, usesOf(g, v.id).length ? "The nodes that use it changed too." : "");
   });
   $$("[data-na]").forEach(b => b.onclick = () => { const v = get(b.dataset.na), k = "e" + Array.from({length:99}, (_, i) => i + 1).find(i => !v.names.some(n => n.id === "e" + i)); v.names = cleanNames(v.names.concat({id:k, name:STATES.concat("Search", "Flee", "Stunned").find(s => !v.names.some(n => n.name.toLowerCase() === s.toLowerCase())) || "Name"})); done(`[data-nn="${v.id} ${k}"]`, `${nameOf(v, k)} is on the list.`, `Switch on ${v.name} has a route for it.`); $(`[data-nn="${v.id} ${k}"]`).select(); });
   $$("[data-nx]").forEach(b => b.onclick = () => {
@@ -427,12 +458,12 @@ function bindVars(g) {
   $$("[data-ve]").forEach(i => i.onchange = () => {
     const v = get(i.dataset.ve), used = usesOf(g, v.id); if (i.value) v.each = true; else delete v.each;
     if (!v.each) Object.values(g.rules).forEach(r => { const mine = r.nodes.filter(n => n.b && n.b.split(":")[1] === v.id).map(n => n.id + ".t"); r.wires = r.wires.filter(w => !mine.includes(w.split(">")[1])); });
-    done(`[data-ve="${v.id}"]`, v.each ? `Each object has its own ${v.name} now.` : `The whole game shares one ${v.name} now.`, v.each ? `Its blocks have a pin called Which object. In an object's own rules you can leave it empty.${used.length ? ` Check: ${used.map(k => ruleName(g.cfg, k)).join(", ")}.` : ""}` : "");
+    done(`[data-ve="${v.id}"]`, v.each ? `Each actor has its own ${v.name} now.` : `The whole game shares one ${v.name} now.`, v.each ? `Its nodes have a pin called Which actor. In an actor's own events you can leave it empty.${used.length ? ` Check: ${used.map(k => ruleName(g.cfg, k)).join(", ")}.` : ""}` : "");
   });
   $$("[data-vd]").forEach(b => b.onclick = () => {
     const v = get(b.dataset.vd), u = usesOf(g, v.id); g.cfg.vars = vs.filter(x => x !== v);
     Object.values(g.rules).forEach(r => { const gone = r.nodes.filter(n => n.b && n.b.split(":")[1] === v.id).map(n => n.id); r.nodes = r.nodes.filter(n => !gone.includes(n.id)); r.wires = r.wires.filter(w => !w.split(">").some(q => gone.includes(q.split(".")[0]))); });
-    done("#varAdd", `${v.name} is deleted.`, u.length ? `Its blocks were removed from: ${u.map(k => ruleName(g.cfg, k)).join(", ")}. Select Undo to bring everything back.` : "Select Undo to bring it back.");
+    done("#varAdd", `${v.name} is deleted.`, u.length ? `Its nodes were removed from: ${u.map(k => ruleName(g.cfg, k)).join(", ")}. Select Undo to bring everything back.` : "Select Undo to bring it back.");
   });
   const c = $(".myvars .vcode"); if (c) c.ontoggle = () => { S.varCode = c.open; save(); };
 }
@@ -447,21 +478,21 @@ const usedIn = (g, id, none) => { const u = usesSound(g, id); return `<p class="
 function soundsHtml(g) {
   const l = soundsOf(g.cfg), t = g.cfg.tune, opt = (list, v) => Object.entries(list).map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`).join("");
   const slide = (o, k, label, lo, hi, step, v, say) => `<label>${label}<output>${say}</output><input type="range" data-sk="${k}" data-si="${o.id}" min="${lo}" max="${hi}" step="${step}" value="${v}"></label>`;
-  return `<section class="snds" aria-labelledby="sndH"><h2 id="sndH">Your sounds</h2><p class="note">Make up to ${MAX_SOUNDS} sounds. Each one joins the menu on the Play sound blocks, in every rule.</p><p class="varmsg" id="varMsg" role="status"></p>
+  return `<section class="snds" aria-labelledby="sndH"><h2 id="sndH">Your sounds</h2><p class="note">Make up to ${MAX_SOUNDS} sounds. Each one joins the menu on the Play Sound 2D nodes, in every event.</p><p class="varmsg" id="varMsg" role="status"></p>
     ${l.map(o => o.wave === "file" ? fileRow(g, o) : `<div class="srow" role="group" aria-label="${esc(o.name)}"><label>Name<input class="txt" type="text" maxlength="20" data-sk="name" data-si="${o.id}" value="${esc(o.name)}"></label>
       <label>Kind of sound<select class="txt" data-sk="wave" data-si="${o.id}">${opt(WAVES, o.wave)}</select></label>
       ${slide(o, "from", "Starts at", 0, 100, 1, fromHz(o.from), o.from + " Hz")}${slide(o, "to", "Ends at", 0, 100, 1, fromHz(o.to), o.to + " Hz")}${slide(o, "len", "Length", .05, 1, .05, o.len, o.len + " s")}${slide(o, "times", "Repeats", 1, 8, 1, o.times, String(o.times))}
-      <div class="bar"><button class="btn main" data-sp="${o.id}" aria-label="Play ${esc(o.name)}">Play</button><button class="btn" data-sw="${o.id}" aria-label="Save ${esc(o.name)} as a WAV file">Save as WAV</button><button class="btn" data-sd="${o.id}" aria-label="Delete ${esc(o.name)}">Delete</button></div>${usedIn(g, o.id, "Not used yet. Add a Play sound block to a rule, and choose it there.")}</div>`).join("")}
+      <div class="bar"><button class="btn main" data-sp="${o.id}" aria-label="Play ${esc(o.name)}">Play</button><button class="btn" data-sw="${o.id}" aria-label="Save ${esc(o.name)} as a WAV file">Save as WAV</button><button class="btn" data-sd="${o.id}" aria-label="Delete ${esc(o.name)}">Delete</button></div>${usedIn(g, o.id, "Not used yet. Add a Play Sound 2D node to an event, and choose it there.")}</div>`).join("")}
     <div class="bar"><button class="btn ${l.length ? "" : "main"}" id="sndAdd" ${l.length >= MAX_SOUNDS ? "disabled" : ""}>Add a sound</button>${l.length >= MAX_SOUNDS ? `<span class="note">${MAX_SOUNDS} is the limit.</span>` : `<span class="note">or try</span>${SOUND_IDEAS.map(([n], i) => l.some(o => o.name === n) ? "" : `<button class="btn idea" data-sn="${i}">${n}</button>`).join("")}`}</div>
     <div class="bar"><button class="btn" id="sndRec" ${l.length >= MAX_SOUNDS ? "disabled" : ""}>Record a sound</button><button class="btn" id="sndFile" ${l.length >= MAX_SOUNDS ? "disabled" : ""}>Use a sound file</button><input type="file" id="sndPick" accept="audio/*" hidden><span class="note" id="sndRoom">Up to ${FILE_MOST} seconds each. ${roomNote(g)}</span></div><p class="note">A recording stays in this browser. It only leaves if you share your game. Ask before you record somebody else, and only use sounds that you are allowed to use.</p>
-    <h2 id="tuneH">Your tune</h2><p class="note">A tune here is an Array of 16 numbers. When it reaches the end, it starts again. Play it in your game with the Play music block.</p><p class="varmsg" id="tuneMsg" role="status"></p>
+    <h2 id="tuneH">Your tune</h2><p class="note">A tune here is an Array of 16 numbers. When it reaches the end, it starts again. Play it in your game with the Play Music node.</p><p class="varmsg" id="tuneMsg" role="status"></p>
     ${!t ? '<div class="bar"><button class="btn" id="tuneAdd">Make a tune</button></div>' : `<div class="tgrid" id="tgrid" role="group" aria-labelledby="tuneH"><span class="tl">Index</span>${t.notes.map((_, i) => `<span class="ti" data-tc="${i}">${i}</span>`).join("")}
       ${NOTES.map((_, k) => 7 - k).map(r => `<span class="tl">${NOTES[r]}</span>${t.notes.map((n, i) => `<button data-tn="${r},${i}" data-tc="${i}" class="${i % 4 ? "" : "b"}" aria-pressed="${n === r}" aria-label="Index ${i}, ${NOTES[r]}" tabindex="${tuneCell[0] === r && tuneCell[1] === i ? 0 : -1}"></button>`).join("")}`).join("")}
       <span class="tl">Value</span>${t.notes.map((n, i) => `<b class="tv" data-tc="${i}" data-tv="${i}">${n == null ? "\u2013" : n}</b>`).join("")}</div>
       <p class="note" id="tuneNow">Select a square to put a note there. Arrow keys move around the grid. A dash is a rest.</p>
       <div class="srow"><label class="two2">Speed<output>${t.bpm} beats a minute</output><input type="range" id="tuneBpm" min="60" max="200" step="5" value="${t.bpm}"></label><label>Kind of sound<select class="txt" id="tuneWave">${opt(Object.fromEntries(Object.entries(WAVES).filter(([k]) => k !== "n")), t.wave)}</select></label>
       <label class="ck"><input type="checkbox" id="tuneBass" ${t.bass ? "checked" : ""}>Bass</label><label class="ck"><input type="checkbox" id="tuneBeat" ${t.beat ? "checked" : ""}>Drums</label>
-      <div class="bar"><button class="btn main" id="tunePlay">Play</button><button class="btn" id="tuneClear">Clear the notes</button><button class="btn" id="tuneWav">Save as WAV</button><button class="btn" id="tuneDel">Delete the tune</button></div>${usedIn(g, "mine", "Not used yet. Add a Play music block to Game starts, and choose \u201cmy own tune\u201d.")}</div>
+      <div class="bar"><button class="btn main" id="tunePlay">Play</button><button class="btn" id="tuneClear">Clear the notes</button><button class="btn" id="tuneWav">Save as WAV</button><button class="btn" id="tuneDel">Delete the tune</button></div>${usedIn(g, "mine", "Not used yet. Add a Play Music node to Event BeginPlay, and choose \u201cmy own tune\u201d.")}</div>
       <details class="vcode" ${S.tuneCode ? "open" : ""}><summary>See this tune in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5</div><div>Unity C#</div></div><div class="pair"><div class="bp"><b>Set Timer by Event</b><div class="t-float">${glyph("float")}<span style="color:var(--ink)">Time: <span id="tuneSec"></span></span></div><b>Get (a copy), from Notes</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Index: Step % 16</span></div><b>Branch: is Note at least 0?</b><div>True: Play Sound 2D, with the sound for that note</div><b>Set Step</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Step + 1</span></div></div><pre><code id="tuneCs"></code></pre></div></details>`}
     <p class="note">A WAV file works in both engines. In Unreal, drag it into the Content Browser. In Unity, drag it into the Assets folder.</p></section><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
 }
@@ -472,7 +503,7 @@ function bindSounds(g) {
   const done = (focus, a, b, at) => { edited(); renderRule(); const f = focus && $(focus); if (f) f.focus({preventScroll:true}); if (a) tell(a, b, at); };
   const add = (name, wave, from, to, len, times) => {
     const l = g.cfg.sounds = g.cfg.sounds || [], id = Array.from({length:MAX_SOUNDS}, (_, i) => "sn" + (i + 1)).find(k => !get(k)); if (!id) return; const o = {id, name:soundTitle(l, name), wave, from, to, len, times}; l.push(o); l.sort((a, b) => a.id < b.id ? -1 : 1);
-    done(`[data-sk="name"][data-si="${id}"]`, `${o.name} is ready.`, "Move the sliders to change it. It is now in the menu on Play sound."); sfx(id, {cfg:g.cfg});
+    done(`[data-sk="name"][data-si="${id}"]`, `${o.name} is ready.`, "Move the sliders to change it. It is now in the menu on Play Sound 2D."); sfx(id, {cfg:g.cfg});
   };
   listening = false; if (tuneOn) quietAll(); bindFiles(g, done, tell);
   $("#sndAdd").onclick = () => add("My sound", "triangle", 600, 900, .2, 1); $$("[data-sn]").forEach(b => b.onclick = () => add(...SOUND_IDEAS[b.dataset.sn]));
@@ -482,7 +513,7 @@ function bindSounds(g) {
     const k = i.dataset.sk, o = get(i.dataset.si), read = () => k === "from" || k === "to" ? toHz(+i.value) : +i.value;
     if (i.type === "range") i.oninput = () => $("output", i.parentNode).textContent = read() + {from:" Hz", to:" Hz", len:" s"}[k] || read();
     i.onchange = () => {
-      if (k === "name") { const was = o.name; o.name = soundTitle(g.cfg.sounds, i.value, o); return done(`[data-sk="name"][data-si="${o.id}"]`, o.name === was ? "" : `${was} is now called ${o.name}.`, "The menus on your blocks changed too."); }
+      if (k === "name") { const was = o.name; o.name = soundTitle(g.cfg.sounds, i.value, o); return done(`[data-sk="name"][data-si="${o.id}"]`, o.name === was ? "" : `${was} is now called ${o.name}.`, "The menus on your nodes changed too."); }
       o[k] = i.type === "range" ? read() : i.value; edited(); sfx(o.id, {cfg:g.cfg});
     };
     if (i.type === "range" && k === "times") i.oninput = () => $("output", i.parentNode).textContent = i.value;
@@ -531,7 +562,7 @@ async function saveWav(name, secs, write) {
 /* ---------- My Game: drawing the level ----------
    A room is kept as 96 letters (see MARKS). Painting changes letters, and the small view beside it is built from them. */
 let atRoom = 1, brush = "#", atSquare = 0, stroke = null;
-const BRUSH = {"#":["Wall","Blocks the player, enemies and shots"], c:["Coin","Fires Player touches a coin"], e:["Enemy","Has 20 HP and 10 Damage"], m:["Medkit","Fires Player touches a medkit"], k:["Key","Does nothing until a rule uses it"], d:["Door","Solid, until a rule removes it"], p:["Player start","One for each room"], x:["Exit","One for each room"], ".":["Eraser","Clears a square"]};
+const BRUSH = {"#":["Wall","Blocks the player, enemies and shots"], c:["Coin","Fires On Begin Overlap (Coin)"], e:["Enemy","Has 20 HP and 10 Damage"], m:["Medkit","Fires On Begin Overlap (Medkit)"], k:["Key","Does nothing until an event uses it"], d:["Door","Solid, until an event removes it"], p:["Player start","One for each room"], x:["Exit","One for each room"], ".":["Eraser","Clears a square"]};
 const MARK_ART = {
   "#":'<path d="M1 1h22v22H1z" fill="var(--w)"/><path d="M1 8.500h22M1 16h22M8 1v7.500M16 1v7.500M12 8.500V16M6 16v7M18 16v7" stroke="var(--card)" stroke-width="1.500"/>',
   c:'<circle cx="12" cy="12" r="7" fill="var(--gold)" stroke="var(--ink)" stroke-width="2"/>', e:'<path d="M12 2l3 4.500 5-1-1 5L23 12l-4 1.500 1 5-5-1L12 22l-3-4.500-5 1 1-5L1 12l4-1.500-1-5 5 1z" fill="var(--fire)" stroke="var(--ink)" stroke-width="1.500"/>',
@@ -539,7 +570,7 @@ const MARK_ART = {
   d:'<path d="M1 1h22v22H1z" fill="#8a5a2f"/><path d="M8.500 1v22M15.500 1v22" stroke="#5f3c1d" stroke-width="1.500"/><circle cx="12" cy="12" r="3" fill="#ffc42e"/>', p:'<path d="M6 21V10a6 6 0 0 1 12 0v11z" fill="var(--ref)"/><path d="M10 9h7v4h-7z" fill="var(--card)"/>', x:'<path d="M5 22V3h14v19" fill="var(--card)" stroke="var(--ink)" stroke-width="2.500"/><circle cx="15" cy="13" r="1.800" fill="var(--ink)"/>',
   ".":'<path d="M5 5l14 14M19 5L5 19" stroke="var(--muted)" stroke-width="2.500"/>'
 };
-const ownMark = c => objOf(G().cfg, obOf(c)), brushOf = c => BRUSH[c] || [(ownMark(c) || {name:"Object"}).name, "An object that you made"];
+const ownMark = c => objOf(G().cfg, obOf(c)), brushOf = c => BRUSH[c] || [(ownMark(c) || {name:"Class"}).name, "A class that you made"];
 const markSvg = c => ownMark(c) ? shapeSvg(ownMark(c)) : `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK_ART[c] || ""}</svg>`;
 const FIRST_ROOM = "............" + ".c......c..." + "....##......" + "p...#...e..x" + "....#......." + "....##..c..." + ".c.........." + "............";
 const roomNow = g => atRoom = Math.max(1, Math.min(atRoom, g.cfg.rooms.length || 1));
@@ -549,12 +580,12 @@ const squareCls = (i, c) => ((i % WIDE + Math.floor(i / WIDE)) % 2 ? "o " : "") 
 const rareMark = (g, c) => "kd".includes(c) && !moreMarks && brush !== c && !g.cfg.rooms.some(r => r.includes(c));
 function levelHtml(g) {
   const rs = g.cfg.rooms, n = roomNow(g), r = rs[n - 1]; if (!BRUSH[brush] && !ownMark(brush)) brush = "#";
-  if (!r) return `<section class="myvars first" aria-labelledby="lvH"><h2 id="lvH">Draw your own level</h2><p class="note">For now, this game is one open room, and everything lands at random. Draw it yourself to choose where the walls, coins, enemies, keys and doors go, and any objects that you made.</p>
-    <div class="bar"><button class="btn main" id="mapNew">Draw the level</button></div><p class="note">Coins, Enemies and Medkits in Settings change to 0${objsOf(g.cfg).length ? ", and your own objects stop landing at random" : ""}, so that only what you place appears. Undo brings them back.</p></section>${boxesHtml(g)}<div class="bar"><button class="btn" id="undo">Undo</button></div>`;
+  if (!r) return `<section class="myvars first" aria-labelledby="lvH"><h2 id="lvH">Draw your own level</h2><p class="note">For now, this game is one open room, and everything lands at random. Draw it yourself to choose where the walls, coins, enemies, keys and doors go, and any classes that you made.</p>
+    <div class="bar"><button class="btn main" id="mapNew">Draw the level</button></div><p class="note">Coins, Enemies and Medkits in Settings change to 0${objsOf(g.cfg).length ? ", and your own classes stop landing at random" : ""}, so that only what you place appears. Undo brings them back.</p></section>${boxesHtml(g)}<div class="bar"><button class="btn" id="undo">Undo</button></div>`;
   const extra = EXTRAS.filter(k => g.cfg[k]);
   return `<section class="myvars first" aria-labelledby="lvH"><h2 id="lvH">Room ${n}</h2>
     <div class="bar rooms" role="group" aria-label="Rooms">${rs.map((_, i) => `<button class="btn" data-room="${i + 1}" aria-pressed="${i + 1 === n}">Room ${i + 1}</button>`).join("")}${rs.length < MAX_ROOMS ? '<button class="btn" id="mapAdd">Add a room</button>' : `<span class="note">${MAX_ROOMS} rooms is the limit.</span>`}</div>
-    <div class="brushes" role="group" aria-label="What to place">${Object.entries(BRUSH).filter(([c]) => !rareMark(g, c)).map(([c, [t, d]]) => `<button data-br="${esc(c)}" aria-pressed="${brush === c}" title="${esc(d)}">${markSvg(c)}<span>${t}</span></button>`).join("")}${objsOf(g.cfg).map(o => { const c = markOf(o.id); return `<button data-br="${c}" aria-pressed="${brush === c}" title="An object that you made">${markSvg(c)}<span>${esc(o.name)}</span></button>`; }).join("")}<button class="add" id="mapOb">New object</button>${["k","d"].some(c => moreMarks || rareMark(g, c)) ? `<button class="add" id="mapMore" aria-expanded="${moreMarks}">${moreMarks ? "Show fewer" : "More"}</button>` : ""}</div>
+    <div class="brushes" role="group" aria-label="What to place">${Object.entries(BRUSH).filter(([c]) => !rareMark(g, c)).map(([c, [t, d]]) => `<button data-br="${esc(c)}" aria-pressed="${brush === c}" title="${esc(d)}">${markSvg(c)}<span>${t}</span></button>`).join("")}${objsOf(g.cfg).map(o => { const c = markOf(o.id); return `<button data-br="${c}" aria-pressed="${brush === c}" title="A class that you made">${markSvg(c)}<span>${esc(o.name)}</span></button>`; }).join("")}<button class="add" id="mapOb">New class</button>${["k","d"].some(c => moreMarks || rareMark(g, c)) ? `<button class="add" id="mapMore" aria-expanded="${moreMarks}">${moreMarks ? "Show fewer" : "More"}</button>` : ""}</div>
     <p class="note" id="brushSay">${esc(brushText())}</p>
     <div class="squares" id="squares" role="group" aria-label="Room ${n}, ${WIDE} squares wide and ${DEEP} deep. Use the arrow keys to move and Enter to place.">${[...r].map((c, i) => `<button data-sq="${i}" class="${squareCls(i, c)}" tabindex="${i === atSquare ? 0 : -1}" aria-label="${squareName(i, c)}">${c === "." ? "" : markSvg(c)}</button>`).join("")}</div>
     <p class="varmsg" id="mapMsg" role="status"></p>
@@ -572,7 +603,7 @@ function bindLevel(g) {
   bindBoxes(g);
   if ($("#mapNew")) { $("#mapNew").onclick = () => { rs.push(cleanRoom(FIRST_ROOM)); EXTRAS.forEach(k => g.cfg[k] = 0); g.cfg.objs.forEach(o => o.count = 0); atRoom = 1; done("#squares [tabindex='0']"); }; return; }
   $$("[data-room]").forEach(b => b.onclick = () => { stopGame(); atRoom = +b.dataset.room; world = freshWorld(g.cfg); renderRule(); drawGame(); $(`[data-room="${atRoom}"]`).focus(); });
-  if ($("#mapAdd")) $("#mapAdd").onclick = () => { rs.push(cleanRoom("")); atRoom = rs.length; done(`[data-room="${atRoom}"]`); mapSay(`Room ${atRoom} is ready. The player only gets here through Go to room, so add that block to a rule.`); };
+  if ($("#mapAdd")) $("#mapAdd").onclick = () => { rs.push(cleanRoom("")); atRoom = rs.length; done(`[data-room="${atRoom}"]`); mapSay(`Room ${atRoom} is ready. The player only gets here through Open Level, so add that node to an event.`); };
   if ($("#mapMore")) $("#mapMore").onclick = () => { moreMarks = !moreMarks; if (!moreMarks && "kd".includes(brush)) brush = "#"; renderRule(); $("#mapMore").focus({preventScroll:true}); };
   $("#mapPlay").onclick = () => startGame(atRoom); $("#mapOb").onclick = () => { openTab("kit"); focusTab(); };
   $("#mapClear").onclick = () => { rs[atRoom - 1] = cleanRoom(""); done("#mapClear"); };
@@ -604,7 +635,7 @@ function boxesHtml(g) {
   const bs = g.cfg.boxes, num = (b, i, k, t) => `<label><span>${t}</span><input class="txt" type="number" data-bx="${i}.${k}" min="${BOX[k][0]}" max="${BOX[k][1]}" step="0.5" value="${b[k]}"></label>`;
   const inside = `<p class="note">A trigger box is an area that notices the player. The floor is ${WIDE} squares wide and ${DEEP} deep. X counts from the left and Y from the back, to the middle of the box.</p>
     ${bs.map((b, i) => (b.room || 1) !== atRoom ? `<p class="note">Box ${i + 1} is in room ${b.room || 1}.</p>` : `<div class="brow" role="group" aria-label="Trigger box ${i + 1}"><b>Box ${i + 1}</b>${num(b, i, "x", "X")}${num(b, i, "y", "Y")}${num(b, i, "w", "Width")}${num(b, i, "d", "Depth")}<label class="bsee"><input type="checkbox" data-bx="${i}.show" ${b.show ? "checked" : ""}><span>Visible</span></label><button class="btn" data-bd="${i}" aria-label="Delete trigger box ${i + 1}">Delete</button></div>`).join("")}
-    <div class="bar"><button class="btn main" id="boxAdd" ${bs.length >= MAX_BOXES ? "disabled" : ""}>Add a trigger box</button>${bs.length >= MAX_BOXES ? `<span class="note">${MAX_BOXES} is the limit for one game.</span>` : ""}${bs.length ? '<button class="btn" id="boxRule">Open its rule</button>' : ""}<button class="btn" id="boxHelp">What is a trigger box?</button></div>`;
+    <div class="bar"><button class="btn main" id="boxAdd" ${bs.length >= MAX_BOXES ? "disabled" : ""}>Add a trigger box</button>${bs.length >= MAX_BOXES ? `<span class="note">${MAX_BOXES} is the limit for one game.</span>` : ""}${bs.length ? '<button class="btn" id="boxRule">Open its event</button>' : ""}<button class="btn" id="boxHelp">What is a trigger box?</button></div>`;
   return bs.length ? `<section class="myvars" aria-labelledby="boxH"><h2 id="boxH">Your trigger boxes</h2>${inside}</section>` : `<details class="myvars vcode"><summary>More: trigger boxes</summary>${inside}</details>`;
 }
 function bindBoxes(g) {
@@ -619,7 +650,10 @@ const misfits = (g, id) => ruleKeys(g.cfg).filter(k => {
   const l = ruleLevel(k, g.rules[k], g.cfg), mine = r => (g.rules[k].nodes.find(n => n.id === r.split(".")[0]).b || "").split(":")[1] === id;
   return g.rules[k].wires.some(w => { const [f, t] = w.split(">"); return (mine(f) || mine(t)) && !fits(pinIn(l, f).p.type, pinIn(l, t).p.type); });
 });
-const paletteOf = g => [["Your variables", g.cfg.vars.flatMap(v => VAR_KINDS.map(k => k + ":" + v.id).filter(b => defOf(b, g.cfg)))], ["Your functions", g.cfg.funcs.filter(f => f.id !== g.tab).sort((a, b) => (b.of === ownerOf(g.cfg, g.tab)) - (a.of === ownerOf(g.cfg, g.tab))).map(f => f.id === "func" ? "call" : "call:" + f.id)]].concat(PALETTE.filter(([t]) => t !== "Functions").map(([t, l]) => [t, ownerOf(g.cfg, g.tab) ? l : l.filter(b => b !== "self")]));
+const paletteOf = g => {
+  const of = ownerOf(g.cfg, g.tab), quick = isFn(g.tab) && !isEv(fnOf(g.cfg, g.tab)), can = b => (of || b !== "self") && !(quick && SLOW.includes(b));   // a function has to finish straight away
+  return [["Your variables", g.cfg.vars.flatMap(v => VAR_KINDS.map(k => k + ":" + v.id).filter(b => defOf(b, g.cfg)))], ["Your events and functions", g.cfg.funcs.filter(f => f.id !== g.tab).sort((a, b) => (b.of === of) - (a.of === of)).map(f => f.id === "func" ? "call" : "call:" + f.id)]].concat(PALETTE.filter(([t]) => t !== "Functions").map(([t, l]) => [t, l.filter(can)]));
+};
 
 /* ---------- My Game: the canvas. Blocks sit at any x and y, in steps of 10 so they are easy to line up. ---------- */
 const STEP = 10, EDGE = 20, FAR = 4000, boxOf = n => $(`[data-n="${n.id}"]`), snapTo = v => Math.max(EDGE, Math.min(FAR, Math.round(v / STEP) * STEP));
@@ -713,7 +747,7 @@ function dragOut(el, b, opt) {
   };
 }
 function addBlock(b, at, opt) {
-  if (D.nodes.length >= 24) return say("", "This rule is full.", "24 blocks is the limit for one rule. Delete one you do not need.");
+  if (D.nodes.length >= 24) return say("", "This event is full.", "24 nodes is the limit for one event. Delete one you do not need.");
   const box = $("#canvas"), id = "b" + G().next++, wide = box.clientWidth > 700, roomy = !!defOf(b, G().cfg).big, W = roomy ? 300 : 220, H = roomy ? 390 : 210;
   if (!wide) palOpen = false;
   const l = box.scrollLeft + (palOpen ? $("#pal").offsetWidth : 0) + 40, t = box.scrollTop + 30, right = Math.max(l, box.scrollLeft + box.clientWidth - W - 20);
@@ -733,7 +767,7 @@ function cover() {
   $("#top").inert = $("#lect").inert = $("#lsBar").inert = on;
   $("#editor").inert = big; $("#gStage").inert = !big && full; $("#goalBox").inert = on;
   $$(".studio .field, .studio .field + .bar").forEach(x => x.inert = on);
-  $("#gSize").textContent = big ? (S.guest && !S.guest.inside ? "Make it smaller" : playing ? "Watch the blocks" : "Back to the editor") : "Enlarge";
+  $("#gSize").textContent = big ? (S.guest && !S.guest.inside ? "Make it smaller" : playing ? "Watch the nodes" : "Back to the editor") : "Enlarge";
 }
 function setBig(v) { if (big === v) return; big = v; cover(); const b = $(full && $("#fullPlay") ? "#fullPlay" : "#gPlay"); if (!v && b) b.focus({preventScroll:true}); drawGame(); }
 function setFull(v) { full = v; cover(); const b = $("#fullBtn"); if (b) { b.textContent = v ? "Exit full screen" : "Full screen"; b.focus({preventScroll:true}); } }
@@ -755,11 +789,11 @@ function refreshGame() {
   $("#undo").disabled = !undo.length;
   if (gameErr) say("stop", `${nodeIn(L, gameErr.node).title}: this is where it went off course`, gameErr.fail.why);
   else if (picked) sayPicked("");
-  else if (playing) say("", "Your game is running.", "Each rule lights up when it runs. Pause to look at the values, or change them.");
+  else if (playing) say("", "Your game is running.", "Each event lights up when it runs. Pause to look at the values, or change them.");
   else if (tip) say("stop", tip.title, tip.text, tip.ev === G().tab ? null : ["Show me", () => openTab(tip.ev)]);
-  else if (S.guest) { const a = guestInfo(), v = a && a.runs && G().cfg.vars[0]; say("", S.guest.edited ? "You have changed this game." : a ? a.runs ? `${a.runs} runs this game.` : `This is one way to make it: ${a.name}.` : "Each event has its own rule.", S.guest.edited ? "Play it and see what happened. Reset this game returns it to how it was." : v ? `It is ${/^[IOE]/.test(TYPES[v.type].name) ? "an" : "a"} ${TYPES[v.type].name}. Open the rules and look for the blocks that read it and change it.` : "Open the rules and follow the white wires from each event."); }
+  else if (S.guest) { const a = guestInfo(), v = a && a.runs && G().cfg.vars[0]; say("", S.guest.edited ? "You have changed this game." : a ? a.runs ? `${a.runs} runs this game.` : `This is one way to make it: ${a.name}.` : "Each event has its own nodes.", S.guest.edited ? "Play it and see what happened. Reset this game returns it to how it was." : v ? `It is ${/^[IOE]/.test(TYPES[v.type].name) ? "an" : "a"} ${TYPES[v.type].name}. Open the events and look for the nodes that read it and change it.` : "Open the events and follow the white wires."); }
   else if ((mechNew || S.build) && sayMech()) { /* the message is already there */ }
-  else if (S.idea != null && MINE[S.idea]) { const [ev, t] = MINE[S.idea], q = S.allBlocks ? [] : tucked(G(), t); say("", `From level ${S.idea + 1}, ${LEVELS[S.idea].title}`, t + (q.length ? ` You will find ${listed([...new Set(q)])} under More blocks.` : ""), ["Put this away", () => { S.idea = null; save(); refreshGame(); }]); }
+  else if (S.idea != null && MINE[S.idea]) { const [ev, t] = MINE[S.idea], q = S.allBlocks ? [] : tucked(G(), t); say("", `From level ${S.idea + 1}, ${LEVELS[S.idea].title}`, t + (q.length ? ` You will find ${listed([...new Set(q)])} under More nodes.` : ""), ["Put this away", () => { S.idea = null; save(); refreshGame(); }]); }
   else if (next < 0) say("win", "Every goal and challenge is met. Now make it yours.", "Try one: " + IDEAS[G().next % IDEAS.length]);
   else say("", `${next < MAIN_GOALS ? `Goal ${next + 1}` : `${next === MAIN_GOALS ? `All ${MAIN_GOALS} goals are met. ` : ""}Challenge ${next - MAIN_GOALS + 1}`}: ${GOALS[next].title}`, GOALS[next].text);
   S.guest ? drawTries() : drawGoals(next); drawHud(); drawCode();
@@ -768,11 +802,11 @@ const MAIN_GOALS = GOALS.filter(o => !o.more).length;   // the rest are challeng
 let goalShown = null, goalHint = {}, goalGroup = null;   // goalGroup: the set of goals that is open. null follows the next one
 function drawGoals(next) {
   const openI = goalShown ?? next, kinds = [["The basics", o => !o.more], ["Challenges", o => o.more === true], ["Chapter 2 challenges", o => o.more === 2]], groupOf = i => i < 0 ? -1 : kinds.findIndex(([, is]) => is(GOALS[i])), openG = goalGroup ?? Math.max(0, groupOf(next));
-  const item = (o, i) => `<li class="${met[i] ? "ok" : ""}"><button data-g="${i}" aria-expanded="${openI === i}">${esc(o.title)}</button>${met[i] ? '<span class="vh"> (met)</span>' : ""}${openI === i ? `<div class="more"><p>${esc(o.text)}</p>${!met[i] && o.tell && o.tell(G()) ? `<p style="margin-top:6px">${esc(o.tell(G()))}</p>` : ""}${goalHint[i] ? `<p style="margin-top:6px"><b>Hint:</b> ${esc(o.hint)}${S.allBlocks || !tucked(G(), o.hint).length ? "" : ` You will find ${esc(listed([...new Set(tucked(G(), o.hint))]))} under More blocks, when you add a block.`}</p>` : ""}<button class="btn" data-go="${o.rule}">${isFn(o.rule) ? "Open Functions" : isRule(o.rule) ? "Open the rule" : "Open " + TAB(o.rule)}</button>${goalHint[i] ? "" : `<button class="btn" data-hint="${i}">Hint</button>`}</div>` : ""}</li>`;
+  const item = (o, i) => `<li class="${met[i] ? "ok" : ""}"><button data-g="${i}" aria-expanded="${openI === i}">${esc(o.title)}</button>${met[i] ? '<span class="vh"> (met)</span>' : ""}${openI === i ? `<div class="more"><p>${esc(o.text)}</p>${!met[i] && o.tell && o.tell(G()) ? `<p style="margin-top:6px">${esc(o.tell(G()))}</p>` : ""}${goalHint[i] ? `<p style="margin-top:6px"><b>Hint:</b> ${esc(o.hint)}${S.allBlocks || !tucked(G(), o.hint).length ? "" : ` You will find ${esc(listed([...new Set(tucked(G(), o.hint))]))} under More nodes, when you add a node.`}</p>` : ""}<button class="btn" data-go="${o.rule}">${isFn(o.rule) ? "Open Functions" : isRule(o.rule) ? "Open the event" : "Open " + TAB(o.rule)}</button>${goalHint[i] ? "" : `<button class="btn" data-hint="${i}">Hint</button>`}</div>` : ""}</li>`;
   $("#goals").innerHTML = kinds.map(([name, is], k) => { const mine = GOALS.map((o, i) => [o, i]).filter(([o]) => is(o)); return `<li class="gsub"><button data-gg="${k}" aria-expanded="${openG === k}">${name}<small>${mine.filter(([, i]) => met[i]).length} of ${mine.length}</small></button></li>${openG === k ? mine.map(([o, i]) => item(o, i)).join("") : ""}`; }).join("");
   $$("[data-gg]").forEach(b => b.onclick = () => { const k = +b.dataset.gg; goalGroup = openG === k ? -1 : k; drawGoals(next); $(`[data-gg="${k}"]`).focus(); });
   $$("[data-g]").forEach(b => b.onclick = () => { const i = +b.dataset.g; goalShown = openI === i ? -1 : i; drawGoals(next); $(`[data-g="${i}"]`).focus(); });
-  $$("[data-go]").forEach(b => b.onclick = () => { const k = b.dataset.go; openTab(k); if (k === "set") $("#varAdd").focus(); else focusTab(); });
+  $$("#goals [data-go]").forEach(b => b.onclick = () => { const k = b.dataset.go; openTab(k); if (k === "set") $("#varAdd").focus(); else focusTab(); });
   $$("[data-hint]").forEach(b => b.onclick = () => { goalHint[b.dataset.hint] = true; drawGoals(next); });
 }
 
@@ -780,7 +814,7 @@ function drawGoals(next) {
    RECIPES holds the mechanics. S.mech keeps the ones that the learner's own game has shown it can do, and S.build is the one they are
    working on. A mechanic counts if the game does it, whichever blocks were used. */
 const demoOf = id => ARCADE.find(a => a.id === id) || RECIPES.find(a => a.id === id), isRecipe = id => RECIPES.some(r => r.id === id);
-const SIZES = [["Quick", "One idea, a few blocks"], ["Medium", "Two ideas working together"], ["Big", "Worth a whole lesson"]], mechHint = {};
+const SIZES = [["Quick", "One idea, a few nodes"], ["Medium", "Two ideas working together"], ["Big", "Worth a whole lesson"]], mechHint = {};
 let mechNew = null;
 const mechPasses = (g, r) => { try { return r.test(g); } catch (e) { return false; } }, builtMechs = () => RECIPES.filter(r => S.mech[r.id]);
 /* Looks for mechanics that work now and did not before. A game that was opened with one already in it does not earn that one. */
@@ -796,7 +830,7 @@ function drawMechs() { const n = $("#mechN"); if (n) n.textContent = `${builtMec
 function sayMech() {
   const r = RECIPES.find(x => x.id === (mechNew || S.build)); if (!r) return false;
   if (mechNew) say("win", `You built a mechanic: ${r.name}`, `Press Play and use it. Then try this: ${r.tries[0][1]}`, ["Open Mechanics", () => openMech(r.id)]);
-  else say("", `You are building: ${r.name}`, `${r.is} It goes in the rule ${listed(r.blocks.map(b => ruleName(S.game.cfg, b)))}.${r.also ? " " + r.also : ""}`, ["Hints and demo", () => openMech(r.id)]);
+  else say("", `You are building: ${r.name}`, `${r.is} It goes in ${listed(r.blocks.map(b => ruleName(S.game.cfg, b)))}.${r.also ? " " + r.also : ""}`, ["Hints and demo", () => openMech(r.id)]);
   return true;
 }
 function openMech(id, focus) {
@@ -808,10 +842,10 @@ function openMech(id, focus) {
       <div class="mcols"><div><div class="view"><canvas id="mcv" width="960" height="640" role="img" aria-label="The demo game for ${esc(r.name)}"></canvas></div><div class="bar"><button class="btn main" id="mPlay">Play the demo</button><span class="note">You can look inside it too.</span></div></div>
       <div>${done ? `<p class="this"><b>You have built this.</b> Now make it yours:</p><ul class="mtry">${r.tries.map(([, t]) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="this"><b>Think first.</b> ${esc(r.think)}</p>`}${had ? '<p class="note">The game you opened could already do this. Build it again in a game of your own to earn it.</p>' : ""}
         <h4>Ideas it uses</h4><div class="mideas">${r.need.map(k => `<button class="btn" data-ml="${k}">${esc(LESSONS[k].name)}</button>`).join("")}</div>
-        <h4>Build it</h4><p>It goes in the rule <b>${esc(where)}</b>. Any way that works counts.${r.also ? " " + esc(r.also) : ""}</p>
+        <h4>Build it</h4><p>It goes in <b>${esc(where)}</b>. Any way that works counts.${r.also ? " " + esc(r.also) : ""}</p>
         ${shown ? `<ol class="mhint">${r.hints.slice(0, shown).map(h => `<li>${esc(h)}</li>`).join("")}</ol>` : ""}
-        <div class="bar">${shown < r.hints.length ? `<button class="btn" id="mHint">Hint ${shown + 1} of ${r.hints.length}</button>` : ""}<button class="btn" id="mPut">Put the blocks in my game</button>${S.build === r.id ? '<button class="btn" id="mStop">Stop building this</button>' : `<button class="btn" id="mGo">Start with nothing</button>`}</div>
-        <p class="note" id="mMsg" role="status">${done ? "" : "The blocks arrive with nothing wired. The wiring is your job."}</p></div></div></div></div>`;
+        <div class="bar">${shown < r.hints.length ? `<button class="btn" id="mHint">Hint ${shown + 1} of ${r.hints.length}</button>` : ""}<button class="btn" id="mPut">Put the nodes in my game</button>${S.build === r.id ? '<button class="btn" id="mStop">Stop building this</button>' : `<button class="btn" id="mGo">Start with nothing</button>`}</div>
+        <p class="note" id="mMsg" role="status">${done ? "" : "The nodes arrive with nothing wired. The wiring is your job."}</p></div></div></div></div>`;
   const again = f => { const y = $(".gwrap nav", d).scrollTop; openMech(r.id, f); $(".gwrap nav", d).scrollTop = y; };
   $("#mClose").onclick = () => d.close(); d.onclose = () => { if (S.at === "game") drawGame(); };
   $$("[data-mc]", d).forEach(b => b.onclick = () => { const y = $(".gwrap nav", d).scrollTop; openMech(b.dataset.mc); $(".gwrap nav", d).scrollTop = y; $("#mBody").focus({preventScroll:true}); $("#mBody").scrollTop = 0; });
@@ -832,7 +866,7 @@ function putBlocks(r) {
   const plan = r.blocks.map(ev => { const have = g.rules[ev].nodes.map(n => n.b); return {ev, add:r.rules[ev].nodes.filter(n => { if (!n.b) return false; const b = mine(n.b), at = b ? have.indexOf(b) : -1; if (at >= 0) { have.splice(at, 1); return false; } return true; })}; });
   const lack = vars.filter((_, i) => !own(i)), box = r.cfg.boxes && !c.boxes.length ? r.cfg.boxes[0] : null, full = plan.find(p => g.rules[p.ev].nodes.length + p.add.length > 24);
   if (c.vars.length + lack.length > MAX_VARS) return `This needs ${lack.length} more ${lack.length === 1 ? "variable" : "variables"}, and a game can hold ${MAX_VARS}. Delete one in Settings first.`;
-  if (full) return `The rule ${ruleName(c, full.ev)} would go over 24 blocks. Move some of its work into a function first.`;
+  if (full) return `The event ${ruleName(c, full.ev)} would go over 24 nodes. Move some of its work into a function first.`;
   if (!plan.some(p => p.add.length)) { S.build = r.id; mechNew = null; save(); openTab(r.blocks[0]); return ""; }
   gameEdited();
   vars.forEach(([name, type, start], i) => { if (!own(i)) c.vars.push({id:"v" + g.next++, name:varName(c.vars, name), type, start, show:type !== "ref"}); });

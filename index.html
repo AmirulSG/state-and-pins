@@ -38,18 +38,26 @@
              be done in any order: changing lists, random choices, And/Or/Not, clocks, copies, waves, trigger boxes,
              line of sight, area effects and dialogue choices.
              Each level ends with a way to use its idea in My Game (see MINE).
-  BASE GAME: My Game starts small on purpose. Extra events, objects, blocks and level pieces wait behind buttons that
+  BASE GAME: My Game starts small on purpose. Extra events, classes, nodes and level pieces wait behind buttons that
              say More, and nothing in there is needed for the ten main goals. MORE, MORE_OBS and BASIC decide what is extra.
-  MY GAME:   a browser above the blocks has five folders. Game holds Settings and Level, where learners draw up to four
-             rooms. Objects holds what the game is made of. Learners can make up to eight objects of their own, from
-             ready-made ones or from nothing. Each has components to add and remove, and its own events and functions.
-             Events has one rule for each event. Functions and Variables hold what the whole game shares.
-             A function can start on an event, on a key, or from a Call block in any rule or in another function.
-             Every object's page lists the ways to get a reference to it. A shot is called Bullet there, and only there.
+  MY GAME:   the editor uses the words and the look of Unreal's Blueprint editor, with a plain sentence under each name.
+             The levels and lessons keep simpler names, and ? on a node says what the levels call it (see IN_LEVELS).
+             A browser above the graph has five folders. Project holds Settings and Level, where learners draw up to four
+             rooms. Classes holds what the game is made of. Learners can make up to eight classes of their own, from
+             ready-made ones or from nothing. Each has Components to add and remove, an Event Graph, and Functions.
+             Event Graph and Functions, further down, hold what the whole game shares.
+             EVENTS start on their own, when something happens. A custom event can start on a key, with another event, or
+             from a Call node. FUNCTIONS only run when they are called, and finish straight away, so Delay, Move Actor To
+             and Ask Player are left out of them. One button turns either kind into the other. Both can have inputs: up to
+             six, each with a name, a type and a default.
+             MOVEMENT has two components, and a class has one of them. Character Movement walks: wander, chase, keep away and
+             so on. Projectile Movement flies in a straight line. The learner sets its speed, its direction when it is
+             spawned (such as the way its spawner faces), what it does at a wall, its friction and its life span (see FLY).
+             The Flying disc in KITS is a finished example, thrown with F.
+             Every class page lists the ways to get a reference to it. A shot is called Bullet there, and only there.
              A variable can be an Enum, with a list of names that the learner writes. It has a Switch with one route for each
-             name, for making state machines. The whole game can share one, or each object can have its own.
-             Learners choose its inputs: up to six, each with a name, a type and a default.
-             Every rule can be read as a Blueprint and as Unity C#. The game shows in 3D or flat 2D. 3D needs WebGL
+             name, for making state machines. The whole game can share one, or each actor can have its own.
+             Every event can be read as a Blueprint and as Unity C#. The game shows in 3D or flat 2D. 3D needs WebGL
              and falls back to 2D.
   MAKING:    learners can also make their own things for the game, and all of it is optional. Sounds are built from five controls,
              recorded, or brought in from a file. Colours are what an engine calls materials. Models are built from up to twelve
@@ -57,8 +65,8 @@
              A recording never leaves the browser unless its maker shares the game. Limits are in MAX_MATS, MAX_PARTS,
              MAX_ANIMS, MESH_TRIS and FILE_ALL.
   MECHANICS: a book in My Game with sixteen mechanics, such as a dash, a shop, guards that can see and a boss fight. Each has
-             a question to think about, hints that open one at a time, a demo to play and open up, and the blocks with no
-             wires. The page tests what the game does, not which blocks were used, so any way of building it counts.
+             a question to think about, hints that open one at a time, a demo to play and open up, and the nodes with no
+             wires. The page tests what the game does, not which nodes were used, so any way of building it counts.
   BUG LAB:   broken versions of the levels. Learners make each bug happen, find the block to blame, then
              fix it. Each one opens when its level is solved.
   WARM-UP:   three questions from earlier levels, on the main menu. Anything a learner got wrong comes back first,
@@ -81,7 +89,7 @@
   REWARDS:   each level, the Bug lab, the test, five arcade wins and five mechanics earn an outfit for the player. Outfits are
              for looks only, and none of them depend on speed or marks.
   LEARNING:  each level starts with short lessons on its new ideas. All of them stay available under
-             "Block guide". Wrong answers explain the mistake behind them. NEEDS says which ideas each idea builds on, and
+             "Node guide". Wrong answers explain the mistake behind them. NEEDS says which ideas each idea builds on, and
              the idea map (#ideas) draws it. An idea that comes back in a later level is a short recap, not a second lesson.
   SUPPORT:   three early levels build the first wires together with the learner (guide). "One step with me" shows the next
              step from wherever the board is (nextStep). A value table shows each value as it changes. Lessons and film
@@ -99,7 +107,7 @@
   EDITING:   level content is in the LEVELS array, lessons in LESSONS, animations in FILMS and CLIPS, bugs in BUGS, sounds in SFX, game goals in GOALS,
              test questions in QUIZ and QUIZ2, arcade games in ARCADE, mechanics in RECIPES, outfits in HATS,
              engine projects in WORKS, "two ways" questions in DUELS, jam cards in JAM, lesson plans in SESSIONS,
-             ready-made objects in KITS and BUILT, and object shapes in SHAPES, SHAPE_ART and obModel. A room is 96 letters, 12 for
+             ready-made classes in KITS and BUILT, node names in BLOCKS, event names in RULES and OB_EVENTS, and shapes in SHAPES, SHAPE_ART and obModel. A room is 96 letters, 12 for
              each row, and MARKS says what each letter stands for.
 -->
 <html lang="en-GB">
@@ -107,8 +115,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280">
 <title>State &amp; Pins</title>
-<meta name="description" content="Learn the logic behind games by wiring blocks, playing the result and building your own small game. Free, with no install or sign-up, and every rule can be read as Unreal Blueprints and Unity C#.">
-<link rel="stylesheet" href="styles.css?v=7a9b9bd6">
+<meta name="description" content="Learn the logic behind games by wiring nodes, playing the result and building your own small game. Free, with no install or sign-up, and every event can be read as Unreal Blueprints and Unity C#.">
+<link rel="stylesheet" href="styles.css?v=e2a003dd">
 </head>
 <body>
 <a class="skip" href="#main">Skip to the activity</a>
@@ -124,14 +132,14 @@
 <dialog id="pop" aria-labelledby="popH"></dialog>
 <dialog id="maker" aria-labelledby="makerH"></dialog>
 
-<script src="levels.js?v=7a9b9bd6"></script>
-<script src="game-rules.js?v=7a9b9bd6"></script>
-<script src="engine-code.js?v=7a9b9bd6"></script>
-<script src="lessons.js?v=7a9b9bd6"></script>
-<script src="screens.js?v=7a9b9bd6"></script>
-<script src="my-game.js?v=7a9b9bd6"></script>
-<script src="making.js?v=7a9b9bd6"></script>
-<script src="sound.js?v=7a9b9bd6"></script>
-<script src="play.js?v=7a9b9bd6"></script>
+<script src="levels.js?v=e2a003dd"></script>
+<script src="game-rules.js?v=e2a003dd"></script>
+<script src="engine-code.js?v=e2a003dd"></script>
+<script src="lessons.js?v=e2a003dd"></script>
+<script src="screens.js?v=e2a003dd"></script>
+<script src="my-game.js?v=e2a003dd"></script>
+<script src="making.js?v=e2a003dd"></script>
+<script src="sound.js?v=e2a003dd"></script>
+<script src="play.js?v=e2a003dd"></script>
 </body>
 </html>

@@ -16,6 +16,8 @@ const TYPES = {
 };
 /* What one item of each kind of list is, and the other way round. */
 const ELEM = {ints:"int", list:"string", refs:"ref"}, LISTOF = {int:"ints", string:"list", ref:"refs"}, isList = t => t in ELEM, anType = t => (/^[IOE]/.test(TYPES[t].name) ? "an " : "a ") + TYPES[t].name;
+/* Unreal calls a list an array. The My Game editor does too, and the levels say list. */
+const listWords = arrays => Object.entries({ints:"Integer", list:"String", refs:"Object"}).forEach(([k, w]) => TYPES[k].name = `${w} ${arrays ? "array" : "list"}`);
 const glyph = t => `<span class="g" aria-hidden="true"><svg viewBox="0 0 20 20">${TYPES[t].svg}</svg></span>`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -98,8 +100,8 @@ const LEVELS = [
   start:["touch.out>br.in"],
   guide:[
     {from:"key.v", to:"br.c", text:"The touch event already reaches the Branch. The Branch now needs a true or false answer. Select the highlighted Has key pin.", next:"Now select Condition on the Branch."},
-    {from:"br.t", done:w => w.some(x => x.startsWith("br.t>")), text:"True means the player has the key. Wire the True pin to the block that should run.", next:"Which block should run when the player has the key?"},
-    {from:"br.f", done:w => w.some(x => x.startsWith("br.f>")), text:"Now the other route. Wire False to what should happen without a key.", next:"Which block should run without a key?"}
+    {from:"br.t", done:w => w.some(x => x.startsWith("br.t>")), text:"True means the player has the key. Wire the True pin to the node that should run.", next:"Which node should run when the player has the key?"},
+    {from:"br.f", done:w => w.some(x => x.startsWith("br.f>")), text:"Now the other route. Wire False to what should happen without a key.", next:"Which node should run without a key?"}
   ],
   vars:[["key","Has key","bool"],["open","Door open","bool"],["msg","Message","string"]],
   cases:[
@@ -153,7 +155,7 @@ const LEVELS = [
   exp:{q:"Find a starting number where pressing fire leaves you with more bullets than you began with.", fields:[["ammo","Ammo",0,6]], hit:(s, i) => s.ammo > i.ammo, tell:s => `Ammo ended on ${s.ammo}.`,
     yes:"You found the edge case. 0 is the one value that takes the other route, so it is the first value a tester would try."},
   hints:["Say the rule out loud first. When is the gun allowed to fire?",
-    "The Compare block turns a number into true or false. The Branch can only use that Boolean, not the number itself. The Maths block works out what is left after a shot.",
+    "The Compare node turns a number into true or false. The Branch can only use that Boolean, not the number itself. The Maths node works out what is left after a shot.",
     "Set Compare to \"greater than\" and Maths to \"subtract\". Wire Compare's Answer to Condition, True to Fire a shot, and False to Reload."],
   par:"Each operator is a small node in Blueprints and a symbol in C#, and a comparison gives a Boolean in both. This is one working version; yours may ask the question another way.",
   rows:[
@@ -169,8 +171,8 @@ const LEVELS = [
   brief:"A trap takes 30 HP. HP should never show below 0, and a player who reaches 0 should see the KO screen. This version already runs, but it has a bug.",
   predict:{q:"The player has 20 HP. The KO check runs first, and the trap's damage lands after it. What does the player see?",
     opts:["The KO screen", "0 HP, but no KO screen", "The game stops with an error"], right:1,
-    after:"The check read HP before it changed. Every block uses the state as it is at that moment, not as it will be later."},
-  task:"Press Play to watch the bug happen. Then change the wires so the blocks run in the right order.",
+    after:"The check read HP before it changed. Every node uses the state as it is at that moment, not as it will be later."},
+  task:"Press Play to watch the bug happen. Then change the wires so the nodes run in the right order.",
   nodes:[
     event("trap", "Trap hits player", 1, 1),
     {id:"low", title:"HP at most 0?", kind:"cmp", c:1, r:2, op:"<=", lit:0, key:"hp", ins:[], outs:[P("v","bool","Answer")]},
@@ -197,8 +199,8 @@ const LEVELS = [
   scene:s => floor + '<path d="M120 116l12-26 12 26 12-26 12 26 12-26 12 26z" fill="var(--muted)"/>' + guy(143, s.ko ? 66 : 50, s.ko) + bar(20, 14, 150, s.hp) + txt(180, 26, "HP " + show(s.hp), "start") + (s.ko ? '<rect x="222" y="48" width="62" height="38" rx="4" fill="var(--solid)"/><text x="253" y="73" text-anchor="middle" style="fill:var(--on-solid);font-size:18px">KO</text>' : ""),
   exp:{q:"What is the lowest HP that survives this trap?", fields:[["hp","HP",1,100]], hit:(s, i) => i.hp === 31 && !s.ko, tell:s => `HP ended on ${s.hp}, ${s.ko ? "with" : "without"} the KO screen.`,
     yes:"31 is the boundary. 30 is a KO and 31 survives. Bugs often hide exactly where the answer flips."},
-  hints:["Step through one block at a time. What is HP at the moment the KO check runs?",
-    "Blocks do not look ahead. Change the state first, tidy it up second, and only then make decisions about it.",
+  hints:["Step through one node at a time. What is HP at the moment the KO check runs?",
+    "Nodes do not look ahead. Change the state first, tidy it up second, and only then make decisions about it.",
     "Wire Trap hits player to Take damage, Take damage to Clamp HP, and Clamp HP to the KO check. The False pin needs no wire."],
   par:"White execution wires in Blueprints and top-to-bottom lines in C# do the same job: they set the order in which state changes.",
   rows:[
@@ -216,7 +218,7 @@ const LEVELS = [
   predict:{q:"The bag holds 4 items, and 2 of them are gems. How many times will the loop body run?",
     opts:["Once, for the whole bag", "2 times, once for each gem", "4 times, once for each item"], right:2,
     after:"The loop body runs once for every item. The Branch inside it decides which items are counted."},
-  task:"Finish the loop. Think about which blocks run for every item, and which runs once at the end.",
+  task:"Finish the loop. Think about which nodes run for every item, and which runs once at the end.",
   nodes:[
     event("vault", "Vault opened", 1, 1), get("bag", "Bag", "list", "bag", 1, 2),
     {id:"loop", title:"For each item", kind:"loop", c:2, r:1, ins:[IN, P("l","list","List")], outs:[P("body","exec","Loop body"), P("el","string","Item"), P("done","exec","Completed")]},
@@ -237,7 +239,7 @@ const LEVELS = [
     }})),
   scene:s => s.bag.map((b, i) => { const w = Math.min(68, 290 / s.bag.length), x = 150 - s.bag.length*w/2 + i*w; return `<rect x="${x+3}" y="16" width="${w-6}" height="46" rx="5" fill="${i === s.idx ? "var(--signal)" : "var(--card)"}" stroke="var(--ink)" stroke-width="2"/>` + txt(x + w/2, 44, w < 50 ? b.slice(0, 4) : b); }).join("") + '<rect x="95" y="78" width="110" height="34" rx="4" fill="var(--solid)"/><text x="150" y="100" text-anchor="middle" style="fill:var(--on-solid)">Gems: ' + (s.shown == null ? "?" : s.shown) + "</text>",
   exp:{q:"Write your own bag so that the display shows 3. Try one gem with a small g, too.", fields:[["bag","Items, with commas between them"]], hit:s => s.shown === 3, tell:s => `The display shows ${s.shown}.`,
-    yes:"You changed the bag and never touched the blocks. Capitals count too: \"gem\" and \"Gem\" are different text to a computer."},
+    yes:"You changed the bag and never touched the nodes. Capitals count too: \"gem\" and \"Gem\" are different text to a computer."},
   hints:["There are two questions here. What should happen for every item? What should happen once, at the end?",
     "Loop body fires once per item, and Item holds the current one. Completed fires a single time, after the last item.",
     "Wire Bag to List, Loop body to Branch, Item to Text, True to Count a gem, and Completed to Show total."],
@@ -257,7 +259,7 @@ const LEVELS = [
   predict:{q:"Suppose the healing is wired to \"Every frame\" instead of \"Player overlaps medkit\". What would happen?",
     opts:["Nothing, because the player has to touch it first", "The player heals when they are near the medkit", "The player heals constantly, wherever they are"], right:2,
     after:"Every frame fires many times a second whether or not anyone is near. An overlap event fires only when it matters."},
-  task:"Build the whole chain yourself. You will not need every block.",
+  task:"Build the whole chain yourself. You will not need every node.",
   nodes:[
     event("over", "Player overlaps medkit", 1, 1), event("tick", "Every frame", 1, 2), get("hp", "HP", "int", "hp", 1, 3),
     {id:"cmp", title:"Compare", kind:"cmp", c:2, r:2, lit:100, ops:OPS, ins:[P("a","int","Number")], outs:[P("v","bool","Answer")]},
@@ -271,7 +273,7 @@ const LEVELS = [
   cases:[
     {label:"80 HP, walks over it: heals to 100, bar updates, medkit goes", init:{hp:80,bar:80,kit:true,near:true}, events:["over"], goal:(s, r) => {
       const at = x => r.visited.indexOf(x);
-      if (r.ends.includes("over.out")) return {at:"over", why:"The player walked over the medkit and this event fired, but nothing is wired to it. No other block heard about it."};
+      if (r.ends.includes("over.out")) return {at:"over", why:"The player walked over the medkit and this event fired, but nothing is wired to it. No other node heard about it."};
       if (at("br") < 0) return {at:"br", why:"The signal never reached the Branch, so nothing checked whether the player needed healing."};
       if (at("heal") >= 0 && at("heal") < at("br")) return {at:"heal", why:"Heal ran before the check. By the time HP was checked it had already changed, so the check could not tell whether healing was needed."};
       if (at("heal") < 0) return {at:r.ends[0] || "br", why:`The comparison answered ${r.vals.cmp}, so the signal left through ${r.vals.br ? "True" : "False"} and never reached Heal. The player needed health and got none. Check the operator, then where the Branch leads.`};
@@ -298,7 +300,7 @@ const LEVELS = [
     [["Set HP", [["exec","From True"],["int","Min (Integer): HP + 25, 100"]]], "        player.hp = Mathf.Min(player.hp + 25, 100);"],
     [["Set Percent (health bar)", [["float","HP \u00f7 100.0"]]], "        healthBar.value = player.hp;"],
     [["Destroy Actor", [["exec","Last in the chain"]]], "        Destroy(gameObject);\n    }\n}"]],
-  just:["Talk through your chain. Why is each block where it is?", "You could start with: The overlap event starts it because…"],
+  just:["Talk through your chain. Why is each node where it is?", "You could start with: The overlap event starts it because…"],
   reflect:["Where else in a game you want to make could you use trigger, check, change, show?", "You could start with: In my game, when the player…"]
 },
 {
@@ -341,7 +343,7 @@ const LEVELS = [
   predict:{q:"A crate touches the trap. The crate has no Health component. What does \"Get Health component\" give back?",
     opts:["A new Health component with 100 HP", "Nothing", "The number 0"], right:1,
     after:"Asking for a component never creates one. If it is missing you get nothing back, so check before you use it."},
-  task:"Find the Health component on whatever touched the trap, check it is there, then use it. One block is not needed.",
+  task:"Find the Health component on whatever touched the trap, check it is there, then use it. One node is not needed.",
   nodes:[
     Object.assign(event("touch", "Something touches trap", 1, 1), {outs:[OUT, P("other","ref","Other object")]}),
     {id:"getH", title:"Get Health component", kind:"getc", want:"Health", c:2, r:2, ins:[P("a","ref","From object")], outs:[P("v","ref","Component")]},
@@ -415,8 +417,8 @@ const LEVELS = [
   scene:s => floor + (s.by === "lava" ? '<path d="M96 116q6-10 14-4 8-12 18-2 10-10 20 0 10-10 20 1 8-9 16-1 8-4 12 6z" fill="var(--fire)"/>' : '<g fill="var(--float)" stroke="var(--ink)" stroke-width="2"><path d="M196 116q-4-30 22-30t22 30z"/></g><circle cx="210" cy="101" r="2.500" fill="var(--ink)"/><circle cx="225" cy="101" r="2.500" fill="var(--ink)"/>')
     + guy(137, s.by === "lava" ? 62 : 70, s.ko) + bar(20, 14, 150, s.hp) + txt(180, 26, "HP " + show(s.hp), "start") + (s.ko ? '<rect x="222" y="40" width="62" height="36" rx="4" fill="var(--solid)"/><text x="253" y="64" text-anchor="middle" style="fill:var(--on-solid);font-size:18px">KO</text>' : ""),
   hints:["There are two jobs here. The top half decides who calls the function and with what. The lower half decides what the function does.",
-    "Amount comes in at the top, on each Call block. Inside the function it comes back out of the Take damage block, and that is the value Lower HP needs.",
-    "Wire 10 and 40 to the two Amount pins, and Player steps in lava to its Call block. Inside the function, wire Amount to Amount on Lower HP, Lower HP to KO check, and True to Show KO screen."],
+    "Amount comes in at the top, on each Call node. Inside the function it comes back out of the Take damage node, and that is the value Lower HP needs.",
+    "Wire 10 and 40 to the two Amount pins, and Player steps in lava to its Call node. Inside the function, wire Amount to Amount on Lower HP, Lower HP to KO check, and True to Show KO screen."],
   par:"A Blueprint function and a C# method both have a name, a list of inputs, and a body. The body is written once and called from as many places as you like.",
   rows:[
     [["Function: Take Damage", [["int","Input: Amount"]]], "void TakeDamage(int amount)\n{"],
@@ -539,7 +541,7 @@ const LEVELS = [
   exp:{q:"Now the player presses fire every 0.25 seconds, 12 times. Choose a Cooldown that lets exactly 4 shots through.", events:Array(23).fill(0).map((_, i) => i % 2 ? .25 : "press"), fields:[["cool","Cooldown",.1,3,.05]], hit:s => s.shots === 4, tell:s => `With that Cooldown, ${s.shots} ${s.shots === 1 ? "shot" : "shots"} got through.`,
     yes:"Any value above 0.5 and up to 0.75 works, because the gun can only fire on a press. Designers tune one number like this to make a weapon feel fast or heavy."},
   hints:["Ready starts as true and nothing ever changes it. What should happen to it straight after a shot?",
-    "Think of a gate. Close it, wait, then open it. Each of those is one block, and the order matters.",
+    "Think of a gate. Close it, wait, then open it. Each of those is one node, and the order matters.",
     "Wire Then on Fire to Set Ready to false. From there go to Wait, and from Wait to Set Ready to true."],
   par:"Unreal has a Delay node. In C#, a coroutine does the same job. In both, only this rule waits. The rest of the game carries on.",
   rows:[
@@ -563,7 +565,7 @@ const LEVELS = [
     branch("b1", "Seen them?", 3, 1), branch("b2", "Still in sight?", 3, 3),
     action("walk", "Walk the route", "Moves to the next patrol point", 4, 1, s => { s.walk++; s.did = "Walking"; return "The guard walks its route."; }),
     action("run", "Run at the player", "Moves towards the player", 4, 3, s => { s.run++; s.did = "Running"; return "The guard runs at the player."; }),
-    ...[["s1", 2], ["s2", 4]].map(([id, r]) => action(id, "Set State", "Takes effect on the next frame", 4, r, (s, read, x) => { if (!x.opt) x.halt("", "Choose a state from the menu on this block."); s.state = {label:x.opt}; return `State is now ${x.opt}.`; }, {ops:{Patrol:"Patrol", Chase:"Chase"}, plain:true, help:"enum"}))
+    ...[["s1", 2], ["s2", 4]].map(([id, r]) => action(id, "Set State", "Takes effect on the next frame", 4, r, (s, read, x) => { if (!x.opt) x.halt("", "Choose a state from the menu on this node."); s.state = {label:x.opt}; return `State is now ${x.opt}.`; }, {ops:{Patrol:"Patrol", Chase:"Chase"}, plain:true, help:"enum"}))
   ],
   start:["tick.out>sw.in", "state.v>sw.s", "sw.p>b1.in", "sees.v>b1.c", "b1.f>walk.in"],
   vars:[["state","State","enum"],["sees","Can see player","bool"],["did","Doing","string"]],
@@ -719,7 +721,7 @@ const LEVELS = [
       : o === "Barrel" ? (s.did === "Exploded" ? `<path d="M${x + 24} 30l10 24 24-10-8 24 24 10-26 10 8 26-22-14-16 22-6-26-26 6 14-22-22-16 26-4-4-26z" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/>` : `<rect x="${x + 4}" y="64" width="40" height="52" rx="7" fill="var(--fire)" stroke="var(--ink)" stroke-width="3"/><path d="M${x + 4} 80h40M${x + 4} 100h40" stroke="var(--ink)" stroke-width="3"/>`)
       : o === "Wall" ? `<path d="M${x} 30h30v86h-30z" fill="var(--muted)" stroke="var(--ink)" stroke-width="3"/><path d="M${x} 52h30M${x} 74h30M${x} 96h30" stroke="var(--ink)" stroke-width="2"/>` + (s.did === "Sparks" ? `<path d="M${x - 6} 94l-22-16M${x - 6} 94l-28 0M${x - 6} 94l-20 14" stroke="var(--gold)" stroke-width="4"/>` : "")
       : `<path d="M${x} 116q-2-52 22-52t22 52z" fill="var(--float)" stroke="var(--ink)" stroke-width="3"/><circle cx="${x + 13}" cy="86" r="3.500" fill="var(--card)"/>` + bar(x - 20, 40, 84, s.hp)) + txt(20, 28, s.did || o, "start"); },
-  hints:["The bullet has a reference to whatever it hit. Two different blocks need to know which object that is.",
+  hints:["The bullet has a reference to whatever it hit. Two different nodes need to know which object that is.",
     "Ask first, then send. The message carries an Amount, and it comes out again at the other end, in the zombie's reply.",
     "Wire Object that was hit to Can it take a hit?, and to Target on Send Take hit. Wire Answer to Condition, True to Send Take hit, and 25 to Amount. In the zombie's reply, wire both pins on to Lower HP."],
   par:"An interface is a promise: \"I know what to do when I take a hit\". Any class can make that promise, and each keeps it in its own way.",
@@ -755,7 +757,7 @@ const LEVELS = [
       const ran = id => r.visited.includes(id), by = k === 1 ? "The camera" : "The laser", ev = k === 1 ? "cam" : "laser";
       if (!k) return s.red || s.shut ? {at:"start", why:"Nobody raised the alarm, and things are already reacting. When the game starts, only sign up the listeners."} : null;
       if (s.red && s.shut) return;
-      if (!ran("cast")) return s.red || s.shut ? {at:ev, why:`${by} told one thing directly, so the ${s.red ? "gate" : "lights"} never found out. ${by} can only send its signal to one block. Make that block Call On alarm.`} : {at:ev, why:`${by} noticed the player, but nobody raised the alarm. Its signal should go to Call On alarm.`};
+      if (!ran("cast")) return s.red || s.shut ? {at:ev, why:`${by} told one thing directly, so the ${s.red ? "gate" : "lights"} never found out. ${by} can only send its signal to one node. Make that node Call On alarm.`} : {at:ev, why:`${by} noticed the player, but nobody raised the alarm. Its signal should go to Call On alarm.`};
       const [who, id, b] = !s.red ? ["lights", "lights", "b1"] : ["gate", "gate", "b2"], are = who === "lights" ? "were" : "was";
       return !s.on.includes(id) ? {at:b, why:`The alarm was called, but the ${who} ${are} not listening. Sign up the ${who} when the game starts, before anything can go wrong.`} : {at:id, why:`The ${who} heard the alarm and did nothing. Wire what should happen on to that event.`};
     }})),
@@ -1188,11 +1190,11 @@ const LEVELS = [
     }})),
   scene:s => floor + `<ellipse cx="54" cy="116" rx="${s.r * 34}" ry="9" fill="var(--signal)" fill-opacity=".45"/>` + (s.gone ? txt(54, 100, "Boom") : crateAt(35)) + s.foes.map((f, i) => { const x = 54 + f.d * 34 + (f.d < 2 ? 22 : 8); return `<g transform="translate(${x} 0)">${foeAt(0, false, f.hp < 50 ? "var(--card)" : "", .72)}${txt(0, 80 - (i % 2) * 18, String(f.hp))}</g>`; }).join("") + txt(296, 20, `Blast: ${show(s.r)} ${s.r === 1 ? "square" : "squares"}`, "end"),
   exp:{q:"Choose the smallest blast, in whole squares, that reaches all four enemies.", fields:[["r","Blast, in squares",1,8]], hit:s => s.r === 5 && s.foes.every(f => f.hp < 50), tell:s => `${s.foes.filter(f => f.hp < 50).length} of ${s.foes.length} enemies were hurt.`,
-    after:"5 squares. The furthest enemy is exactly 5 away, and the block counts anything that is that far or nearer."},
+    after:"5 squares. The furthest enemy is exactly 5 away, and the node counts anything that is that far or nearer."},
   hints:["One enemy was hurt because the rule was only given one. Where can you get a list?",
     "Get all within gives the list, measured from the crate. For each enemy visits every item in it. What should wait until the loop has finished?",
     "Wire the event into For each enemy, and Crate into Get all within. Wire its List into List. Loop body goes to Take damage, with Enemy as its Target. Completed goes to Remove object."],
-  par:"Two questions, two blocks. Who is close? That is the list. What happens to them? That is the loop body. Swap either one, and you have a healing circle, or a magnet.",
+  par:"Two questions, two nodes. Who is close? That is the list. What happens to them? That is the loop body. Swap either one, and you have a healing circle, or a magnet.",
   rows:[
     [["Sphere Overlap Actors", [["ref","Sphere Pos: Crate location"],["float","Sphere Radius: 200.0"]]], "Collider[] close = Physics.OverlapSphere(transform.position, 2f);"],
     [["For Each Loop", [["refs","Array: Out Actors"]]], "foreach (Collider c in close)\n{"],
@@ -1252,33 +1254,33 @@ const CHAPTERS = [{name:"Rules", from:0, to:CH1, is:"One rule at a time: what st
 const chapterOf = i => i < CH1 ? 0 : i < CH2 ? 1 : 2;
 /* What a learner could do in My Game with the idea from each level: the rule or page to open, then the suggestion. */
 const MINE = [
-  ["set", "Add a variable of your own, such as Lives. Choose its type, and use it in one of your rules."],
-  ["exit", "Make the exit ask a question before it lets the player win. A Branch with Get coins left and Compare is enough."],
+  ["set", "Add a variable of your own, such as Lives. Choose its type, and use it in one of your events."],
+  ["exit", "Make the exit ask a question before it lets the player win. A Branch with Get Coins Left and Compare is enough."],
   ["coin", "Give the player a bonus when the score reaches a number that you choose. Compare asks the question, and Branch acts on the answer."],
   ["enemy", "When an enemy hits the player, take the HP away first. Then ask whether it has run out."],
-  ["start", "Change every enemy as the game starts. Wire Get all to For each item, and give the loop body one thing to do."],
-  ["medkit", "Give the medkit a rule: heal the player, and then remove the medkit. Nothing runs until they touch it."],
-  ["kit", "Make an object of your own from the empty one. Decide which components it needs, and what each of them adds."],
+  ["start", "Change every enemy as the game starts. Wire Get All Actors of Class to For Each Loop, and give the loop body one thing to do."],
+  ["medkit", "Give the medkit an event: heal the player, and then remove the medkit. Nothing runs until they touch it."],
+  ["kit", "Make a class of your own from the empty one. Decide which components it needs, and what each of them adds."],
   ["enemy", "When an enemy touches the player, get one of its components and switch it off. Without Movement, it freezes."],
-  ["func", "Find two rules that do the same job. Build that job once in a function, and call it from both."],
+  ["func", "Find two events that do the same job. Build that job once in a function, and call it from both."],
   ["tick", "Make something happen as time goes by, such as losing 1 HP every second. Standing still is then a risk."],
-  ["set", "Make a String list of messages and an Integer called Index. Show the message at that index, then add 1 and use the remainder to go back to the start."],
+  ["set", "Make a String array of messages and an Integer called Index. Show the message at that index, then add 1 and use the remainder to go back to the start."],
   ["action", "Give Space a cooldown. After the action, set a Boolean to false, Wait for a second, and set it to true again."],
-  ["set", "Give your guards states. Add a variable, set its type to Enum, and write Patrol and Chase on its list. Then use its Switch in the Every second rule, so that each state has its own route."],
-  ["action", "Use Get nearest to find the closest enemy, and push it away. You know now what that block does on the inside."],
-  ["fire", "Use Fire a shot and choose where it goes. Then use Push object to knock back whatever it hits."],
-  ["kit", "Make two objects, and give each its own rule for being hit by a shot. The shot never needs to know which is which."],
+  ["set", "Give your guards states. Add a variable, set its type to Enum, and write Patrol and Chase on its list. Then use its Switch in the Timer (Every Second) event, so that each state has its own route."],
+  ["action", "Use Find Nearest Actor to find the closest enemy, and push it away. You know now what that node does on the inside."],
+  ["fire", "Use Spawn Projectile and choose where it goes. Then use Launch Character to knock back whatever it hits."],
+  ["kit", "Make two classes, and give each its own event for being hit by a shot. The shot never needs to know which is which."],
   ["func", "Make two functions that both start on the same event. Neither needs to know about the other, and you can add a third at any time."],
   ["set", "Look at your variables and decide which ones a save file would need. Write your reasons under What did you improve, and why?"],
-  ["key", "Add a String list called Bag. When the player touches a key, add \"Key\" to it. At a door, ask Is it in the list?, then open the door and take the Key out."],
-  ["exit", "Draw three rooms or more in Level. In this rule, wire Get all rooms to List without, that to Random item, and that to Go to room. For Leave out, use Get room."],
-  ["exit", "Give the exit two conditions and join them with And, Or. For example, no coins left and at least 50 HP."],
-  ["tick", "Make a clock. Add 1 to a variable every second, then use Maths and Round to work out the minutes and the seconds. Join text puts them on the screen."],
-  ["kit", "Make an object with a Health component and place three of them. Use This object in its rules, and check that each one keeps its own HP."],
-  ["start", "Spawn a row of enemies when the game starts. Use Repeat with Spawn enemy at, and a variable that moves X along each time."],
-  ["tick", "Add a trigger box in Level. Every second, ask Is it in the box?, and then heal the player or hurt them."],
-  ["tick", "Every second, go through all the enemies and ask Can it see it? Chase the player if the answer is true, and walk back and forth if it is false."],
-  ["defeat", "Make a defeated enemy explode. Get all within finds the enemies near it, and For each item hurts them. Use Completed to remove the one that exploded."],
-  ["zone", "Turn a trigger box into a shop. Ask the player, check that they can pay, and only then take the coins."]
+  ["key", "Add a String array called Bag. When the player touches a key, add \"Key\" to it. At a door, ask Contains Item, then open the door and take the Key out."],
+  ["exit", "Draw three rooms or more in Level. In this event, wire Get All Rooms to Array Without Item, that to Random Array Item, and that to Open Level. For Leave out, use Get Current Room."],
+  ["exit", "Give the exit two conditions and join them with AND, OR Boolean. For example, no coins left and at least 50 HP."],
+  ["tick", "Make a clock. Add 1 to a variable every second, then use Maths and Round to work out the minutes and the seconds. Append puts them on the screen."],
+  ["kit", "Make a class with a Health component, and place three of its actors in the level. Use Self in its events, and check that each one keeps its own HP."],
+  ["start", "Spawn a row of enemies when the game starts. Use For Loop with Spawn Enemy at Location, and a variable that moves X along each time."],
+  ["tick", "Add a trigger box in Level. Every second, ask Is Overlapping Trigger Box, and then heal the player or hurt them."],
+  ["tick", "Every second, go through all the enemies and ask Line of Sight To. Chase the player if the answer is true, and walk back and forth if it is false."],
+  ["defeat", "Make a defeated enemy explode. Sphere Overlap Actors finds the enemies near it, and For Each Loop hurts them. Use Completed to remove the one that exploded."],
+  ["zone", "Turn a trigger box into a shop. Ask Player, check that they can pay, and only then take the coins."]
 ];
 
