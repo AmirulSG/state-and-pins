@@ -863,6 +863,7 @@ function boardHtml(mode) {
       <h3 ${mode === "edit" ? `tabindex="0" role="button" data-mv="${n.id}" aria-label="Move ${t}. Use the arrow keys."` : ""}>${still || (mode === "choose" && n.kind === "action") ? `<button class="cover" data-ch="${n.id}" aria-pressed="false">${t}</button>` : t}</h3>
       ${n.does ? `<p class="does">${esc(n.does)}</p>` : ""}${edit && n.wild ? typePicker(n) : ''}${opHtml(n)}
       <div class="pins">${n.ins.length ? `<div class="ins">${n.ins.map(p => rowHtml(n, p)).join("")}</div>` : ""}${n.outs.length ? `<div class="outs">${n.outs.map(p => pinHtml(n, p)).join("")}</div>` : ""}</div>
+      ${edit && n.kind === 'sequence' ? `<button class="btn" data-seq-add="${n.id}" ${n.outs.length>=MAX_SEQUENCE_PINS?'disabled':''}>${n.outs.length>=MAX_SEQUENCE_PINS?'24 outputs (limit)':'+ Add output pin'}</button>` : ''}
       ${mode === "choose" || (still && S.at === "test") ? "" : `<button class="q" data-help="${n.id}" aria-label="What is ${t}?" title="What is this?">?</button>`}
       ${mode === "edit" && n.id !== "ev" ? `<button class="del" data-del="${n.id}" aria-label="Delete ${t}">\u00d7</button>` : ""}</section>`; }).join("")}
     <svg class="wires" id="wires" aria-hidden="true"></svg>${L.edit ? '<div class="vals" id="vals" aria-hidden="true"></div>' : ""}</div></div>`;
@@ -872,6 +873,12 @@ function typePicker(n) {
   return `<label class="pinChoice t-${type}">Pin type<select data-type-choice="${n.id}" aria-label="${esc(n.title)} pin type"><option value="">Auto: ${TYPES[type].name}</option>${pinChoices(n).map(t=>`<option value="${t}" ${D.ops[n.id+'$type']===t?'selected':''}>${TYPES[t].name}</option>`).join('')}</select></label>`;
 }
 function bindBoard() {
+  $$('[data-seq-add]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.seqAdd, i=nodeIn(L,id).outs.length;
+    if(i>=MAX_SEQUENCE_PINS) return;
+    D.ops[id+'$outputs']=i+1; edited(); if(b.isConnected) renderRule();
+    $(`[data-p="${id}.then${i}"]`).focus();
+  });
   $$('[data-type-choice]').forEach(select=>select.onchange=()=>{
     const id=select.dataset.typeChoice, key=id+'$type';
     if (select.value) D.ops[key]=select.value; else delete D.ops[key];

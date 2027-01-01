@@ -771,8 +771,11 @@ const theItem = (read, x, halt) => { const v = x.give("x"); if (v === undefined)
 const KEEP = (w, r) => ({touched:w.touched, by:w.by, self:w.self, given:w.given, made:{...r.made}, item:{...r.item}});   // what a parked signal has to remember
 const MANY = {coin:"coins", enemy:"enemies", medkit:"medkits", key:"keys", door:"doors", wall:"walls", shot:"shots", exit:"exits", zone:"trigger boxes"};
 const KIND_OPS = {enemy:"enemy", coin:"coin", medkit:"medkit", key:"key", door:"door", wall:"wall", shot:"shot", exit:"exit", zone:"trigger box"};
+const MAX_SEQUENCE_PINS = 24;
+const sequenceCount = v => Number.isInteger(v) ? Math.max(3, Math.min(MAX_SEQUENCE_PINS,v)) : 3;
+const sequencePins = count => Array.from({length:sequenceCount(count)},(_,i)=>P('then'+i,'exec','Then '+i));
 const BLOCKS = {
-  sequence:{title:'Sequence', does:'Runs Then 0, Then 1 and Then 2 in order. Empty outputs are skipped.', kind:'sequence', help:'exec', col:2, ins:[IN], outs:[0,1,2].map(i=>P('then'+i,'exec','Then '+i))},
+  sequence:{title:'Sequence', does:'Runs connected outputs from top to bottom. Empty outputs are skipped.', kind:'sequence', help:'exec', col:2, ins:[IN], outs:sequencePins(3)},
   score:getter("Get Score", "int", "score", "The game's own score. No target needed."), left:getter("Get Coins Left", "int", "left", "How many coins are still in the game."), time:getter("Get Game Time in Seconds", "int", "time", "How long this game has been running."),
   player:getter("Get Player Character", "ref", "player", "A reference to the player."),
   self:Object.assign(getter("Self", "ref", "self", "The actor that this event is running on."), {help:"self"}),
@@ -1207,7 +1210,7 @@ function startsOn(cfg, id) {
 }
 /* Turns saved blocks into the same shape as a level, so the board and runner can use them. */
 function ruleLevel(ev, rule, cfg) {
-  const named = n => n.kind !== "ask" ? n : Object.assign({}, n, {outs:n.outs.map((p, i) => Object.assign({}, p, {label:String(pinVal(n, "ab"[i], rule.ops)).slice(0, 18) || p.label}))});
+  const named = n => n.kind === 'sequence' ? {...n,outs:sequencePins(rule.ops[n.id+'$outputs'])} : n.kind !== "ask" ? n : Object.assign({}, n, {outs:n.outs.map((p, i) => Object.assign({}, p, {label:String(pinVal(n, "ab"[i], rule.ops)).slice(0, 18) || p.label}))});
   return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", isFn(ev) ? (fnOf(cfg, ev) || {name:RULES.func}).name : evName(ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg), does:isFn(ev) ? startsOn(cfg, ev) : evIs(ev)}, isFn(ev) ? {help:"func", entry:!(fnOf(cfg, ev) || {}).ev} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}, hear:{help:"noise"}, frame:{help:"tick"}}[(obEvent(ev) || {on:ev}).on])), rule.wires, rule.ops).map(named)};
 }
 const BOX = {x:[0, MAX_COLS, 6], y:[0, MAX_ROWS, 4], w:[.5, MAX_COLS, 3], d:[.5, MAX_ROWS, 2]};   // lowest, highest, and where a new one starts
@@ -1917,6 +1920,7 @@ function cleanGame(o) {
       const d = defOf(name, c), ops = src.o || {}, choice = own(ops, id) ? ops[id] : null, num = own(ops, id + "#") ? ops[id + "#"] : null, text = own(ops, id + "$") ? ops[id + "$"] : null;
       if (d.ops && typeof choice === "string" && own(d.ops, choice)) r.ops[to[id]] = choice;
       const type = ops[id + '$type'];
+      if (name === 'sequence') r.ops[to[id]+'$outputs'] = sequenceCount(ops[id+'$outputs']);
       if (pinChoices(d).includes(type)) r.ops[to[id] + '$type'] = type;
       if (typeof num === "number" && isFinite(num) || typeof num === "string" && num.trim() && isFinite(+num)) r.ops[to[id] + "#"] = cap(+num);
       if (typeof text === "string") r.ops[to[id] + "$"] = words(text, 40);

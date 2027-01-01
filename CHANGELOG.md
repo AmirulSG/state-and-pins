@@ -2,7 +2,7 @@
 
 ## 1 January 2027 · Sequence
 
-Search for **Sequence** in the event graph. Connect its three outputs to separate actions or function calls. It starts connected paths from Then 0 through Then 2, skipping empty pins. A Delay schedules the rest of its own path; the next output starts immediately.
+Search for **Sequence** in the event graph. Each node starts with three outputs. Click **+ Add output pin** to append another, up to 24 per node. Connect each output to an action or function call. Paths start in numbered order, skipping empty pins. A Delay schedules the rest of its own path; the next output starts immediately.
 
 ## 1 January 2027 · Choose a pin type
 
