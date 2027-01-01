@@ -861,13 +861,29 @@ function boardHtml(mode) {
   return `<div class="scroll" ${edit ? 'id="canvas"' : ""}><div class="board ${edit ? "edit" : ""}" id="board" role="group" aria-label="Node board" style="${edit ? "" : `grid-template-columns:repeat(${L.cols},minmax(152px,1fr));row-gap:${L.gap || 46}px;min-width:${L.cols * 152 + (L.cols - 1) * 64 + 68}px`}">
     ${L.region ? `<div class="region" style="grid-area:${L.region.r}/1/span ${L.region.span}/-1"><b>${esc(L.region.title)}</b></div>` : ""}${order.map(n => { const t = esc(n.title); return `<section class="node ${n.kind === "ask" ? "asker" : n.kind} c-${catOf(n)} ${(n.kind === "get" || n.kind === "value") ? "slim" : ""} ${n.big ? "roomy" : ""} ${n.entry ? "entry" : ""}" data-n="${n.id}" aria-label="${t}" style="${edit ? `left:${n.x || 0}px;top:${n.y || 0}px;z-index:${L.nodes.indexOf(n) + 1}` : `grid-area:${n.r}/${n.c}/span ${n.span || 1}/auto`}">
       <h3 ${mode === "edit" ? `tabindex="0" role="button" data-mv="${n.id}" aria-label="Move ${t}. Use the arrow keys."` : ""}>${still || (mode === "choose" && n.kind === "action") ? `<button class="cover" data-ch="${n.id}" aria-pressed="false">${t}</button>` : t}</h3>
-      ${n.does ? `<p class="does">${esc(n.does)}</p>` : ""}${opHtml(n)}
+      ${n.does ? `<p class="does">${esc(n.does)}</p>` : ""}${edit && n.wild ? typePicker(n) : ''}${opHtml(n)}
       <div class="pins">${n.ins.length ? `<div class="ins">${n.ins.map(p => rowHtml(n, p)).join("")}</div>` : ""}${n.outs.length ? `<div class="outs">${n.outs.map(p => pinHtml(n, p)).join("")}</div>` : ""}</div>
       ${mode === "choose" || (still && S.at === "test") ? "" : `<button class="q" data-help="${n.id}" aria-label="What is ${t}?" title="What is this?">?</button>`}
       ${mode === "edit" && n.id !== "ev" ? `<button class="del" data-del="${n.id}" aria-label="Delete ${t}">\u00d7</button>` : ""}</section>`; }).join("")}
     <svg class="wires" id="wires" aria-hidden="true"></svg>${L.edit ? '<div class="vals" id="vals" aria-hidden="true"></div>' : ""}</div></div>`;
 }
+function typePicker(n) {
+  const type = n.ins.find(p=>p.id===(n.many?'l':'a')).type;
+  return `<label class="pinChoice t-${type}">Pin type<select data-type-choice="${n.id}" aria-label="${esc(n.title)} pin type"><option value="">Auto: ${TYPES[type].name}</option>${pinChoices(n).map(t=>`<option value="${t}" ${D.ops[n.id+'$type']===t?'selected':''}>${TYPES[t].name}</option>`).join('')}</select></label>`;
+}
 function bindBoard() {
+  $$('[data-type-choice]').forEach(select=>select.onchange=()=>{
+    const id=select.dataset.typeChoice, key=id+'$type';
+    if (select.value) D.ops[key]=select.value; else delete D.ops[key];
+    const updated=ruleLevel(G().tab,D,G().cfg), n=nodeIn(updated,id);
+    if (n.ops && D.ops[id] && !Object.hasOwn(n.ops,D.ops[id])) delete D.ops[id];
+    const mismatch=D.wires.some(w=>{
+      const [a,b]=w.split('>'); return !fits(pinIn(updated,a).p.type,pinIn(updated,b).p.type);
+    });
+    picked=null; edited(); if (select.isConnected) renderRule();
+    $(`[data-type-choice="${id}"]`).focus({preventScroll:true});
+    if (mismatch) say('', 'Some pin types differ.', 'Open Check graph to review the wires, or choose Auto to follow incoming values.');
+  });
   $$(".pin").forEach(b => { b.onclick = () => { if (justDragged) { justDragged = false; return; } pick(b.dataset.p); }; b.onpointerdown = startDrag; });
   $$("[data-op]").forEach(s => s.onchange = () => { D.ops[s.dataset.op] = s.value; edited(); });
   $$("[data-num]").forEach(s => s.onchange = () => {
@@ -877,7 +893,7 @@ function bindBoard() {
   $$("[data-pin]").forEach(s => {
     const [id, pid] = s.dataset.pin.split("."), xy = pid === "x" || pid === "y", spot = () => { mark = ["x","y"].map(k => +$(`[data-pin="${id}.${k}"]`).value); drawGame(); };
     s.onchange = () => { const n = nodeIn(L, id).ins.find(p => p.id === pid).num, v = s.value === "" || isNaN(s.value) ? n.def : Math.max(n.min, Math.min(n.max, +s.value)); s.value = D.ops[id + "#" + pid] = n.step ? v : Math.round(v); edited(); };
-    if (xy) { s.onfocus = s.oninput = spot; s.onblur = () => { mark = null; drawGame(); }; }   // shows the place in the level while it is being typed
+    if (xy && ['x','y'].every(k=>$(`[data-pin="${id}.${k}"]`))) { s.onfocus = s.oninput = spot; s.onblur = () => { mark = null; drawGame(); }; }
   });
   $$("[data-lit]").forEach(s => s.onchange = () => { D.ops[s.dataset.lit.replace(".", "$")] = s.value; edited(); });
   $$("[data-text]").forEach(s => s.onchange = () => { D.ops[s.dataset.text + "$"] = s.value; edited(); });

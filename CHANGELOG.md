@@ -1,5 +1,9 @@
 # State & Pins patch notes
 
+## 1 January 2027 · Choose a pin type
+
+In My Game, nodes such as Compare, Maths, Append and For Each Loop now have a **Pin type** menu. Leave it on **Auto** to follow incoming wires, or select one of the types the node supports. Your choice travels with shared projects. Changing type keeps existing wires; use **Check graph** to find connections that need attention.
+
 ## 1 January 2027 · Studio update
 
 ### Try it in class

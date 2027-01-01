@@ -1127,19 +1127,26 @@ const REF_UE = {Health:"BP_Health", Damage:"BP_Damage", Movement:"Character Move
 const ueLine = (v, kind, cfg) => v.type === "enum" ? `${enumName(cfg, v)}: E_${enumName(cfg, v)}, an Enumeration with ${listed(v.names.map(n => n.name))}, default ${nameOf(v, v.start)}${v.each ? ". Every actor has its own" : ""}` : isList(v.type) ? `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${ELEM[v.type] === "ref" ? "Actor, Object Reference" : TYPES[ELEM[v.type]].name}, Array${v.start.length ? `, default ${spell(v.start)}` : ", empty"}` : `${csName(v.name)[0].toUpperCase() + csName(v.name).slice(1)}: ${v.type === "ref" ? (REF_UE[kind] || "Actor") + ", Object Reference" : TYPES[v.type].name}${v.type === "ref" ? "" : `, default ${v.type === "string" ? show(v.start) : v.start}`}`;
 
 /* Compare, Maths and Join text take on the type of whatever is wired in, as Unreal's operator nodes do. */
-function adapt(nodes, wires) {
+function pinChoices(n) {
+  if (!n.wild) return [];
+  if (n.many) return Object.keys(ELEM);
+  if (n.kind === 'join') return Object.keys(TYPES).filter(t=>t !== 'exec');
+  return n.kind === 'cmp' ? ['int','float','string'] : ['int','float'];
+}
+function adapt(nodes, wires, ops = {}) {
   const src = {}; wires.forEach(w => { const [f, t] = w.split(">"); src[t] = f; });
   const typeOf = ref => { const [a, b] = (src[ref] || "").split("."), n = nodes.find(x => x.id === a), p = n && n.outs.find(x => x.id === b); return p && p.type; };
   for (let pass = 0; pass < 8; pass++) nodes.forEach((n, i) => {
     if (!n.wild) return;
+    const choice = ops[n.id + '$type'], fixed = pinChoices(n).includes(choice) ? choice : null;
     if (n.many) {   // a list block: the list decides, or else the item does
-      const l = typeOf(n.id + ".l"), t = isList(l) ? l : LISTOF[typeOf(n.id + ".x")] || "refs", e = ELEM[t];
+      const l = typeOf(n.id + ".l"), t = fixed || (isList(l) ? l : LISTOF[typeOf(n.id + ".x")] || "refs"), e = ELEM[t];
       nodes[i] = Object.assign({}, n, {ins:n.ins.map(p => p.id === "l" ? Object.assign({}, p, {type:t}) : p.id === "x" ? itemPin("x", e, p.label) : p), outs:n.outs.map(p => p.id === "el" ? P("el", e, p.label) : p.id === "v" && n.gives ? P("v", n.gives === "list" ? t : e, p.label) : p)}); return;
     }
-    if (n.same) { const t = n.same.some(k => typeOf(n.id + "." + k) === "float") ? "float" : "int"; nodes[i] = Object.assign({}, n, {ins:n.ins.map(p => !n.same.includes(p.id) ? p : Object.assign({}, p, {type:t}, p.num ? {num:Object.assign({}, p.num, t === "float" ? {step:.1} : {step:0})} : {})), outs:[P("v", t, "Answer")]}); return; }
+    if (n.same) { const t = fixed || (n.same.some(k => typeOf(n.id + "." + k) === "float") ? "float" : "int"); nodes[i] = Object.assign({}, n, {ins:n.ins.map(p => !n.same.includes(p.id) ? p : Object.assign({}, p, {type:t}, p.num ? {num:Object.assign({}, p.num, t === "float" ? {step:.1} : {step:0})} : {})), outs:[P("v", t, "Answer")]}); return; }
     const got = ["a","n"].map(k => typeOf(n.id + "." + k)).filter(Boolean), as = (t, a, b) => { const o = n.ins.slice(); o[0] = Object.assign({}, o[0], {type:t}, a); if (o[1]) o[1] = Object.assign({}, o[1], {type:t}, b); return o; };
-    if (n.kind === "join") { const t = typeOf(n.id + ".a"), o = n.ins.slice(); o[0] = Object.assign({}, o[0], {type:t && t !== "exec" ? t : "string"}); nodes[i] = Object.assign({}, n, {ins:o}); return; }
-    const t = n.kind === "cmp" && got.includes("string") ? "string" : got.includes("float") ? "float" : "int", num = Object.assign({}, BLOCKS[n.kind].num, t === "float" ? {step:.1} : {});
+    if (n.kind === "join") { const t = fixed || typeOf(n.id + ".a"), o = n.ins.slice(); o[0] = Object.assign({}, o[0], {type:t && t !== "exec" ? t : "string"}); nodes[i] = Object.assign({}, n, {ins:o}); return; }
+    const t = fixed || (n.kind === "cmp" && got.includes("string") ? "string" : got.includes("float") ? "float" : "int"), num = Object.assign({}, BLOCKS[n.kind].num, t === "float" ? {step:.1} : {});
     const no = {no:{bool:n.kind === "cmp" ? "A Boolean is already a yes or no answer, so there is nothing to compare. Wire it straight into Condition on a Branch." : "Maths needs numbers, but this is a Boolean, which is only true or false.", ...(n.kind === "cmp" ? {ref:"Compare works on numbers and text, but this is an Object reference. To check whether it holds anything, use Is Valid", enum:"Compare works on numbers and text. An Enum has nodes of its own, which start with Is and Switch on. Look under Your variables."} : {})}};
     const o = Object.assign({}, n, {ins:as(t, {label:t === "string" ? "Text" : "Number", ...no}, no), outs:n.kind === "math" ? [P("v", t, "Answer")] : n.outs, dec:t === "float"});
     delete o.text; delete o.num; delete o.pin;
@@ -1197,7 +1204,7 @@ function startsOn(cfg, id) {
 /* Turns saved blocks into the same shape as a level, so the board and runner can use them. */
 function ruleLevel(ev, rule, cfg) {
   const named = n => n.kind !== "ask" ? n : Object.assign({}, n, {outs:n.outs.map((p, i) => Object.assign({}, p, {label:String(pinVal(n, "ab"[i], rule.ops)).slice(0, 18) || p.label}))});
-  return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", isFn(ev) ? (fnOf(cfg, ev) || {name:RULES.func}).name : evName(ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg), does:isFn(ev) ? startsOn(cfg, ev) : evIs(ev)}, isFn(ev) ? {help:"func", entry:!(fnOf(cfg, ev) || {}).ev} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}, hear:{help:"noise"}, frame:{help:"tick"}}[(obEvent(ev) || {on:ev}).on])), rule.wires).map(named)};
+  return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", isFn(ev) ? (fnOf(cfg, ev) || {name:RULES.func}).name : evName(ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg), does:isFn(ev) ? startsOn(cfg, ev) : evIs(ev)}, isFn(ev) ? {help:"func", entry:!(fnOf(cfg, ev) || {}).ev} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}, hear:{help:"noise"}, frame:{help:"tick"}}[(obEvent(ev) || {on:ev}).on])), rule.wires, rule.ops).map(named)};
 }
 const BOX = {x:[0, MAX_COLS, 6], y:[0, MAX_ROWS, 4], w:[.5, MAX_COLS, 3], d:[.5, MAX_ROWS, 2]};   // lowest, highest, and where a new one starts
 function cleanBox(b) {
@@ -1905,6 +1912,8 @@ function cleanGame(o) {
       to[id] = "b" + next++; r.nodes.push({id:to[id], b:name, x:at(x), y:at(y)});
       const d = defOf(name, c), ops = src.o || {}, choice = own(ops, id) ? ops[id] : null, num = own(ops, id + "#") ? ops[id + "#"] : null, text = own(ops, id + "$") ? ops[id + "$"] : null;
       if (d.ops && typeof choice === "string" && own(d.ops, choice)) r.ops[to[id]] = choice;
+      const type = ops[id + '$type'];
+      if (pinChoices(d).includes(type)) r.ops[to[id] + '$type'] = type;
       if (typeof num === "number" && isFinite(num) || typeof num === "string" && num.trim() && isFinite(+num)) r.ops[to[id] + "#"] = cap(+num);
       if (typeof text === "string") r.ops[to[id] + "$"] = words(text, 40);
       d.ins.forEach(p => { const k = id + "#" + p.id, v = p.num && own(ops, k) ? ops[k] : null; if (typeof v === "number" && isFinite(v)) r.ops[to[id] + "#" + p.id] = Math.max(p.num.min, Math.min(p.num.max, v)); });

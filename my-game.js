@@ -862,13 +862,21 @@ function bindGraphActions(groups) {
       }});
     } else for (const b of new Set(groups.flatMap(([, list]) => list))) {
       const d = defOf(b, cfg), title = (b.startsWith('get:') ? 'Get ' : '') + d.title;
-      const pins = source ? (forward ? d.ins : d.outs).filter(p => forward ? fits(source.p.type,p.type) : fits(p.type,source.p.type)) : [null];
+      const candidates = [d, ...pinChoices(d).map(type=>adapt([{...d,id:'candidate'}],[],{'candidate$type':type})[0])];
+      const matches = new Map();
+      if (source) for (const candidate of candidates) {
+        for (const pin of forward ? candidate.ins : candidate.outs) {
+          if (matches.has(pin.id) || !(forward ? fits(source.p.type,pin.type) : fits(pin.type,source.p.type))) continue;
+          matches.set(pin.id,{...pin, preferred:!forward && candidate !== d ? pinChoices(d)[candidates.indexOf(candidate)-1] : null});
+        }
+      }
+      const pins = source ? [...matches.values()] : [null];
       for (const p of pins) entries.push({title, note:p ? `${forward ? 'Input' : 'Output'}: ${p.label || TYPES[p.type].name}` : d.does || d.info,
         run:() => {
           const rect = board.getBoundingClientRect();
           const at = spot && [spot[0] + rect.left, spot[1] + rect.top];
           picked = null;
-          addBlock(b, at, null, p && {ref, port:p.id, forward});
+          addBlock(b, at, null, p && {ref, port:p.id, forward, preferred:p.preferred});
         }});
     }
     const filter = () => {
@@ -933,6 +941,7 @@ function addBlock(b, at, opt, link) {
   const [x, y] = (spot || [l, t]).map(snapTo);
   D.nodes.push({id, b, x, y}); if (opt || defOf(b, G().cfg).pre) D.ops[id] = opt || defOf(b, G().cfg).pre;
   if (link) {
+    if (link.preferred) D.ops[id+'$type'] = link.preferred;
     const port = `${id}.${link.port}`, source = pinIn(L, link.ref);
     if ((source.p.type === 'exec') === link.forward) D.wires = D.wires.filter(w => !w.split('>').includes(link.ref));
     D.wires.push(link.forward ? `${link.ref}>${port}` : `${port}>${link.ref}`);
