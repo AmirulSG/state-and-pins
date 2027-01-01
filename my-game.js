@@ -45,7 +45,7 @@ function renderGame() {
   $("#cv").onclick = () => { if (!playing && performance.now() - overAt > 500) startGame(); };
   $("#cv").onkeydown = e => { if (!playing && (e.key === " " || e.key === "Enter")) { e.preventDefault(); e.stopPropagation(); if (!e.repeat && performance.now() - overAt > 500) startGame(); } };
   $("#cv").onblur = () => { Object.keys(held).forEach(k => { if (!k.startsWith("pad")) delete held[k]; }); keysDown.forEach(k => tapKey(k, true)); };   // a key held while the game loses focus counts as let go
-  snap = JSON.stringify([G().cfg, G().rules]); undo = [];
+  snap = JSON.stringify([G().cfg, G().rules]); undo = []; redoStack = []; tileCopy = ""; mapMode = "Paint";
   world = freshWorld(G().cfg); hudWas = {}; paused = false; ran = {}; tip = null;
   renderRule(); drawGame();
 }
@@ -373,7 +373,8 @@ function renderRule() {
     if (fn) bindFunc(g, k); if ($("#palFn")) $("#palFn").onclick = () => newFunc(ownerOf(g.cfg, k));
     $("#ruleCode").ontoggle = e => { if (!e.target.isConnected) return; S.ruleCode = e.target.open; save(); drawCode(); };
     if ($("#palVar")) $("#palVar").onclick = () => showVar();
-    layOut(); bindBoard(); bindCanvas(k);
+    $("#undo").insertAdjacentHTML('afterend', '<button class="btn" id="redo">Redo</button><button class="btn" id="actions">Quick add</button><button class="btn" id="findGraph">Find in graph</button>');
+    layOut(); bindBoard(); bindCanvas(k); bindGraphActions(groups); bindStudio(k);
     $("#addBtn").onclick = () => { palOpen = !palOpen; $("#pal").hidden = !palOpen; $("#addBtn").setAttribute("aria-expanded", palOpen); seeCat(); };
     const seeCat = () => { const row = $(".pcat"), b = $("[aria-pressed=true]", row); if (b) row.scrollLeft += b.getBoundingClientRect().left - row.getBoundingClientRect().left - 8; };
     seeCat();
@@ -392,7 +393,12 @@ function renderRule() {
     $$("[data-add]").forEach(b => { b.onclick = () => { if (!justDragged) addBlock(b.dataset.add); }; dragOut(b, b.dataset.add); });
     $$("[data-del]").forEach(b => b.onclick = () => { const id = b.dataset.del; D.nodes = D.nodes.filter(n => n.id !== id); D.wires = D.wires.filter(w => !w.split(">").some(r => r.startsWith(id + "."))); Object.keys(D.ops).filter(k => k.split(/[#$]/)[0] === id).forEach(k => delete D.ops[k]); picked = null; edited(); renderRule(); $("#addBtn").focus(); });
   }
-  $("#undo").onclick = () => { if (!undo.length) return; stopGame(); const [cfg, rules] = JSON.parse(undo.pop()); Object.assign(g, {cfg, rules}); snap = JSON.stringify([cfg, rules]); gameErr = null; picked = null; save(); $("#gTitle").textContent = cfg.title; world = freshWorld(cfg); renderRule(); drawGame(); $("#undo").focus(); };
+  const restore = (from, to) => {
+    if (!from.length) return;
+    stopGame(); to.push(snap);
+    const [cfg, rules] = JSON.parse(from.pop()); Object.assign(g, {cfg, rules}); snap = JSON.stringify([cfg, rules]); gameErr = null; picked = null; save(); $("#gTitle").textContent = cfg.title; world = freshWorld(cfg); renderRule(); drawGame(); ($("#undo").disabled ? $("#redo") || $("#undo") : $("#undo")).focus(); };
+  $("#undo").onclick = () => restore(undo, redoStack);
+  if ($("#redo")) $("#redo").onclick = () => restore(redoStack, undo);
   refresh();
 }
 
@@ -560,7 +566,8 @@ async function saveWav(name, secs, write) {
 }
 
 /* ---------- My Game: drawing the level ----------
-   A room is kept as 96 letters (see MARKS). Painting changes letters, and the small view beside it is built from them. */
+   A room is kept as one letter per square (see MARKS). Painting changes letters, and the small view beside it is built from them. */
+let redoStack = [], mapMode = 'Paint', tileCopy = '', tileZoom = 32;
 let atRoom = 1, brush = "#", atSquare = 0, stroke = null;
 const BRUSH = {"#":["Wall","Blocks the player, enemies and shots"], c:["Coin","Fires On Begin Overlap (Coin)"], e:["Enemy","Has 20 HP and 10 Damage"], m:["Medkit","Fires On Begin Overlap (Medkit)"], k:["Key","Does nothing until an event uses it"], d:["Door","Solid, until an event removes it"], p:["Player start","One for each room"], x:["Exit","One for each room"], ".":["Eraser","Clears a square"]};
 const MARK_ART = {
@@ -574,22 +581,34 @@ const ownMark = c => objOf(G().cfg, obOf(c)), brushOf = c => BRUSH[c] || [(ownMa
 const markSvg = c => ownMark(c) ? shapeSvg(ownMark(c)) : `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK_ART[c] || ""}</svg>`;
 const FIRST_ROOM = "............" + ".c......c..." + "....##......" + "p...#...e..x" + "....#......." + "....##..c..." + ".c.........." + "............";
 const roomNow = g => atRoom = Math.max(1, Math.min(atRoom, g.cfg.rooms.length || 1));
-const squareName = (i, c) => `X ${i % WIDE + .5}, Y ${Math.floor(i / WIDE) + .5}: ${c === "." ? "empty" : MARKS[c] === "player" ? "player start" : MARKS[c] || brushOf(c)[0]}`;
-const squareCls = (i, c) => ((i % WIDE + Math.floor(i / WIDE)) % 2 ? "o " : "") + (c === "#" ? "w" : ""), EXTRAS = ["coins","enemies","medkits"];
+const squareName = (i, c, WIDE) => `X ${i % WIDE + .5}, Y ${Math.floor(i / WIDE) + .5}: ${c === "." ? "empty" : MARKS[c] === "player" ? "player start" : MARKS[c] || brushOf(c)[0]}`;
+const squareCls = (i, c, WIDE) => ((i % WIDE + Math.floor(i / WIDE)) % 2 ? "o " : "") + (c === "#" ? "w" : ""), EXTRAS = ["coins","enemies","medkits"];
 /* Keys and doors are not part of the base game, so their brushes wait behind More until a room has one. */
 const rareMark = (g, c) => "kd".includes(c) && !moreMarks && brush !== c && !g.cfg.rooms.some(r => r.includes(c));
 function levelHtml(g) {
   const rs = g.cfg.rooms, n = roomNow(g), r = rs[n - 1]; if (!BRUSH[brush] && !ownMark(brush)) brush = "#";
   if (!r) return `<section class="myvars first" aria-labelledby="lvH"><h2 id="lvH">Draw your own level</h2><p class="note">For now, this game is one open room, and everything lands at random. Draw it yourself to choose where the walls, coins, enemies, keys and doors go, and any classes that you made.</p>
     <div class="bar"><button class="btn main" id="mapNew">Draw the level</button></div><p class="note">Coins, Enemies and Medkits in Settings change to 0${objsOf(g.cfg).length ? ", and your own classes stop landing at random" : ""}, so that only what you place appears. Undo brings them back.</p></section>${boxesHtml(g)}<div class="bar"><button class="btn" id="undo">Undo</button></div>`;
+  const {cols:WIDE, rows:DEEP, name} = roomInfo(g.cfg, n);
+  atSquare = Math.min(atSquare, r.length - 1);
   const extra = EXTRAS.filter(k => g.cfg[k]);
-  return `<section class="myvars first" aria-labelledby="lvH"><h2 id="lvH">Room ${n}</h2>
-    <div class="bar rooms" role="group" aria-label="Rooms">${rs.map((_, i) => `<button class="btn" data-room="${i + 1}" aria-pressed="${i + 1 === n}">Room ${i + 1}</button>`).join("")}${rs.length < MAX_ROOMS ? '<button class="btn" id="mapAdd">Add a room</button>' : `<span class="note">${MAX_ROOMS} rooms is the limit.</span>`}</div>
+  return `<section class="myvars first" aria-labelledby="lvH"><h2 id="lvH">Room ${n}${name ? ": " + esc(name) : ""} · ${WIDE} × ${DEEP}</h2>
+    <div class="bar rooms" role="group" aria-label="Rooms">${rs.map((_, i) => `<button class="btn" data-room="${i + 1}" aria-pressed="${i + 1 === n}">${i + 1}. ${esc(roomInfo(g.cfg, i + 1).name || "Room")}</button>`).join("")}${rs.length < MAX_ROOMS ? '<button class="btn" id="mapAdd">Add a room</button>' : `<span class="note">${MAX_ROOMS} rooms is the limit.</span>`}</div>
+    <form class="bar roomForm" id="roomForm">
+      <label>Room name<input class="txt" id="roomName" maxlength="32" value="${esc(name)}" placeholder="Room ${n}"></label>
+      <label>Width<input class="txt" type="number" id="roomWidth" required min="6" max="${MAX_COLS}" value="${WIDE}"></label>
+      <label>Depth<input class="txt" type="number" id="roomDepth" required min="6" max="${MAX_ROWS}" value="${DEEP}"></label>
+      <button class="btn main">Apply</button><button type="button" class="btn" id="duplicateRoom" ${rs.length >= MAX_ROOMS ? 'disabled' : ''}>Duplicate layout</button>
+    </form>
     <div class="brushes" role="group" aria-label="What to place">${Object.entries(BRUSH).filter(([c]) => !rareMark(g, c)).map(([c, [t, d]]) => `<button data-br="${esc(c)}" aria-pressed="${brush === c}" title="${esc(d)}">${markSvg(c)}<span>${t}</span></button>`).join("")}${objsOf(g.cfg).map(o => { const c = markOf(o.id); return `<button data-br="${c}" aria-pressed="${brush === c}" title="A class that you made">${markSvg(c)}<span>${esc(o.name)}</span></button>`; }).join("")}<button class="add" id="mapOb">New class</button>${["k","d"].some(c => moreMarks || rareMark(g, c)) ? `<button class="add" id="mapMore" aria-expanded="${moreMarks}">${moreMarks ? "Show fewer" : "More"}</button>` : ""}</div>
     <p class="note" id="brushSay">${esc(brushText())}</p>
-    <div class="squares" id="squares" role="group" aria-label="Room ${n}, ${WIDE} squares wide and ${DEEP} deep. Use the arrow keys to move and Enter to place.">${[...r].map((c, i) => `<button data-sq="${i}" class="${squareCls(i, c)}" tabindex="${i === atSquare ? 0 : -1}" aria-label="${squareName(i, c)}">${c === "." ? "" : markSvg(c)}</button>`).join("")}</div>
+    <div class="bar mapTools">${['Paint','Inspect','Fill','Rectangle'].map(t => `<button class="btn" data-mode="${t}" aria-pressed="${mapMode === t}">${t}</button>`).join('')}
+      <button class="btn" id="undo">Undo</button><button class="btn" id="redo">Redo</button>
+      <label>Zoom <input id="tileZoom" type="range" min="24" max="64" step="4" value="${tileZoom}"></label></div>
+    <div class="mapScroll"><div class="squares" style="grid-template-columns:repeat(${WIDE},1fr);width:${WIDE * tileZoom + 6}px" id="squares" role="group" aria-label="Room ${n}, ${WIDE} squares wide and ${DEEP} deep. Use the arrow keys to move and Enter to place.">${[...r].map((c, i) => `<button data-sq="${i}" class="${squareCls(i, c, WIDE)}" tabindex="${i === atSquare ? 0 : -1}" aria-label="${squareName(i, c, WIDE)}">${c === "." ? "" : markSvg(c)}</button>`).join("")}</div>
+    </div><div class="bar"><output id="tileInfo"></output><button class="btn" id="copyTile">Copy tile</button><button class="btn" id="pasteTile">Paste tile</button><button class="btn" id="playTile">Play from tile</button><button class="btn" id="tileRule">Open rule</button></div>
     <p class="varmsg" id="mapMsg" role="status"></p>
-    <div class="bar"><button class="btn main" id="mapPlay">Play from this room</button><button class="btn" id="undo">Undo</button><button class="btn" id="mapClear">Clear this room</button><button class="btn" id="mapDel">Delete this room</button></div>
+    <div class="bar"><button class="btn main" id="mapPlay">Play from this room</button><button class="btn" id="mapClear">Clear this room</button><button class="btn" id="mapDel">Delete this room</button></div>
     ${extra.length ? `<div class="bar extra"><span class="note">Settings also adds ${extra.map(k => `${g.cfg[k]} ${g.cfg[k] === 1 ? {coins:"coin", enemies:"enemy", medkits:"medkit"}[k] : k}`).join(", ").replace(/, ([^,]*)$/, " and $1")} to every room, at random.</span><button class="btn" id="mapOnly">Only use what I place</button></div>` : ""}</section>${boxesHtml(g)}`;
 }
 const brushText = () => `${brushOf(brush)[0]}: ${brushOf(brush)[1][0].toLowerCase() + brushOf(brush)[1].slice(1)}. ${"px".includes(brush) ? "Click a square to move it there." : brush === "." ? "Click or drag across the squares." : "Click or drag across the squares. Click the same thing again to remove it."}`;
@@ -601,27 +620,95 @@ function mapSay(text) {
 function bindLevel(g) {
   const rs = g.cfg.rooms, done = focus => { edited(); world = freshWorld(g.cfg); renderRule(); drawGame(); const f = focus && $(focus); if (f) f.focus({preventScroll:true}); };
   bindBoxes(g);
-  if ($("#mapNew")) { $("#mapNew").onclick = () => { rs.push(cleanRoom(FIRST_ROOM)); EXTRAS.forEach(k => g.cfg[k] = 0); g.cfg.objs.forEach(o => o.count = 0); atRoom = 1; done("#squares [tabindex='0']"); }; return; }
+  const meta = g.cfg.roomInfo ||= rs.map((_, i) => roomInfo(g.cfg, i + 1));
+  const idx = atRoom - 1, size = roomInfo(g.cfg, atRoom), {cols:WIDE, rows:DEEP} = size;
+  const NEXT = roomGrid(size).next;
+  if ($("#mapNew")) { $("#mapNew").onclick = () => { meta.push(roomInfo({}, 1)); rs.push(cleanRoom(FIRST_ROOM)); EXTRAS.forEach(k => g.cfg[k] = 0); g.cfg.objs.forEach(o => o.count = 0); atRoom = 1; done("#squares [tabindex='0']"); }; return; }
   $$("[data-room]").forEach(b => b.onclick = () => { stopGame(); atRoom = +b.dataset.room; world = freshWorld(g.cfg); renderRule(); drawGame(); $(`[data-room="${atRoom}"]`).focus(); });
-  if ($("#mapAdd")) $("#mapAdd").onclick = () => { rs.push(cleanRoom("")); atRoom = rs.length; done(`[data-room="${atRoom}"]`); mapSay(`Room ${atRoom} is ready. The player only gets here through Open Level, so add that node to an event.`); };
+  $("#roomForm").onsubmit = e => {
+    e.preventDefault();
+    const cols = +$("#roomWidth").value, rows = +$("#roomDepth").value;
+    const next = {cols, rows, name:$("#roomName").value.trim()};
+    const cells = Array(cols * rows).fill('.'), lost = {};
+    [...rs[idx]].forEach((c, i) => {
+      const x = i % WIDE, y = Math.floor(i / WIDE);
+      if (x < cols && y < rows) cells[y * cols + x] = c;
+      else if (c !== '.') lost[c] = (lost[c] || 0) + 1;
+    });
+    const boxes = g.cfg.boxes.filter(b => (b.room || 1) === atRoom && (b.x > cols || b.y > rows));
+    const changes = Object.entries(lost).map(([c, count]) => count + ' × ' + brushOf(c)[0]);
+    if (boxes.length) changes.push(boxes.length + ' trigger centres moved inside');
+    if (changes.length && !confirm('Outside the new room: ' + changes.join(', ') + '. Cropped items will be removed. The start and exit will be moved if needed. Continue?')) return;
+    for (const c of ['p','x']) if (!cells.includes(c)) {
+      const free = c === 'p' ? cells.indexOf('.') : cells.lastIndexOf('.');
+      if (free < 0) return mapSay('Leave space for the player and exit before shrinking.');
+      cells[free] = c;
+    }
+    boxes.forEach(b => { b.x = Math.min(b.x, cols - .5); b.y = Math.min(b.y, rows - .5); });
+    meta[idx] = next; rs[idx] = cells.join(''); atSquare = 0; done('#roomName');
+  };
+  $("#duplicateRoom").onclick = () => {
+    rs.push(rs[idx]); meta.push({...size, name:(size.name || 'Room ' + atRoom).slice(0, 27) + ' copy'});
+    atRoom = rs.length; done('#roomName'); mapSay('Layout copied. Add trigger boxes separately and use Open Level to reach this room.');
+  };
+  if ($("#mapAdd")) $("#mapAdd").onclick = () => { meta.push(roomInfo({}, 1)); rs.push(cleanRoom("")); atRoom = rs.length; done(`[data-room="${atRoom}"]`); mapSay(`Room ${atRoom} is ready. The player only gets here through Open Level, so add that node to an event.`); };
   if ($("#mapMore")) $("#mapMore").onclick = () => { moreMarks = !moreMarks; if (!moreMarks && "kd".includes(brush)) brush = "#"; renderRule(); $("#mapMore").focus({preventScroll:true}); };
   $("#mapPlay").onclick = () => startGame(atRoom); $("#mapOb").onclick = () => { openTab("kit"); focusTab(); };
-  $("#mapClear").onclick = () => { rs[atRoom - 1] = cleanRoom(""); done("#mapClear"); };
-  $("#mapDel").onclick = () => { rs.splice(atRoom - 1, 1); g.cfg.boxes = g.cfg.boxes.filter(b => (b.room || 1) !== atRoom || !rs.length).map(b => cleanBox(Object.assign({}, b, {room:Math.max(1, (b.room || 1) - ((b.room || 1) > atRoom ? 1 : 0))}))); done(rs.length ? "[data-room]" : "#mapNew"); };
+  $("#mapClear").onclick = () => { rs[atRoom - 1] = cleanRoom("", [], size); done("#mapClear"); };
+  $("#mapDel").onclick = () => { meta.splice(idx, 1); rs.splice(atRoom - 1, 1); g.cfg.boxes = g.cfg.boxes.filter(b => (b.room || 1) !== atRoom || !rs.length).map(b => cleanBox(Object.assign({}, b, {room:Math.max(1, (b.room || 1) - ((b.room || 1) > atRoom ? 1 : 0))}))); done(rs.length ? "[data-room]" : "#mapNew"); };
   if ($("#mapOnly")) $("#mapOnly").onclick = () => { EXTRAS.forEach(k => g.cfg[k] = 0); done("#mapPlay"); };
   $$("[data-br]").forEach(b => b.onclick = () => { brush = b.dataset.br; $$("[data-br]").forEach(x => x.setAttribute("aria-pressed", x === b)); $("#brushSay").textContent = brushText(); });
-  const box = $("#squares"), cell = i => $(`[data-sq="${i}"]`), draw = i => { const c = rs[atRoom - 1][i], b = cell(i); b.className = squareCls(i, c); b.innerHTML = c === "." ? "" : markSvg(c); b.setAttribute("aria-label", squareName(i, c)); };
+  const box = $("#squares"), cell = i => $(`[data-sq="${i}"]`), draw = i => { const c = rs[atRoom - 1][i], b = cell(i); b.className = squareCls(i, c, WIDE); b.innerHTML = c === "." ? "" : markSvg(c); b.setAttribute("aria-label", squareName(i, c, WIDE)); };
   const paintAt = (i, c) => {
     const r = [...rs[atRoom - 1]], was = r[i]; if (was === c) return; let also = -1;
     if (was === "p" || was === "x") return mapSay(`${was === "p" ? "The player starts" : "The exit is"} there. Choose ${BRUSH[was][0]} and click another square to move it.`);
     if (c === "p" || c === "x") { also = r.indexOf(c); r[also] = "."; }
     else if (c !== "." && r.filter(x => x === c).length >= mostOf(c)) return mapSay(`${mostOf(c)} is the limit for one room.`);
-    r[i] = c; rs[atRoom - 1] = r.join(""); draw(i); if (also >= 0) draw(also); world = freshWorld(g.cfg); drawGame(); mapSay();
+    r[i] = c; rs[atRoom - 1] = r.join(""); draw(i); inspect(); if (also >= 0) draw(also); world = freshWorld(g.cfg); drawGame(); mapSay();
   };
-  const focusOn = i => { cell(atSquare).tabIndex = -1; atSquare = i; cell(i).tabIndex = 0; cell(i).focus({preventScroll:true}); };
-  let was = null; const start = i => { stopGame(); const c = rs[atRoom - 1][i]; stroke = c === brush && c !== "p" && c !== "x" ? "." : brush; paintAt(i, stroke); };
+  const focusOn = i => { cell(atSquare).tabIndex = -1; atSquare = i; cell(i).tabIndex = 0; cell(i).focus({preventScroll:true}); cell(i).scrollIntoView({block:"nearest",inline:"nearest"}); inspect(); };
+  let corner = null;
+  const inspect = () => {
+    const c = rs[idx][atSquare], key = ({c:'coin', e:'enemy', m:'medkit', x:'exit', p:'start'})[c] || ownMark(c)?.id;
+    $("#tileInfo").textContent = squareName(atSquare, c, WIDE);
+    $("#tileRule").hidden = !(key && (g.rules[key] || ownMark(c)));
+    $("#tileRule").onclick = () => { openTab(key); focusTab(); };
+    $("#playTile").disabled = !'.p'.includes(c);
+    $("#pasteTile").disabled = !tileCopy || !(BRUSH[tileCopy] || ownMark(tileCopy));
+  };
+  $("#playTile").onclick = () => startGame(atRoom, atSquare);
+  $("#copyTile").onclick = () => { tileCopy = rs[idx][atSquare]; inspect(); mapSay('Copied ' + brushOf(tileCopy)[0] + '. Select a destination with Inspect.'); };
+  $("#pasteTile").onclick = () => { paintAt(atSquare, tileCopy); stroke = tileCopy; end(); inspect(); };
+  $("#tileZoom").oninput = e => { tileZoom = +e.target.value; box.style.width = WIDE * tileZoom + 6 + 'px'; };
+  const modeHelp = {Paint:brushText(), Inspect:'Select a tile to inspect, copy or play from it.', Rectangle:'Choose two opposite corners to paint the area.', Fill:'Replace a connected area with the selected brush.'};
+  const mode = t => {
+    corner = null; mapMode = t; $("#brushSay").textContent = modeHelp[t];
+    $$('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === t));
+  };
+  $$('[data-mode]').forEach(b => b.onclick = () => mode(b.dataset.mode));
+  mode(mapMode); inspect();
+  const batch = i => {
+    const cells = [...rs[idx]], targets = new Set();
+    if ('px'.includes(brush)) return mapSay('Use Paint to move the player or exit.');
+    if (mapMode === 'Fill') {
+      targets.add(i);
+      for (const pos of targets) NEXT[pos].forEach(j => { if (cells[j] === cells[i]) targets.add(j); });
+    } else {
+      if (corner === null) { corner = i; return mapSay('Choose the opposite corner.'); }
+      const a = corner % WIDE, b = i % WIDE;
+      for (let y = Math.floor(Math.min(corner, i) / WIDE); y <= Math.floor(Math.max(corner, i) / WIDE); y++)
+        for (let x = Math.min(a,b); x <= Math.max(a,b); x++) targets.add(y * WIDE + x);
+      corner = null;
+    }
+    targets.forEach(j => { if (!'px'.includes(cells[j])) cells[j] = brush; });
+    if (cells.filter(c => c === brush).length > mostOf(brush)) return mapSay('Too many for this brush. Try a smaller area.');
+    rs[idx] = cells.join(''); done('[data-sq="' + i + '"]');
+  };
+  let was = null; const start = i => { stopGame();
+    if (mapMode === 'Inspect') return inspect();
+    if (mapMode !== 'Paint') return batch(i); const c = rs[atRoom - 1][i]; stroke = c === brush && c !== "p" && c !== "x" ? "." : brush; paintAt(i, stroke); };
   const end = () => { if (stroke === null) return; stroke = null; if (JSON.stringify([g.cfg, g.rules]) !== snap) { edited(); world = freshWorld(g.cfg); drawGame(); } };
-  box.onpointerdown = e => { const b = e.target.closest("[data-sq]"); if (!b || e.button) return; e.preventDefault(); if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); was = [e.clientX, e.clientY]; focusOn(+b.dataset.sq); start(+b.dataset.sq); addEventListener("pointerup", end, {once:true}); addEventListener("pointercancel", end, {once:true}); };
+  box.onpointerdown = e => { const b = e.target.closest("[data-sq]"); if (!b || e.button) return; e.preventDefault(); if (b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); was = [e.clientX, e.clientY]; focusOn(+b.dataset.sq); start(+b.dataset.sq); if (stroke === null) return; addEventListener("pointerup", end, {once:true}); addEventListener("pointercancel", end, {once:true}); };
   box.onpointermove = e => { if (stroke === null || stroke === "p" || stroke === "x") return; const [a, c] = was, n = Math.max(1, Math.ceil(Math.hypot(e.clientX - a, e.clientY - c) / 8)); was = [e.clientX, e.clientY];
     for (let k = 1; k <= n; k++) { const b = document.elementFromPoint(a + (e.clientX - a) * k / n, c + (e.clientY - c) * k / n), q = b && b.closest("[data-sq]"); if (q) paintAt(+q.dataset.sq, stroke); } };
   box.onkeydown = e => {
@@ -632,6 +719,7 @@ function bindLevel(g) {
 }
 /* ---------- My Game: trigger boxes, on the Level tab ---------- */
 function boxesHtml(g) {
+  const {cols:WIDE, rows:DEEP} = roomInfo(g.cfg, atRoom);
   const bs = g.cfg.boxes, num = (b, i, k, t) => `<label><span>${t}</span><input class="txt" type="number" data-bx="${i}.${k}" min="${BOX[k][0]}" max="${BOX[k][1]}" step="0.5" value="${b[k]}"></label>`;
   const inside = `<p class="note">A trigger box is an area that notices the player. The floor is ${WIDE} squares wide and ${DEEP} deep. X counts from the left and Y from the back, to the middle of the box.</p>
     ${bs.map((b, i) => (b.room || 1) !== atRoom ? `<p class="note">Box ${i + 1} is in room ${b.room || 1}.</p>` : `<div class="brow" role="group" aria-label="Trigger box ${i + 1}"><b>Box ${i + 1}</b>${num(b, i, "x", "X")}${num(b, i, "y", "Y")}${num(b, i, "w", "Width")}${num(b, i, "d", "Depth")}<label class="bsee"><input type="checkbox" data-bx="${i}.show" ${b.show ? "checked" : ""}><span>Visible</span></label><button class="btn" data-bd="${i}" aria-label="Delete trigger box ${i + 1}">Delete</button></div>`).join("")}
@@ -698,7 +786,8 @@ function raise(n) { D.nodes.push(D.nodes.splice(D.nodes.indexOf(n), 1)[0]); D.no
 /* Moving a block changes the layout only, so it can be undone but it does not clear an error message. */
 function moved() {
   const now = JSON.stringify([G().cfg, G().rules]); if (now === snap) return;
-  undo.push(snap); if (undo.length > 40) undo.shift(); snap = now; save(); $("#undo").disabled = false;
+  redoStack = []; undo.push(snap); if (undo.length > 40) undo.shift(); snap = now; save(); $("#undo").disabled = false;
+  if ($('#redo')) $('#redo').disabled = true;
 }
 function bindCanvas(k) {
   const box = $("#canvas"), at = views[k] || [0, 0]; box.scrollLeft = at[0]; box.scrollTop = at[1];
@@ -709,17 +798,18 @@ function bindCanvas(k) {
     el.onpointerdown = e => {
       if (e.button || e.target.closest("button,input,select")) return;
       if (el.hasPointerCapture && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-      const from = [n.x, n.y], o = $("#board").getBoundingClientRect(), grip = [e.clientX - o.left - n.x, e.clientY - o.top - n.y];
+      const from = [n.x, n.y], move = $('#board').groupMove(n), grip = graphPoint(e).map((v,i)=>v-from[i]);
+      const update = ev => move(...graphPoint(ev).map((v,i)=>v-grip[i]));
       let m = null, tick = 0, was = 0;
       const follow = () => {
         const now = performance.now(), go = was ? Math.min(40, now - was) * .6 : 0; was = now;   // near an edge, the canvas scrolls along with the block
         const b = box.getBoundingClientRect(), push = (v, a, z) => v < a + 36 ? -go : v > z - 36 ? go : 0;
         box.scrollLeft += push(m.clientX, b.left, b.right); box.scrollTop += push(m.clientY, b.top, b.bottom);
-        const q = $("#board").getBoundingClientRect(); place(n, m.clientX - q.left - grip[0], m.clientY - q.top - grip[1]); sizeBoard(); drawWires();
+        update(m); sizeBoard(); drawWires();
         tick = requestAnimationFrame(follow);
       };
       drag = {x:e.clientX, y:e.clientY, on:false, move:ev => { m = ev; if (!tick) { raise(n); el.classList.add("moving"); follow(); } },
-        drop:ev => { cancelAnimationFrame(tick); el.classList.remove("moving"); if (ev) { m = ev; const q = $("#board").getBoundingClientRect(); place(n, ev.clientX - q.left - grip[0], ev.clientY - q.top - grip[1]); } else place(n, ...from); sizeBoard(); drawWires(); moved(); }};
+        drop:ev => { cancelAnimationFrame(tick); el.classList.remove("moving"); if (ev) update(ev); else move(...from); sizeBoard(); drawWires(); moved(); }};
     };
   });
   /* Drag the empty background to look around. */
@@ -732,8 +822,9 @@ function bindCanvas(k) {
 /* Scrolls the canvas, not the page, until a block can be seen. */
 function reveal(el) {
   const b = $("#canvas"), pad = 20, left = palOpen && b.clientWidth > 700 ? $("#pal").offsetWidth : 0;
-  b.scrollLeft = Math.min(el.offsetLeft - left - pad, Math.max(b.scrollLeft, el.offsetLeft + el.offsetWidth + pad - b.clientWidth));
-  b.scrollTop = Math.min(el.offsetTop - pad, Math.max(b.scrollTop, el.offsetTop + el.offsetHeight + pad - b.clientHeight));
+  const z = boardScale();
+  b.scrollLeft = Math.min(el.offsetLeft*z - left - pad, Math.max(b.scrollLeft, (el.offsetLeft + el.offsetWidth)*z + pad - b.clientWidth));
+  b.scrollTop = Math.min(el.offsetTop*z - pad, Math.max(b.scrollTop, (el.offsetTop + el.offsetHeight)*z + pad - b.clientHeight));
 }
 /* A block can also be dragged out of a folder and dropped where it is wanted. */
 /* opt: what the block's menu should start on. */
@@ -746,16 +837,108 @@ function dragOut(el, b, opt) {
       drop:u => { if (ghost) ghost.remove(); const t = u && document.elementFromPoint(u.clientX, u.clientY); if (t && t.closest("#canvas")) addBlock(b, [u.clientX, u.clientY], opt); }};
   };
 }
-function addBlock(b, at, opt) {
+// Keep the popup local to this event. A new node and its wire share one undo entry.
+function bindGraphActions(groups) {
+  const board = $('#board'), frame = board.closest('.frame'), cfg = G().cfg;
+  const menu = document.createElement('div');
+  menu.className = 'graphActions'; menu.hidden = true;
+  menu.innerHTML = `<strong></strong><input type="search" aria-label="Search graph actions" placeholder="Search nodes" autocomplete="off"><div class="graphResults"></div>`;
+  frame.append(menu);
+  const input = $('input', menu), results = $('.graphResults', menu);
+  const close = () => { menu.hidden = true; board.focus({preventScroll:true}); };
+  board.tabIndex = 0;
+  board.setAttribute('aria-label','Event graph. Press Space to add a node, or Ctrl+F to find a node.');
+  const open = (x, y, ref, find = false) => {
+    if (palOpen) $('#addBtn').click();
+    const bounds = frame.getBoundingClientRect(), origin = board.getBoundingClientRect();
+    const spot = x == null ? null : [x - origin.left, y - origin.top];
+    const source = ref && pinIn(L, ref), forward = source?.dir === 'out';
+    const replacing = source && wiresOf(ref).length && (source.p.type === 'exec') === forward;
+    $('strong', menu).textContent = find ? 'Find in this graph' : source ? `${replacing ? 'Replace link' : 'Connect'} · ${TYPES[source.p.type].name}` : 'Add a node';
+    const entries = [];
+    if (find) for (const n of L.nodes) {
+      entries.push({title:n.title, note:n.does, run:() => {
+        const el = boxOf(n); reveal(el); $('[data-mv]', el).focus({preventScroll:true});
+      }});
+    } else for (const b of new Set(groups.flatMap(([, list]) => list))) {
+      const d = defOf(b, cfg), title = (b.startsWith('get:') ? 'Get ' : '') + d.title;
+      const pins = source ? (forward ? d.ins : d.outs).filter(p => forward ? fits(source.p.type,p.type) : fits(p.type,source.p.type)) : [null];
+      for (const p of pins) entries.push({title, note:p ? `${forward ? 'Input' : 'Output'}: ${p.label || TYPES[p.type].name}` : d.does || d.info,
+        run:() => {
+          const rect = board.getBoundingClientRect();
+          const at = spot && [spot[0] + rect.left, spot[1] + rect.top];
+          picked = null;
+          addBlock(b, at, null, p && {ref, port:p.id, forward});
+        }});
+    }
+    const filter = () => {
+      const q = input.value.trim().toLowerCase();
+      results.replaceChildren();
+      const rank = item => item.title.toLowerCase().startsWith(q) ? 0 : 1;
+      for (const item of entries.filter(a => `${a.title} ${a.note || ''}`.toLowerCase().includes(q)).sort((a,b) => rank(a)-rank(b))) {
+        const button = document.createElement('button'); button.textContent = item.title;
+        const note = document.createElement('small'); note.textContent = item.note || ''; button.append(note);
+        button.onclick = () => { close(); item.run(); }; results.append(button);
+      }
+      if (!results.childElementCount) results.textContent = 'No matching nodes. Try a shorter name.';
+      results.scrollTop = 0;
+    };
+    input.value = ''; input.oninput = filter; filter(); menu.hidden = false;
+    const clamp = (v, max) => Math.max(6, Math.min(max - 6, v));
+    menu.style.left = clamp(x == null ? 10 : x - bounds.left, frame.clientWidth - menu.offsetWidth) + 'px';
+    menu.style.top = clamp(y == null ? 10 : y - bounds.top, frame.clientHeight - menu.offsetHeight) + 'px';
+    input.focus({preventScroll:true});
+  };
+  board.openActions = open;
+  board.oncontextmenu = e => { if (!e.target.closest('input,select,textarea')) { e.preventDefault(); open(e.clientX,e.clientY,e.target.closest('.pin')?.dataset.p); } };
+  $('#actions').onclick = () => open(null,null,picked);
+  $('#findGraph').onclick = () => open(null,null,null,true);
+  menu.onfocusout = e => { if (!menu.contains(e.relatedTarget)) menu.hidden = true; };
+  menu.onkeydown = e => {
+    const items = [input,...$$('button',results)], i = items.indexOf(e.target);
+    if (e.key === 'Escape') close();
+    else if (e.key === 'Enter' && i === 0) items[1]?.click();
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  board.addEventListener('pointerdown', () => { menu.hidden = true; }, true);
+  board.addEventListener('click', e => {
+    const pin = e.target.closest('.pin');
+    if (pin && e.altKey) { e.stopPropagation(); if (wiresOf(pin.dataset.p).length) unwire(pin.dataset.p); }
+  },true);
+  $('#rule').onkeydown = e => {
+    if (!board.isConnected || e.target.closest('input,textarea,select,.graphActions')) return;
+    const key = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && key === 'f') open(null,null,null,true);
+    else if (ctrl && (key === 'y' || key === 'z')) $(key === 'y' || e.shiftKey ? '#redo' : '#undo').click();
+    else if (key === ' ' && e.target === board) open(null,null,picked);
+    else return;
+    e.preventDefault();
+  };
+}
+function addBlock(b, at, opt, link) {
   if (D.nodes.length >= 24) return say("", "This event is full.", "24 nodes is the limit for one event. Delete one you do not need.");
   const box = $("#canvas"), id = "b" + G().next++, wide = box.clientWidth > 700, roomy = !!defOf(b, G().cfg).big, W = roomy ? 300 : 220, H = roomy ? 390 : 210;
   if (!wide) palOpen = false;
   const l = box.scrollLeft + (palOpen ? $("#pal").offsetWidth : 0) + 40, t = box.scrollTop + 30, right = Math.max(l, box.scrollLeft + box.clientWidth - W - 20);
   const free = (x, y) => D.nodes.every(n => { const e = boxOf(n); return x + W + 20 < n.x || x > n.x + e.offsetWidth + 20 || y + H + 10 < n.y || y > n.y + e.offsetHeight + 20; });
-  const o = $("#board").getBoundingClientRect(); let spot = at ? [at[0] - o.left - 20, at[1] - o.top - 14] : null;   // where it was dropped, or the first gap in view, reading left to right and then down
+  const o = $("#board").getBoundingClientRect(); let spot = at ? [(at[0] - o.left)/boardScale() - 20, (at[1] - o.top)/boardScale() - 14] : null;
+  if (spot && !free(...spot.map(snapTo))) {
+    const src = link && pinIn(L, link.ref).n;
+    const beside = src && [link.forward ? src.x + boxOf(src).offsetWidth + 70 : src.x - W - 70, src.y];
+    spot = beside && free(...beside.map(snapTo)) ? beside : null;
+  }
   for (let y = t; !spot && y < t + 6000; y += 30) for (let x = l; !spot && x <= right; x += 30) if (free(x, y)) spot = [x, y];
   const [x, y] = (spot || [l, t]).map(snapTo);
-  D.nodes.push({id, b, x, y}); if (opt || defOf(b, G().cfg).pre) D.ops[id] = opt || defOf(b, G().cfg).pre; edited(); renderRule();
+  D.nodes.push({id, b, x, y}); if (opt || defOf(b, G().cfg).pre) D.ops[id] = opt || defOf(b, G().cfg).pre;
+  if (link) {
+    const port = `${id}.${link.port}`, source = pinIn(L, link.ref);
+    if ((source.p.type === 'exec') === link.forward) D.wires = D.wires.filter(w => !w.split('>').includes(link.ref));
+    D.wires.push(link.forward ? `${link.ref}>${port}` : `${port}>${link.ref}`);
+    sfx('plug');
+  }
+  edited(); renderRule();
   const el = $(`[data-n="${id}"]`); reveal(el); $(".pin", el).focus({preventScroll:true});
 }
 
@@ -778,7 +961,7 @@ addEventListener("keydown", e => {
 
 function gameEdited() {
   stopGame(); gameErr = null; mechNew = null; ran = {}; tip = null; G().best = null; if (S.guest) S.guest.edited = true;   // a best score only counts for the rules it was set with
-  undo.push(snap); if (undo.length > 40) undo.shift();
+  redoStack = []; undo.push(snap); if (undo.length > 40) undo.shift();
   snap = JSON.stringify([G().cfg, G().rules]);
 }
 function refreshGame() {
@@ -787,6 +970,7 @@ function refreshGame() {
   const next = met.indexOf(false);
   showRan(); refreshPins(gameErr || (tip && tip.ev === G().tab ? {node:tip.id, wires:[], fail:{at:tip.pin || tip.id}} : null));
   $("#undo").disabled = !undo.length;
+  if ($("#redo")) $("#redo").disabled = !redoStack.length;
   if (gameErr) say("stop", `${nodeIn(L, gameErr.node).title}: this is where it went off course`, gameErr.fail.why);
   else if (picked) sayPicked("");
   else if (playing) say("", "Your game is running.", "Each event lights up when it runs. Pause to look at the values, or change them.");

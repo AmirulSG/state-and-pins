@@ -32,7 +32,7 @@ class Shape {
 }
 const ball = (y, r, n = 5) => Array.from({length:n + 1}, (_, i) => [y - Math.cos(i / n * Math.PI) * r, i % n ? Math.sin(i / n * Math.PI) * r : 0]);
 
-function models(k) {
+function models(k, arena = ARENA) {
   const c = Object.fromEntries(["bg","grid","ink","player","eye","enemy","coin","sky","land","wall"].map(n => [n, finish(rgb(k[n]), k.fx && k.fx[n])])), white = [1, 1, 1], out = {}, make = (n, f) => { const s = new Shape(); f(s); out[n] = s.d; }, lift = (a, t) => blend(a, white, t), dim = (a, t) => blend(a, [0, 0, 0], t);
   const suit = Math.max(...c.player) < .35 ? lift(c.player, .22) : c.player, pack = c.enemy;
   make("body", s => {
@@ -100,7 +100,7 @@ function models(k) {
   make("slab", s => s.box(0, 0, 0, 1, 1, 1, white));   // stretched to make the sides and floor of a trigger box
   make("ring", s => { for (let i = 0; i < 40; i++) { const p = (r, j) => [Math.cos(j / 40 * 6.2832) * r, 0, Math.sin(j / 40 * 6.2832) * r]; s.quad(p(.9, i), p(1, i), p(1, i + 1), p(.9, i + 1), glow(white)); } });
 
-  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, W = ARENA.w, H = ARENA.h;
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, W = arena.w, H = arena.h;
   make("floor", s => {
     s.box(W / 2, -14, H / 2, W + 16, 12, H + 16, dim(c.grid, .25)); s.quad([-1500, -14, -1500], [2000, -14, -1500], [2000, -14, 1500], [-1500, -14, 1500], c.land, [0, -99, 0]);
     for (let x = 0; x < W; x += 40) for (let z = 0; z < H; z += 40) { const t = (x + z) / 40 % 2 ? c.bg : blend(c.bg, c.grid, .8); s.quad([x, 0, z], [x + 40, 0, z], [x + 40, 0, z + 40], [x, 0, z + 40], t, [x, -9, z]); }
@@ -252,7 +252,7 @@ function get3D() {
     let kit = {}, kitName = "", cam = null, V = null, face = new WeakMap(), born = new WeakMap();
     let made = 0;   // how many pieces of learners' models are on the graphics card
     const own = geo => { const name = "ob-" + geo.key; if (!kit[name]) { if (++made > 240) { Object.keys(kit).filter(k => /^ob-/.test(k)).forEach(k => { gl.deleteBuffer(kit[k].b); delete kit[k]; }); made = 1; } const d = geo.d, b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); kit[name] = {b, n:d.length / 9}; } return name; };   // made the first time it is needed
-    const load = look => { Object.values(kit).forEach(m => gl.deleteBuffer(m.b)); made = 0; kit = Object.fromEntries(Object.entries(models(look)).map(([k, d]) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); return [k, {b, n:d.length / 9}]; })); kitName = look.key; };
+    const load = (look, arena, key) => { Object.values(kit).forEach(m => gl.deleteBuffer(m.b)); made = 0; kit = Object.fromEntries(Object.entries(models(look, arena)).map(([k, d]) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); return [k, {b, n:d.length / 9}]; })); kitName = key; };
     const mat = (x, y, z, turn = 0, size = 1, tilt = 0) => { const s = Math.sin(turn), c = Math.cos(turn), a = Math.sin(tilt), b = Math.cos(tilt), k = size; return [c*k, 0, -s*k, 0, s*a*k, b*k, c*a*k, 0, s*b*k, -a*k, c*b*k, 0, x, y, z, 1]; };
     const lens = (eye, to, deg, asp) => { const f = 1 / Math.tan(deg * Math.PI / 360), z = vec.unit(vec.sub(eye, to)), x = vec.unit(vec.cross([0, 1, 0], z)), y = vec.cross(z, x), n = 20, r = 3000, A = (r + n) / (n - r), B = 2 * r * n / (n - r), t = [x, y, z].map(v => -vec.dot(v, eye)), o = [];
       for (let i = 0; i < 4; i++) { const v = i < 3 ? [x[i], y[i], z[i]] : t; o.push(v[0] * f / asp, v[1] * f, v[2] * A + (i === 3 ? B : 0), -v[2]); } return o; };
@@ -271,8 +271,10 @@ function get3D() {
         const now = performance.now(), dt = Math.min(.05, (now - was) / 1000); was = now;
         const look = lookOf(o.look, w.cfg), wide = o.size || Math.max(2, Math.min(1440, Math.round(cv.clientWidth * Math.min(2, devicePixelRatio || 1)))), tall = Math.round(wide / 1.5);
         if (cv.width !== wide || cv.height !== tall) { cv.width = wide; cv.height = tall; }
-        if (kitName !== look.key) load(look);
-        const p = o.follow || w.player, sky = rgb(look.sky), near = o.view === "follow", want = near ? [p.x, p.y + 185, 150, p.x, p.y - 34, 10] : [240, 606, 446, 240, 116, 0];
+        const arena = w.cols ? w : ARENA, key = [look.key, arena.w, arena.h].join(':');
+        if (kitName !== key) { load(look, arena, key); cam = null; }
+        const zoom = Math.max(arena.w / 480, arena.h / 320), cx = arena.w / 2, cy = arena.h / 2;
+        const p = o.follow || w.player, sky = rgb(look.sky), near = o.view === "follow", want = near ? [p.x, p.y + 185, 150, p.x, p.y - 34, 10] : [cx, cy + 446 * zoom, 446 * zoom, cx, cy - 44 * zoom, 0];
         const hat = o.hat === undefined ? S.hat : o.hat;
         cam = o.cam ? Object.assign(o.cam.slice(), {near:"own"}) : cam && cam.near === near && o.live ? Object.assign(cam.map((v, i) => v + (want[i] - v) * Math.min(1, dt * 6)), {near}) : Object.assign(want, {near});
         const s = o.shake || 0; V = lens([cam[0] + Math.sin(s * 90) * 26 * s, cam[2] + Math.cos(s * 70) * 26 * s, cam[1]], [cam[3], cam[5], cam[4]], o.fov || (near ? 46 : 38), 1.5);
@@ -320,9 +322,14 @@ function get3D() {
 }
 
 /* ---------- My Game: playing ---------- */
-function startGame(room) {
+let ruleHistory = [];
+function startGame(room, tile) {
+  pendingEvents = [];
+  ruleHistory = [];
   stopRun(); picked = null; gameErr = null; goalShown = null;
-  clearFx(); world = makeWorld(G().cfg, room || 1); ran = {}; tip = null; playing = true; pressed = fired = false; keyTaps = []; keysDown.clear(); saidAt = 0; hudWas = {}; setPause(false, true); if (get3D()) get3D().reset(); G().played = true; save(); setBig(true); cover();
+  clearFx(); world = makeWorld(G().cfg, room || 1);
+  if (Number.isInteger(tile)) [world.player.x, world.player.y] = world.midOf(tile);
+  ran = {}; tip = null; playing = true; pressed = fired = false; keyTaps = []; keysDown.clear(); saidAt = 0; hudWas = {}; setPause(false, true); if (get3D()) get3D().reset(); G().played = true; save(); setBig(true); cover();
   $("#gPlay").textContent = "Stop"; $("#gPause").hidden = false; $("#cv").focus({preventScroll:true});
   refresh(); world.saved = G().saved = G().saved || {}; world.keys = keysDown; showAsk(); fireRules([["start", null]]);
   if (playing) { last = performance.now(); requestAnimationFrame(frame); }
@@ -340,6 +347,12 @@ function stopGame(stay) {   // stay: keep the large view open, to show the win o
 /* What each block last gave, for each rule. It is shown on the blocks, so a learner can read the values off their own wiring. */
 let ran = {}, tip = null;
 function keepRan(ev, res) {
+  if (ev !== 'frame' && ev !== 'tick') {
+    for (const step of res.steps) if (step.node && step.msg) {
+      ruleHistory.push({event:ruleName(G().cfg, ev), message:step.msg});
+      if (ruleHistory.length > 30) ruleHistory.shift();
+    }
+  }
   const r = ran[ev] = ran[ev] || {}; Object.assign(r, res.r.seen); res.steps.forEach(s => { if (s.node) r[s.node] = s.msg; });
 }
 function showRan() {
@@ -359,10 +372,14 @@ function checkTip(end) {
   if (b && b.textContent !== live) b.textContent = live;
 }
 let saidAt = 0;   // when the Every frame rule last updated the screen
-function fireRules(events) {
-  for (const e of events) {
+let pendingEvents = [];
+function fireRules(events, resume = false, single = false) {
+  for (const [i,e] of events.entries()) {
     if (!playing || world.over) return;
     if (e[0] !== "later" && e[0] !== "answer" && e[1] && !world.things.includes(e[1])) continue;
+    if ((!resume || i > 0) && (single || graphState().breaks.has(e[0]))) {
+      pendingEvents = events.slice(i); setPause(true); return;
+    }
     const quiet = e[0] === "frame", before = look(world), res = playEvent(G(), world, e), ev = res.ev;
     if (res.err) {
       stopGame(); if (S.guest && !S.guest.inside) showInside(true); G().tab = res.err.rule || ev; renderRule();
@@ -392,10 +409,37 @@ function setPause(v, quiet) {
     const own = G().cfg.vars.filter(v => !v.each), p = world.player.comps, rows = [["score","int","Score",() => world.score,v => world.score = v],["hp","int","HP",() => world.hp,v => world.hp = v],["speed","float","Player speed",() => p.Movement.speed,v => p.Movement.speed = Math.max(0, Math.min(12, v))],
       ...own.map(o => [o.id, o.type, o.name, () => varOf(world, o.id), v => world.vars[o.id] = v])];
     $("#tweak").innerHTML = `<h2>Paused</h2><p class="note">These are the values right now. Change one, then carry on and see what your events do.</p><div class="twk">${rows.map(([k, t, n, get]) => `<label class="t-${t}">${glyph(t)}<span>${esc(n)}</span>${t === "ref" || isList(t) ? `<b>${esc(spell(get()))}</b>` : t === "enum" ? `<select class="txt" data-tw="${k}">${own.find(v => v.id === k).names.map(x => `<option ${x.name === get() ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>` : t === "bool" ? `<input type="checkbox" data-tw="${k}" ${get() ? "checked" : ""}>` : `<input class="txt" data-tw="${k}" ${t === "string" ? 'type="text" maxlength="40"' : `type="number" step="${t === "float" ? .1 : 1}"`} value="${esc(get())}">`}</label>`).join("")}</div><div class="bar"><button class="btn main" id="twGo">Carry on</button></div>`;
+    if (ruleHistory.length) {
+      let pos = ruleHistory.length - 1;
+      $("#tweak").insertAdjacentHTML('beforeend', '<section><h3>Recent actions</h3><p class="note">Review the last 30 actions, excluding frame and timer ticks. Your game stays paused.</p><p id="stepText" role="status"></p><div class="bar"><button class="btn" id="prevAction">Previous action</button><button class="btn" id="nextAction">Next action</button></div></section>');
+      const showStep = () => {
+        const step = ruleHistory[pos];
+        $("#stepText").textContent = `${pos + 1} of ${ruleHistory.length} · ${step.event}: ${step.message}`;
+        $("#prevAction").disabled = !pos;
+        $("#nextAction").disabled = pos === ruleHistory.length - 1;
+      };
+      $("#prevAction").onclick = () => { pos--; showStep(); };
+      $("#nextAction").onclick = () => { pos++; showStep(); };
+      showStep();
+    }
+    const queued = pendingEvents[0];
+    const next = queued && (queued[0] === 'later' ? queued[1].key : queued[0] === 'answer' ? world.asking?.key : queued[0]);
+    $('#twGo').insertAdjacentHTML('beforebegin', `<button class="btn" id="stepEvent">${queued ? 'Step event' : 'Step 50 ms'}</button>`);
+    if (next) $('#tweak h2').textContent = 'Paused before ' + ruleName(G().cfg,next);
+    $('#stepEvent').onclick = () => {
+      if (pendingEvents.length) fireRules(pendingEvents.splice(0),true,true);
+      else gameTick(.05);
+      if (playing && world.asking && !pendingEvents.length) return setPause(false);
+      if (playing) { setPause(true); $('#stepEvent').focus(); }
+    };
     $("#twGo").onclick = () => setPause(false);
     $$("[data-tw]").forEach(i => i.onchange = () => { const [, t, , get, set] = rows.find(x => x[0] === i.dataset.tw); set(t === "bool" ? i.checked : t === "string" || t === "enum" ? i.value : i.value === "" ? get() : convert(+i.value, t)); if (t !== "bool") i.value = get(); drawGame(); drawHud(); });
     drawGame(); drawHud(); ($("[data-tw]") || $("#gPause")).focus({preventScroll:true});
-  } else if (!quiet && playing) { last = performance.now(); $("#cv").focus({preventScroll:true}); requestAnimationFrame(frame); }
+  } else if (!quiet && playing) {
+    if (pendingEvents.length) fireRules(pendingEvents.splice(0),true);
+    if (!playing || paused) return;
+    last = performance.now(); $("#cv").focus({preventScroll:true}); requestAnimationFrame(frame);
+  }
 }
 function flash(ev, ids) {
   [$(`[data-tab="${ev}"]`) || $(`[data-fo="${folderOf(ev)}"]`), $(`[data-ev="${ownerOf(G().cfg, ev) || ev}"]`)].forEach(x => { if (!x) return; x.classList.add("fire"); clearTimeout(x._t); x._t = setTimeout(() => x.classList.remove("fire"), 450); });
@@ -413,7 +457,8 @@ function gameTick(dt) {
 function frame(t) {
   if (!playing || paused || S.at !== "game") return quietAll();
   const dt = Math.min(.25, Math.max(0, (t - last) / 1000)); stepFx(dt); last = t;
-  for (let d = dt * world.rate; d > 1e-6 && playing && !world.asking; d -= .05) gameTick(Math.min(.05, d));   // a slow computer draws fewer frames, so it takes more steps in each one and a second stays a second
+  for (let d = dt * world.rate; d > 1e-6 && playing && !paused && !world.asking; d -= .05) gameTick(Math.min(.05, d));
+  if (paused) return quietAll();
   if (playing) { playTune(world.tune, world.rate * world.tuneFast, world.tuneLoud, G().cfg.tune); playLoops(world); } drawGame(); drawHud();
   if (playing) requestAnimationFrame(frame);
 }
@@ -426,7 +471,14 @@ function drawHud() {
   const h = $("#hud"); if (!h || !world) return;
   const own = G().cfg.vars.filter(v => v.show && !v.each).map(v => v.name.toLowerCase()), game = n => own.includes(n.toLowerCase()) ? "Game " + n.toLowerCase() : n;   // a learner's own Seconds must not look like the built-in one
   const now = performance.now(), b = G().best, list = [[game("Score"), world.score, "int"], [game("HP"), world.hp, "int"], [game("Coins left"), world.left, "int"], [game("Seconds"), world.time, "int"], ...(G().cfg.rooms.length > 1 ? [[game("Room"), world.room, "int"]] : []), ...G().cfg.vars.filter(v => v.show && !v.each).map(v => [v.name, varOf(world, v.id), v.type])].concat(b ? [[game("Best"), b.score, "int"]] : []);
-  list.forEach(([t, v]) => { const w = hudWas[t]; if (!w) hudWas[t] = {v, at:-1e4}; else if (w.v !== v) hudWas[t] = {v, at:now}; });
+  if (playing) for (const id of graphState().watch) {
+    const v = G().cfg.vars.find(v=>v.id===id && !v.each);
+    if (v) list.push(['Watch '+v.name,spell(varOf(world,id)),v.type]);
+    else if (id==='x'||id==='y') list.push(['Player '+id.toUpperCase(),(world.player[id]/SQ).toFixed(2),'float']);
+    else if (id==='clock') list.push(['Elapsed',world.clock.toFixed(2)+' s','float']);
+    else if (id==='room') list.push(['Watch room',world.room,'int']);
+  }
+  list.forEach(([t, v]) => { const w = hudWas[t]; if (!w) hudWas[t] = {v, at:-1e4}; else if (w.v !== v) { w.v = v; w.at = now; } });
   const html = list.map(([t, v, k]) => `<span class="t-${k} ${playing && t !== game("Seconds") && now - hudWas[t].at < 400 ? "hit" : ""}">${esc(t)} <span style="color:var(--c)">${esc(typeof v === "string" ? v || '""' : show(v))}</span></span>`).join("");
   if (h._h !== html) h.innerHTML = h._h = html;
 }
@@ -458,14 +510,17 @@ function tagOf(w, t) {
 function paint(cv, w, o) {
   const x = cv.getContext("2d"), k = lookOf(o.look, w.cfg), r3 = o.view === "2d" ? null : get3D(), font = getComputedStyle(document.body).fontFamily, box = cv.parentNode;
   x.setTransform(3, 0, 0, 3, 0, 0); x.clearRect(0, 0, ARENA.w, ARENA.h); x.textAlign = "center"; x.textBaseline = "middle";
-  let at = (px, py) => [px, py, 1];
+  const arena = w.cols ? w : ARENA, scale = Math.min(480 / arena.w, 320 / arena.h);
+  const ox = (480 - arena.w * scale) / 2, oy = (320 - arena.h * scale) / 2;
+  let at = (px, py) => [ox + px * scale, oy + py * scale, scale];
   if (r3) {
     if (r3.canvas.parentNode !== box) box.prepend(r3.canvas); r3.canvas.hidden = false;
     r3.draw(w, Object.assign({shake:FX.shake, flash:FX.flash}, o));
     at = (px, py, h) => { const [a, b, d] = r3.spot(px, py, h); return [a, b, Math.min(2.2, 640 / d)]; };
     const e = w.things.find(t => t.k === "exit"); if (e && e.comps.Mesh.on && o.exit !== false) { const [a, b, z] = at(e.x, e.y, 66); label(x, "Exit", a, b, 11 * z, font); }
-  } else { if (get3D() && get3D().canvas.parentNode === box) get3D().canvas.hidden = true; flat(x, w, k, font, o); }
+  } else { if (get3D() && get3D().canvas.parentNode === box) get3D().canvas.hidden = true; x.save(); x.translate(ox, oy); x.scale(scale, scale); flat(x, w, k, font, o, arena); x.restore(); }
   if (o.plan) {
+    const WIDE = arena.w / SQ, DEEP = arena.h / SQ, ARENA = arena;
     for (let i = 0; i <= WIDE; i += 2) { const [a, b] = at(i * SQ, ARENA.h + (r3 ? 16 : -8), 0); label(x, String(i), a, b, 13, font); }
     for (let i = 2; i <= DEEP; i += 2) { const [a, b] = at(r3 ? -16 : 10, i * SQ - (r3 || i < DEEP ? 0 : 22), 0); label(x, String(i), a, b, 13, font); }
     w.things.filter(t => t.k === "zone").forEach(t => { const [a, b] = at(t.x, t.y, 0); label(x, "Box " + t.no, a, b, 13, font); });
@@ -473,18 +528,18 @@ function paint(cv, w, o) {
   }
   if (w.light && !o.plan) shade(x, w, at);
   [...w.things, w.player].forEach(t => {   // HP bars and speech sit on top of everything
-    if (!isOn(t, "Mesh") || o.dim) return; if (w.light === "torch" && t !== w.player && Math.hypot(t.x - w.player.x, t.y - w.player.y) > 100) return; const [a, b, z] = r3 ? at(t.x, t.y, 44 * t.size + t.z) : [t.x, t.y - t.z - 24 * t.size, 1], hp = (t.k === "enemy" || t.own) && t.comps.Health ? t.comps.Health.hp : null, hurt = hp !== null && hp < t.top;
+    if (!isOn(t, "Mesh") || o.dim) return; if (w.light === "torch" && t !== w.player && Math.hypot(t.x - w.player.x, t.y - w.player.y) > 100) return; const [a, b, z] = r3 ? at(t.x, t.y, 44 * t.size + t.z) : at(t.x, t.y - t.z - 24 * t.size), hp = (t.k === "enemy" || t.own) && t.comps.Health ? t.comps.Health.hp : null, hurt = hp !== null && hp < t.top;
     if (hurt) { const l = 30 * z, v = Math.max(0, hp / t.top); x.fillStyle = "#16202e"; x.fillRect(a - l / 2 - 1.5, b - 4, l + 3, 8); x.fillStyle = v > .5 ? "#49d17d" : v > .25 ? "#ffc42e" : "#ff5a3c"; x.fillRect(a - l / 2, b - 2.5, l * v, 5); }
     const tag = tagOf(w, t); if (tag) label(x, tag, Math.max(30, Math.min(ARENA.w - 30, a)), Math.max(10, b - (hurt ? 14 : 6)), 12, font);
     if (t.sayT > 0 && t.say) bubble(x, t.say, a, b - (hurt ? 6 : 0) - (tag ? 14 : 0), font);
   });
   FX.bits.forEach(b => { const [a, c, z] = r3 ? at(b.x, b.y0, Math.max(2, 14 + b.y0 - b.y)) : [b.x, b.y, 1]; x.globalAlpha = Math.min(1, b.t * 3); x.fillStyle = b.c; drawBit(x, b, a, c, z); }); x.globalAlpha = 1;
   FX.rings.forEach(b => { const q = 1 - b.t / .45, r = b.r * (.25 + .75 * q); x.globalAlpha = 1 - q; x.strokeStyle = b.c; x.lineWidth = 7 * (1 - q) + 1; x.beginPath(); for (let i = 0; i <= 24; i++) x.lineTo(...at(b.x + Math.cos(i * .2618) * r, b.y + Math.sin(i * .2618) * r, 3).slice(0, 2)); x.stroke(); });
-  FX.words.forEach(b => { const [a, c] = r3 ? at(b.x, b.y0, 44 + b.y0 - b.y) : [b.x, b.y]; x.globalAlpha = Math.min(1, b.t * 3); label(x, b.s, Math.max(40, Math.min(ARENA.w - 40, a)), Math.max(12, c), 15, font); });
+  FX.words.forEach(b => { const [a, c] = r3 ? at(b.x, b.y0, 44 + b.y0 - b.y) : at(b.x, b.y); x.globalAlpha = Math.min(1, b.t * 3); label(x, b.s, Math.max(40, Math.min(ARENA.w - 40, a)), Math.max(12, c), 15, font); });
   x.globalAlpha = 1;
 }
 function label(x, t, a, b, size, font) { x.font = `600 ${size}px ${font}`; x.lineJoin = "round"; x.lineWidth = size / 4; x.strokeStyle = "#16202e"; x.strokeText(t, a, b); x.fillStyle = "#fff"; x.fillText(t, a, b); }
-function flat(x, w, k, font, o) {
+function flat(x, w, k, font, o, ARENA) {
   const seen = t => isOn(t, "Mesh"); x.fillStyle = k.bg; x.fillRect(0, 0, ARENA.w, ARENA.h); x.save();
   if (FX.shake) x.translate(Math.sin(FX.shake * 90) * 14 * FX.shake, Math.cos(FX.shake * 70) * 14 * FX.shake);
   x.strokeStyle = k.grid; x.lineWidth = 1; x.beginPath();

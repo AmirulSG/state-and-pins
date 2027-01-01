@@ -546,11 +546,24 @@ function renderTeach() {
   }
   const all = [["Start", ["w"]], ["Levels", LEVELS.map((_, i) => "l" + (i + 1))], ["Bug lab", BUGS.map((_, i) => "b" + (i + 1))], ["Two ways to build it", DUELS.map((_, i) => "d" + (i + 1))], ["Arcade", ARCADE.map(a => "a-" + a.id)], ["Engine workshop", WORKS.map(w => "e-" + w.id)], ["Make and test", ["j", "g", "t1", "t2"]]];
   main.innerHTML = `<div class="arc"><h1>Lesson plans</h1><p class="brief">Each plan has timings, a question for the whole class, things to listen for, and one link that opens the right parts for your learners. You do not need to have used this site before.</p>
+    <div class="bar roomForm"><label>Find a concept<input type="search" class="txt" id="planSearch" placeholder="Try variables"></label>
+      <label>Time available<select class="txt" id="planTime"><option value="999">Any duration</option>${[...new Set(SESSIONS.map(s => s.mins))].sort((a,b) => a-b).map(m => `<option value="${m}">Up to ${m} min</option>`).join('')}</select></label><output id="planCount"></output></div>
+    <details class="myvars"><summary>Room design challenge · 25 minutes</summary><p>Start with the Level editor in My Game. Predict which route is shortest, build a second room and use Open Level to reach it. Try one blocked route and one clear route.</p><p>Submit your game file and a short explanation: which event changed rooms, what did you expect, and what happened? Check that a partner can reopen the file and reach both exits.</p><button class="btn" id="teachGame">Open My Game</button></details>
     <ol class="plist">${SESSIONS.map((x, i) => `<li><div><h2>${esc(x.title)}</h2><p>${esc(x.aim)}</p><p class="note">${x.mins} minutes</p></div><button class="btn" data-plan="${i}" aria-label="${esc(x.title)}: open the plan">Open the plan</button></li>`).join("")}</ol>
     <h2 class="mt" id="ownH">Make your own</h2><p class="note">Choose up to 12 parts. Learners see them in the order you add them.</p>
     <div class="own"><div><label for="ownT">Lesson title</label><input class="txt" id="ownT" maxlength="60" autocomplete="off" value="${esc(mine.title)}"><label for="ownX">Exit question (optional)</label><input class="txt" id="ownX" maxlength="200" autocomplete="off" value="${esc(mine.exit)}">
       <label for="ownP">Add a part</label><select class="txt" id="ownP"><option value="">Choose a part</option>${all.map(([g, l]) => `<optgroup label="${g}">${l.map(c => `<option value="${c}">${esc(partInfo(c).t)}</option>`).join("")}</optgroup>`).join("")}</select></div>
       <div><ol id="ownL"></ol><div class="bar">${canLink ? '<button class="btn main" id="ownLink">Copy the class link</button>' : ""}<button class="btn" id="ownSee">Open it as a learner</button></div><p role="status" id="ownSaid">${canLink ? "" : "To send a class link, put this page on a web address."}</p></div></div></div>`;
+  $("#teachGame").onclick = () => { S.openGame = true; S.game.tab = 'map'; go('game'); };
+  const filterPlans = () => {
+    const query = $("#planSearch").value.trim().toLowerCase(); let count = 0;
+    $$("[data-plan]").forEach(b => {
+      const s = SESSIONS[+b.dataset.plan], show = s.mins <= +$("#planTime").value && [s.title, s.aim, s.exit, ...s.do.map(p => partInfo(p[0]).t)].join(' ').toLowerCase().includes(query);
+      b.closest('li').hidden = !show; if (show) count++;
+    });
+    $("#planCount").textContent = count + ' of ' + SESSIONS.length + ' plans';
+  };
+  $("#planSearch").oninput = $("#planTime").onchange = filterPlans; filterPlans();
   $$("[data-plan]").forEach(b => b.onclick = () => { plan = +b.dataset.plan; go("teach"); });
   const draw = () => {
     $("#ownL").innerHTML = mine.parts.map((c, i) => `<li><span>${esc(partInfo(c).t)}</span><button class="btn" data-off="${i}" aria-label="Remove ${esc(partInfo(c).t)}">Remove</button></li>`).join("") || '<li class="note none">Nothing added yet.</li>';
@@ -924,7 +937,7 @@ addEventListener("pointermove", e => {
     const b = $("#board").getBoundingClientRect(), s = anchor(drag.ref);
     let p = $("#wires .temp");
     if (!p) { p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("class", "temp t-" + pinIn(L, drag.ref).p.type); $("#wires").append(p); }
-    p.setAttribute("d", `M${s.x} ${s.y}L${e.clientX - b.left} ${e.clientY - b.top}`);
+    p.setAttribute("d", `M${s.x} ${s.y}L${(e.clientX - b.left)/boardScale()} ${(e.clientY - b.top)/boardScale()}`);
   }
 });
 addEventListener("pointerup", e => {
@@ -935,6 +948,9 @@ addEventListener("pointerup", e => {
   if (d.drop) return d.drop(e);
   const t = document.elementFromPoint(e.clientX, e.clientY), pin = t && t.closest(".pin");
   if (pin && pin.dataset.p !== d.ref) connect(d.ref, pin.dataset.p);
+  else if (t === $("#board") && t?.classList.contains("edit") && S.at === "game") {
+    picked = null; refresh(); t.openActions(e.clientX, e.clientY, d.ref);
+  }
   else picked = null, refresh();
   const temp = $("#wires .temp"); if (temp) temp.remove();
 });
@@ -949,7 +965,7 @@ addEventListener("keydown", e => {
 /* Wires run along the gaps between blocks. Each tries many routes and keeps the one that is shortest and clearest. */
 function anchor(ref) {
   const b = $("#board").getBoundingClientRect(), g = $(`[data-p="${ref}"] .g`).getBoundingClientRect(), out = pinIn(L, ref).dir === "out";
-  return {x:(out ? g.right : g.left) - b.left, y:g.top + g.height / 2 - b.top};
+  return {x:((out ? g.right : g.left) - b.left)/boardScale(), y:(g.top + g.height / 2 - b.top)/boardScale()};
 }
 function route(a, b, rects, placed, net) {
   const opts = [], tidy = pts => pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i-1][0], p[1] - pts[i-1][1]) > .5);
@@ -986,12 +1002,14 @@ function route(a, b, rects, placed, net) {
 }
 function drawWires() {
   const board = $("#board"); if (!board || !$("#wires")) return;
-  const o = board.getBoundingClientRect(), rects = $$(".node", board).map(n => { const r = n.getBoundingClientRect(); return {l:r.left - o.left, r:r.right - o.left, t:r.top - o.top, b:r.bottom - o.top}; });
+  const o = board.getBoundingClientRect(), z=boardScale(), rects = $$(".node", board).map(n => { const r = n.getBoundingClientRect(); return {l:(r.left - o.left)/z, r:(r.right - o.left)/z, t:(r.top - o.top)/z, b:(r.bottom - o.top)/z}; });
+  graphDecorations();
   const cur = curStep(), placed = [];
   const back = w => { const [f, t] = w.split(">"); return anchor(t).x - anchor(f).x > 24 ? 1 : 0; };   // wires that double back have fewer routes, so place them first
   $("#wires").innerHTML = D.wires.slice().sort((a, b) => back(a) - back(b)).map(w => {
-    const [f, t] = w.split(">"), d = route(anchor(f), anchor(t), rects, placed, f), live = cur && cur.wires.includes(w);
-    return `<g class="t-${pinIn(L, f).p.type} ${live ? (cur.fail ? "bad" : "live") : ""}"><path class="halo" d="${d}"/><path class="core" d="${d}"/></g>`;
+    const [f,t]=w.split('>'), a=anchor(f), b=anchor(t), bend=D.bends?.[w], live=cur && cur.wires.includes(w);
+    const d = bend ? `M${a.x} ${a.y} L${bend[0]} ${bend[1]} L${b.x} ${b.y}` : route(a,b,rects,placed,f);
+    return `<g data-wire="${esc(w)}" class="t-${pinIn(L, f).p.type} ${live ? (cur.fail ? "bad" : "live") : ""}"><path class="halo" d="${d}"/><path class="core" d="${d}"/>${bend ? `<circle class="bend" cx="${bend[0]}" cy="${bend[1]}" r="7"/>` : ''}</g>`;
   }).join("");
   drawVals();
 }

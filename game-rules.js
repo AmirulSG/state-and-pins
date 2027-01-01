@@ -215,7 +215,7 @@ function simulateParts(L, have) {
 /* ---------- My Game: the world ---------- */
 const VIEWS = {"3d":"3D, whole level", follow:"3D, follow the player", "2d":"Flat 2D"}, MAX_VARS = 12;
 const ARENA = {w:480, h:320}, SIZE = {player:13, enemy:13, coin:9, medkit:13, exit:20, key:11, shot:5, wall:20, door:20};
-/* Learners place things in squares. The floor is 12 squares wide and 8 deep, and X and Y count from its back left corner. */
+/* Learners place things in squares. The default floor is 12 squares wide and 8 deep, and X and Y count from its back left corner. */
 const SQ = 40, WIDE = ARENA.w / SQ, DEEP = ARENA.h / SQ, MAX_BOXES = 4;
 const LABEL = {zone:"Trigger box", player:"Player", enemy:"Enemy", coin:"Coin", medkit:"Medkit", key:"Key", wall:"Wall", door:"Door", shot:"Shot", exit:"Exit"};
 const LOOKS = {
@@ -253,15 +253,36 @@ const cleanObs = list => (Array.isArray(list) ? list : []).reduce((all, o) => { 
 const obName = (had, want, self) => varName(Object.values(LABEL).map(name => ({name})).concat(had), want, self);
 
 /* A room is 96 letters, one for each square, row by row. An empty list of rooms means one open room with everything at random. */
-const MAX_ROOMS = 4, CELLS = WIDE * DEEP, MARKS = {"#":"wall", c:"coin", e:"enemy", m:"medkit", k:"key", d:"door", p:"player", x:"exit"};
+// Keep old room strings readable. Dimensions and labels travel alongside them.
+const MAX_COLS = 30, MAX_ROWS = 24;
+function roomInfo(cfg, n) {
+  const m = cfg.roomInfo?.[n - 1] || {};
+  const valid = (v, max, fallback) => Number.isInteger(v) && v >= 6 && v <= max ? v : fallback;
+  return {cols:valid(m.cols, MAX_COLS, WIDE), rows:valid(m.rows, MAX_ROWS, DEEP), name:typeof m.name === 'string' ? m.name.trim().slice(0, 32) : ''};
+}
+function loadRooms(cfg, source) {
+  const list = Array.isArray(source.rooms) ? source.rooms.slice(0, MAX_ROOMS) : [];
+  const meta = [], rooms = [];
+  list.forEach((text, i) => {
+    if (typeof text !== 'string') return;
+    const size = roomInfo(source, i + 1);
+    meta.push(size); rooms.push(cleanRoom(text, cfg.objs, size));
+  });
+  cfg.roomInfo = meta; cfg.rooms = rooms;
+}
+const MAX_ROOMS = 4, CELLS = MAX_COLS * MAX_ROWS, MARKS = {"#":"wall", c:"coin", e:"enemy", m:"medkit", k:"key", d:"door", p:"player", x:"exit"};
 const ROOM_MOST = {e:20, c:40, m:10, k:10, d:20};
 const mostOf = c => ROOM_MOST[c] || (obOf(c) ? 20 : CELLS);
-function cleanRoom(r, objs) {
+function cleanRoom(r, objs, {cols:WIDE = 12, rows:DEEP = 8} = {}) {
+  const CELLS = WIDE * DEEP;
   const had = {}, known = c => has(MARKS, c) || (objs || []).some(o => o.id === obOf(c)), out = Array.from({length:CELLS}, (_, i) => { const c = String(r || "")[i]; if (!known(c)) return "."; had[c] = (had[c] || 0) + 1; return had[c] > (c === "p" || c === "x" ? 1 : mostOf(c)) ? "." : c; });
-  const from = 4 * WIDE, to = from + WIDE - 1; if (!had.p) out[from + (out[from] === "x" ? 1 : 0)] = "p"; if (!had.x) out[to - (out[to] === "p" ? 1 : 0)] = "x"; return out.join("");
+  const from = Math.floor(DEEP / 2) * WIDE, to = from + WIDE - 1; if (!had.p) out[from + (out[from] === "x" ? 1 : 0)] = "p"; if (!had.x) out[to - (out[to] === "p" ? 1 : 0)] = "x"; return out.join("");
 }
-const NEXT = Array.from({length:CELLS}, (_, i) => [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => [i % WIDE + a, Math.floor(i / WIDE) + b]).filter(([x, y]) => x >= 0 && x < WIDE && y >= 0 && y < DEEP).map(([x, y]) => y * WIDE + x));   // the squares beside each square
+function roomGrid({cols:WIDE, rows:DEEP}) {
+const NEXT = Array.from({length:WIDE * DEEP}, (_, i) => [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([a, b]) => [i % WIDE + a, Math.floor(i / WIDE) + b]).filter(([x, y]) => x >= 0 && x < WIDE && y >= 0 && y < DEEP).map(([x, y]) => y * WIDE + x));   // the squares beside each square
 const midOf = i => [(i % WIDE + .5) * SQ, (Math.floor(i / WIDE) + .5) * SQ], cellOf = o => Math.max(0, Math.min(WIDE - 1, Math.floor(o.x / SQ))) + WIDE * Math.max(0, Math.min(DEEP - 1, Math.floor(o.y / SQ)));
+return {next:NEXT, midOf, cellOf, w:WIDE * SQ, h:DEEP * SQ, cols:WIDE, rows:DEEP};
+}
 /* HP lives in the Health component, speed in Movement and damage in Damage, as they would in an engine. */
 const EXTRA = {player:["Movement","Health"], enemy:["Movement","Health","Damage"], shot:["Movement","Damage"]};
 let lastUid = 0;   // every object made from a learner's design gets its own number, so that Wait and Do once can tell two crates apart
@@ -287,22 +308,22 @@ const isFoe = t => t.k === "enemy" || (!!t.own && t.side === "them" && !!t.comps
 const sideOf = o => !o ? "us" : o.k === "enemy" ? "them" : o.own ? o.side || "any" : "us";
 /* How many steps every square is from an object, going round the walls. Doors, and solid objects that learners make, only count as walls if shut is true. */
 function flood(w, from, shut) {
-  const d = Array(CELLS).fill(Infinity), no = new Set(w.things.filter(t => solid(t) && (shut || t.k === "wall")).map(cellOf)), start = cellOf(from), todo = [start]; d[start] = 0;
-  for (let a = 0; a < todo.length; a++) NEXT[todo[a]].forEach(j => { if (d[j] === Infinity && !no.has(j)) { d[j] = d[todo[a]] + 1; todo.push(j); } });
+  const d = Array(w.next.length).fill(Infinity), no = new Set(w.things.filter(t => solid(t) && (shut || t.k === "wall")).map(w.cellOf)), start = w.cellOf(from), todo = [start]; d[start] = 0;
+  for (let a = 0; a < todo.length; a++) w.next[todo[a]].forEach(j => { if (d[j] === Infinity && !no.has(j)) { d[j] = d[todo[a]] + 1; todo.push(j); } });
   return d;
 }
 function spot(w) {
   const busy = (x, y) => Math.hypot(x - w.player.x, y - w.player.y) < 95 || w.things.some(t => t.k !== "zone" && t.k !== "wall" && Math.hypot(t.x - x, t.y - y) < 34); let x, y, i = 0;
   if (w.things.some(blocks)) {   // only squares that the player can get to
-    const shut = new Set(w.things.filter(blocks).map(cellOf)), open = flood(w, w.player).map((v, j) => v < Infinity && !shut.has(j) ? j : -1).filter(j => j >= 0);
+    const shut = new Set(w.things.filter(blocks).map(w.cellOf)), open = flood(w, w.player).map((v, j) => v < Infinity && !shut.has(j) ? j : -1).filter(j => j >= 0);
     if (!open.length) return [w.player.x, w.player.y];
-    do { [x, y] = midOf(open[Math.floor(Math.random() * open.length)]).map(v => v + Math.random() * 12 - 6); } while (++i < 60 && busy(x, y));
+    do { [x, y] = w.midOf(open[Math.floor(Math.random() * open.length)]).map(v => v + Math.random() * 12 - 6); } while (++i < 60 && busy(x, y));
     return [x, y];
   }
-  do { x = 30 + Math.random() * (ARENA.w - 100); y = 30 + Math.random() * (ARENA.h - 60); } while (++i < 40 && busy(x, y));
+  do { x = 30 + Math.random() * (w.w - 100); y = 30 + Math.random() * (w.h - 60); } while (++i < 40 && busy(x, y));
   return [x, y];
 }
-const setSpot = (t, x, y) => { t.x = Math.max(0, Math.min(WIDE, x)) * SQ; t.y = Math.max(0, Math.min(DEEP, y)) * SQ; };
+const setSpot = (w, t, x, y) => { t.x = Math.max(0, Math.min(w.cols, x)) * SQ; t.y = Math.max(0, Math.min(w.rows, y)) * SQ; };
 /* True while the edge of an object is inside a trigger box. */
 const gapTo = (t, a, d, o) => Math.hypot(Math.max(0, Math.abs(o.x - t.x) - a / 2), Math.max(0, Math.abs(o.y - t.y) - d / 2));
 const inBox = (b, t) => gapTo(b, b.w * b.size, b.d * b.size, t) < 12 * t.size;
@@ -322,9 +343,10 @@ function makeWorld(cfg, room) {
 /* Clears the room and builds the next one from its drawing. Score, HP and variables stay as they are. */
 function enterRoom(w, n) {
   const c = w.cfg, map = (c.rooms || [])[n - 1], p = w.player; Object.assign(w, {room:n, things:[], left:0, path:null, cam:null, bars:{}, arrived:n}); Object.assign(p, {x:44, y:160, z:0, vz:0, kx:0, ky:0, gl:null, heldBy:null});
+  Object.assign(w, roomGrid(roomInfo(c, n)));
   if (map) {
-    [p.x, p.y] = midOf(map.indexOf("p"));
-    [...map].forEach((m, i) => { if (m === "." || m === "p" || !MARKS[m] && !objOf(c, obOf(m))) return; const t = addThing(w, thing(MARKS[m] || obOf(m), ...midOf(i), c)); if (m === "x") t.x = Math.min(452, Math.max(28, t.x)); });
+    [p.x, p.y] = w.midOf(map.indexOf("p"));
+    [...map].forEach((m, i) => { if (m === "." || m === "p" || !MARKS[m] && !objOf(c, obOf(m))) return; const t = addThing(w, thing(MARKS[m] || obOf(m), ...w.midOf(i), c)); if (m === "x") t.x = Math.min(w.w - 28, Math.max(28, t.x)); });
   } else w.things.push(thing("exit", 446, 160));
   for (let i = 0; i < c.coins; i++) spawn(w, "coin");
   for (let i = 0; i < c.enemies; i++) spawn(w, "enemy");
@@ -339,7 +361,7 @@ const leaving = (t, o) => !!t.fly && t.from === o && !t.clear;
 function travel(w, t, dx, dy, r, m) {
   const n = w.solid.length ? Math.ceil(Math.hypot(dx, dy) / 10) || 1 : 1, lim = (v, z) => Math.max(m, Math.min(z - m, v)); let hit = null; w.bump = null;   // bump: the solid thing that it met
   for (let i = 0; i < n; i++) {
-    t.x = lim(t.x + dx / n, ARENA.w); t.y = lim(t.y + dy / n, ARENA.h);
+    t.x = lim(t.x + dx / n, w.w); t.y = lim(t.y + dy / n, w.h);
     w.solid.filter(s => s !== t && !leaving(t, s) && Math.abs(s.x - t.x) < 40 * s.size + 20 && Math.abs(s.y - t.y) < 40 * s.size + 20).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y)).forEach(s => {   // nearest first, so a row of walls feels smooth
       const h = SQ / 2 * s.size, x = Math.max(s.x - h, Math.min(s.x + h, t.x)), y = Math.max(s.y - h, Math.min(s.y + h, t.y)), a = t.x - x, b = t.y - y, d = Math.hypot(a, b); if (d >= r) return;
       if (d > .001) { t.x = x + a / d * r; t.y = y + b / d * r; hit = [a / d, b / d]; w.bump = s; return; }
@@ -359,8 +381,8 @@ const clearWay = (w, a, b, slack = 11) => !w.solid.some(s => {   // slack: how w
 function chaseTo(w, t) {
   const p = w.player; if (!w.solid.length || clearWay(w, t, p)) return p;
   if (!w.path || w.clock - w.path.at > .2) w.path = {at:w.clock, d:flood(w, p, true)};
-  const d = w.path.d, i = cellOf(t), to = NEXT[i].filter(j => d[j] < d[i]).sort((a, b) => d[a] - d[b])[0];
-  if (to == null) return d[i] === 0 ? p : null; const [a, b] = midOf(to); return {x:a, y:b};
+  const d = w.path.d, i = w.cellOf(t), to = w.next[i].filter(j => d[j] < d[i]).sort((a, b) => d[a] - d[b])[0];
+  if (to == null) return d[i] === 0 ? p : null; const [a, b] = w.midOf(to); return {x:a, y:b};
 }
 /* The way an object faces, as one step long. */
 const facing = o => { const l = Math.hypot(o.fx, o.fy) || 1; return [o.fx / l, o.fy / l]; };
@@ -377,17 +399,17 @@ function firstAhead(w, o, far) {
 /* Keeps an object that is being carried in front of whatever carries it. The player rides on top instead. */
 function carry(w, t) {
   const h = t.heldBy; if (!h) return; if (h !== w.player && !w.things.includes(h)) { t.heldBy = null; return; }
-  const [a, b] = facing(h), r = t === w.player ? 0 : 15 * h.size + 11 * t.size; t.x = Math.max(6, Math.min(ARENA.w - 6, h.x + a * r)); t.y = Math.max(6, Math.min(ARENA.h - 6, h.y + b * r)); t.z = t === w.player ? 24 * h.size : h.z; t.fx = a; t.fy = b;
+  const [a, b] = facing(h), r = t === w.player ? 0 : 15 * h.size + 11 * t.size; t.x = Math.max(6, Math.min(w.w - 6, h.x + a * r)); t.y = Math.max(6, Math.min(w.h - 6, h.y + b * r)); t.z = t === w.player ? 24 * h.size : h.z; t.fx = a; t.fy = b;
 }
 /* Behaviours that need to remember something. Each one says where to go next, or STAY. home is where the object was when the behaviour began. */
 const STAY = {stay:true}, homeOf = t => t.home || (t.home = {x:t.x, y:t.y});
 function headFor(w, t, g) {   // like chaseTo, but to any place
   if (!w.solid.length || clearWay(w, t, g)) return g;
   if (!t.route || w.clock - t.route.at > .5) t.route = {at:w.clock, d:flood(w, g, true)};
-  const d = t.route.d, i = cellOf(t), to = NEXT[i].filter(j => d[j] < d[i]).sort((a, b) => d[a] - d[b])[0]; if (to == null) return d[i] === 0 ? g : STAY; const [a, b] = midOf(to); return {x:a, y:b};
+  const d = t.route.d, i = w.cellOf(t), to = w.next[i].filter(j => d[j] < d[i]).sort((a, b) => d[a] - d[b])[0]; if (to == null) return d[i] === 0 ? g : STAY; const [a, b] = w.midOf(to); return {x:a, y:b};
 }
 const WAYS = {
-  patrol(w, t) { const h = homeOf(t), x = Math.max(24, Math.min(ARENA.w - 24, h.x + (t.dir = t.dir || 1) * 2.5 * SQ)); if (Math.abs(x - t.x) < 5) t.dir = -t.dir; return {x, y:h.y, turn:true}; },
+  patrol(w, t) { const h = homeOf(t), x = Math.max(24, Math.min(w.w - 24, h.x + (t.dir = t.dir || 1) * 2.5 * SQ)); if (Math.abs(x - t.x) < 5) t.dir = -t.dir; return {x, y:h.y, turn:true}; },
   guard(w, t) { const h = homeOf(t), p = w.player, d = Math.hypot(p.x - t.x, p.y - t.y) / SQ; t.awake = d < (t.awake ? 5.5 : 3.5) && (t.awake || clearWay(w, t, p, 1)); return t.awake ? chaseTo(w, t) || STAY : Math.hypot(h.x - t.x, h.y - t.y) < 5 ? STAY : headFor(w, t, h); },
   follow(w, t) { const p = w.player; if (Math.hypot(p.x - t.x, p.y - t.y) > 1.6 * SQ) return chaseTo(w, t) || STAY; t.fx = p.x - t.x; t.fy = p.y - t.y; return STAY; },
   ahead(w, t) { const [a, b] = facing(t); return {x:t.x + a * 400, y:t.y + b * 400}; },
@@ -401,7 +423,7 @@ function flyOn(w, t, dt) {
   }
   t.age = (t.age || 0) + dt; if (f.life && t.age >= f.life) { t.spent = true; return false; }
   const [a, b] = facing(t), v = c.speed * 36 * dt, r = t.block ? 19 : Math.min(17, 12 * t.size), n = travel(w, t, a * v, b * v, r, r); let x = a, y = b, hit = false;
-  for (const [i, j] of [n, t.x <= r && [1, 0], t.x >= ARENA.w - r && [-1, 0], t.y <= r && [0, 1], t.y >= ARENA.h - r && [0, -1]].filter(Boolean)) { const q = x * i + y * j; if (q < -.001) { hit = true; x -= 2 * q * i; y -= 2 * q * j; } }
+  for (const [i, j] of [n, t.x <= r && [1, 0], t.x >= w.w - r && [-1, 0], t.y <= r && [0, 1], t.y >= w.h - r && [0, -1]].filter(Boolean)) { const q = x * i + y * j; if (q < -.001) { hit = true; x -= 2 * q * i; y -= 2 * q * j; } }
   if (hit && v > 0) { if (f.hit === "gone") t.spent = true; else if (f.hit === "stop") c.speed = 0; else { t.fx = x; t.fy = y; c.speed *= f.keep; } }
   if (f.drag) c.speed *= Math.exp(-f.drag * dt); if ((f.drag || f.keep < 1) && c.speed < .2) c.speed = 0;
   const o = t.from; if (o && !t.clear && Math.hypot(o.x - t.x, o.y - t.y) > 14 * t.size + 12 * o.size + (t.block || o.block ? 14 : 4)) t.clear = true;
@@ -435,7 +457,7 @@ function moveWorld(w, dt, dir) {
     if (t.k === "shot") {
       const x = t.x, y = t.y, v = on(t, "Movement") ? t.comps.Movement.speed * 36 * dt : 0; t.x += t.fx * v; t.y += t.fy * v; t.life -= dt;
       const gap = o => { const a = t.x - x, b = t.y - y, u = Math.max(0, Math.min(1, ((o.x - x) * a + (o.y - y) * b) / (a * a + b * b || 1))); return Math.hypot(o.x - x - a * u, o.y - y - b * u); };
-      if (t.life <= 0 || t.x < 0 || t.y < 0 || t.x > ARENA.w || t.y > ARENA.h || w.solid.some(s => !s.own && Math.max(Math.abs(s.x - t.x), Math.abs(s.y - t.y)) < SQ / 2 * s.size + 2)) { t.spent = true; w.marks.push([x, y]); return; }
+      if (t.life <= 0 || t.x < 0 || t.y < 0 || t.x > w.w || t.y > w.h || w.solid.some(s => !s.own && Math.max(Math.abs(s.x - t.x), Math.abs(s.y - t.y)) < SQ / 2 * s.size + 2)) { t.spent = true; w.marks.push([x, y]); return; }
       const side = sideOf(t.from), may = o => o === p ? side !== "us" : o.k === "enemy" ? side !== "them" : !!o.own && o !== t.from && (o.block || (!o.side || o.side !== side) && (!!o.comps.Health || used(o.k + "_hit")));   // a solid object stops every shot
       const hit = !on(t, "Collider") ? null : [p, ...w.things].filter(o => may(o) && on(o, "Collider") && (o.block || Math.abs(o.z) < 18 * o.size) && gap(o) < (o.block ? 18 : 13) * o.size + 5 * t.size).sort((a, b) => gap(a) - gap(b))[0];
       if (hit) { t.spent = true; if (!hit.own) out.push(hit === p ? ["ouch", t] : ["shot", hit, t]); else { w.marks.push([x, y]); if (!hit.side || hit.side !== side) out.push([hit.k + "_hit", hit, t]); } } return;
@@ -448,8 +470,8 @@ function moveWorld(w, dt, dir) {
       else if (to) { const l = Math.hypot(to.x - t.x, to.y - t.y) || 1; if (l > 4) { t.fx = (to.x - t.x) / l; t.fy = (to.y - t.y) / l; const bump = travel(w, t, t.fx * v * .8, t.fy * v * .8, wd, mind === "flee" ? m : 0); walls(t, !!bump); if (to.turn && bump) t.dir = -t.dir; } }
       else if (mind !== "still") {   // wandering, and also chasing when there is no way through to the player
         const n = travel(w, t, t.vx * v, t.vy * v, wd, m), q = n ? t.vx * n[0] + t.vy * n[1] : 0; if (q < 0) { t.vx -= 2 * q * n[0]; t.vy -= 2 * q * n[1]; }
-        walls(t, !!n || t.x <= m || t.x >= ARENA.w - m || t.y <= m || t.y >= ARENA.h - m);
-        if (t.x <= m || t.x >= ARENA.w - m) t.vx = Math.abs(t.vx) * (t.x <= m ? 1 : -1); if (t.y <= m || t.y >= ARENA.h - m) t.vy = Math.abs(t.vy) * (t.y <= m ? 1 : -1);
+        walls(t, !!n || t.x <= m || t.x >= w.w - m || t.y <= m || t.y >= w.h - m);
+        if (t.x <= m || t.x >= w.w - m) t.vx = Math.abs(t.vx) * (t.x <= m ? 1 : -1); if (t.y <= m || t.y >= w.h - m) t.vy = Math.abs(t.vy) * (t.y <= m ? 1 : -1);
         t.fx = t.vx; t.fy = t.vy;
       }
     }
@@ -693,7 +715,7 @@ function theOther(read, halt, title, todo) {   // the second object that some bl
   const b = read("b"); if (!b) halt("b", `${title} was given nothing to ${todo}.`); if (b.kind === "comp") halt("b", `${title} needs a whole actor here, but it was given only the ${b.label}. Wire in the actor itself.`); return b;
 }
 const beside = (id, type, label, def, min, max, step) => Object.assign(P(id, type, label), {opt:true, num:{def, min, max, step}});   // a number typed beside its pin
-const AT = () => [beside("x", "float", "X", 6, 0, WIDE, .5), beside("y", "float", "Y", 4, 0, DEEP, .5)];
+const AT = () => [beside("x", "float", "X", 6, 0, MAX_COLS, .5), beside("y", "float", "Y", 4, 0, MAX_ROWS, .5)];
 const where = o => `X ${show(Math.round(o.x / SQ * 10) / 10)}, Y ${show(Math.round(o.y / SQ * 10) / 10)}`, sized = v => Math.max(.5, Math.min(4, v));
 function theHarm(read, halt, title) {
   const c = read("t"); if (c && c.kind === "comp" && c.name === "Damage") return c.owner;   // the component itself will do, too
@@ -814,7 +836,7 @@ const BLOCKS = {
     const by = at || w.self || w.player, t = thing(x.opt, 0, 0, w.cfg), shot = x.opt === "shot"; if (shot && w.things.filter(o => o.k === "shot").length >= 40) return "There are already 40 shots in the air, so nothing more was added.";
     if (at || shot || t.fly || t.mind === "ahead") [t.fx, t.fy] = facing(by); if (shot) t.life = 4; if (shot || t.fly) { t.from = by; if (by === w.player) w.fired++; }   // it faces the way its maker faces
     if (x.wired("turn")) turnTo(t, read("turn"));
-    if (at) { t.x = at.x; t.y = at.y; } else setSpot(t, x.at("x"), x.at("y")); addThing(w, t); x.out(t); w.spawned++; return `${/^[aeiou]/i.test(t.label) ? "An" : "A"} ${low(t)} appears at ${at ? `the ${low(at)}` : where(t)}.`;
+    if (at) { t.x = at.x; t.y = at.y; } else setSpot(w, t, x.at("x"), x.at("y")); addThing(w, t); x.out(t); w.spawned++; return `${/^[aeiou]/i.test(t.label) ? "An" : "A"} ${low(t)} appears at ${at ? `the ${low(at)}` : where(t)}.`;
   }, {ins:[IN, ...AT(), Object.assign(P("b","ref","At actor"), {opt:true, tip:"Wire in Get Player Character, or Self. The new actor then appears there and faces the same way, and X and Y are not used."}), Object.assign(P("turn","float","Rotation"), {opt:true, tip:"The way it faces, in degrees. 0 is right, 90 is down, 180 is left and 270 is up. Leave it empty to face the same way as its spawner."})], outs:[OUT, P("made","ref","New actor")], ops:{coin:"coin", medkit:"medkit", key:"key", enemy:"enemy", wall:"wall", door:"door", shot:"shot", exit:"exit"}, pre:"coin", plain:true, big:true, help:"spawn"}),
   /* ---- direction ---- */
   vel:act("Set Velocity", "Sends a projectile off in a direction, at a speed", (w, read, x) => {
@@ -871,7 +893,7 @@ const BLOCKS = {
   cool:{title:"Cooldown", does:"Lets a signal through, then makes the next one wait", kind:"cool", help:"cooldown", col:2, num:{def:1, min:.1, max:60, step:.1, pin:"n"}, ins:[IN, amount("float","Seconds")], outs:[P("go","exec","Ready"), P("no","exec","Not yet")]},
   glide:{title:"Move Actor To", does:"Slides the target to X and Y, then carries on", kind:"wait", help:"tween", col:2, num:{def:2, min:.1, max:60, step:.1, pin:"n"}, ins:[IN, target("object"), ...AT(), amount("float","Seconds")], outs:[OUT], keep:KEEP,
     go:(w, read, x) => {
-      const o = theObject(read, x.halt, "Move Actor To"), to = {}; setSpot(to, x.at("x"), x.at("y")); o.heldBy = null; o.kx = o.ky = 0;
+      const o = theObject(read, x.halt, "Move Actor To"), to = {}; setSpot(w, to, x.at("x"), x.at("y")); o.heldBy = null; o.kx = o.ky = 0;
       o.gl = {x0:o.x, y0:o.y, x:to.x, y:to.y, at:w.clock || 0, secs:x.secs}; return `The ${low(o)} sets off for ${where(to)}. It takes ${show(x.secs)} ${x.secs === 1 ? "second" : "seconds"}, and then the signal carries on.`;
     }},
   slow:act("Set Global Time Dilation", "How fast time runs. 1 is normal, 0.3 is slow motion", (w, read, x) => { w.rate = Math.max(.1, Math.min(3, x.num)); return w.rate === 1 ? "The game runs at its normal speed." : `The whole game now runs at ${show(w.rate)} times its normal speed.`; }, {num:{def:.3, min:.1, max:3, step:.1, pin:"n"}, ins:[IN, amount("float","Speed")], help:"slowmo"}),
@@ -940,10 +962,10 @@ const BLOCKS = {
     if (o.k !== "enemy" && !o.own) x.halt("t", `Set Movement Mode works on enemies, and on your own classes that have Character Movement. This is the ${o.label}.`);
     if (!x.opt) x.halt("", "Choose a behaviour from the menu on this node."); if (o.mind !== x.opt) { o.home = null; o.awake = false; } o.mind = x.opt; return `This ${low(o)} will now ${MINDS[x.opt]}.`;
   }, {ins:[IN, target("object")], ops:MINDS, plain:true, help:"state"}),
-  setpos:act("Set Actor Location", "Puts the target at X and Y", (w, read, x) => { const o = theObject(read, x.halt, "Set Actor Location"); setSpot(o, x.at("x"), x.at("y")); return `The ${low(o)} is now at ${where(o)}.`; }, {ins:[IN, target("object"), ...AT()], help:"position"}),
+  setpos:act("Set Actor Location", "Puts the target at X and Y", (w, read, x) => { const o = theObject(read, x.halt, "Set Actor Location"); setSpot(w, o, x.at("x"), x.at("y")); return `The ${low(o)} is now at ${where(o)}.`; }, {ins:[IN, target("object"), ...AT()], help:"position"}),
   enemyat:act("Spawn Enemy at Location", "Adds one with your own values", (w, read, x) => {
     if (crowded(w)) return "There are already 60 actors in the game, so nothing more was added.";
-    const v = Object.fromEntries(["x","y","size","speed","damage","hp"].map(k => [k, x.at(k)])), t = spawn(w, "enemy"); setSpot(t, v.x, v.y); t.size = sized(v.size); t.damage = v.damage; t.comps.Movement.speed = Math.max(0, Math.min(12, v.speed)); t.comps.Health.hp = t.top = v.hp;
+    const v = Object.fromEntries(["x","y","size","speed","damage","hp"].map(k => [k, x.at(k)])), t = spawn(w, "enemy"); setSpot(w, t, v.x, v.y); t.size = sized(v.size); t.damage = v.damage; t.comps.Movement.speed = Math.max(0, Math.min(12, v.speed)); t.comps.Health.hp = t.top = v.hp;
     x.out(t); w.spawned++; return `An enemy appears at ${where(t)}.`;
   }, {ins:[IN, ...AT(), beside("size","float","Size",2,.5,4,.5), beside("speed","float","Speed",2,0,12,.5), beside("damage","int","Damage",25,0,1000), beside("hp","int","HP",20,1,1000)], outs:[OUT, P("made", "ref", "New enemy")], big:true, help:"damage"}),
   remove:act("Destroy Actor", "Takes the target out of the game", (w, read, x) => {
@@ -1177,7 +1199,7 @@ function ruleLevel(ev, rule, cfg) {
   const named = n => n.kind !== "ask" ? n : Object.assign({}, n, {outs:n.outs.map((p, i) => Object.assign({}, p, {label:String(pinVal(n, "ab"[i], rule.ops)).slice(0, 18) || p.label}))});
   return {cols:4, gap:34, edit:true, key:ev, nodes:adapt(rule.nodes.map(n => n.b ? Object.assign({}, defOf(n.b, cfg), {id:n.id, x:n.x, y:n.y}) : Object.assign(event("ev", isFn(ev) ? (fnOf(cfg, ev) || {name:RULES.func}).name : evName(ev), 1, 1), {x:n.x, y:n.y, outs:evPins(ev, cfg), does:isFn(ev) ? startsOn(cfg, ev) : evIs(ev)}, isFn(ev) ? {help:"func", entry:!(fnOf(cfg, ev) || {}).ev} : {zone:{help:"trigger"}, shot:{help:"shot"}, ouch:{help:"shot"}, fire:{help:"shot"}, hit:{help:"shot"}, newroom:{help:"room"}, hear:{help:"noise"}, frame:{help:"tick"}}[(obEvent(ev) || {on:ev}).on])), rule.wires).map(named)};
 }
-const BOX = {x:[0, WIDE, 6], y:[0, DEEP, 4], w:[.5, WIDE, 3], d:[.5, DEEP, 2]};   // lowest, highest, and where a new one starts
+const BOX = {x:[0, MAX_COLS, 6], y:[0, MAX_ROWS, 4], w:[.5, MAX_COLS, 3], d:[.5, MAX_ROWS, 2]};   // lowest, highest, and where a new one starts
 function cleanBox(b) {
   if (!b || typeof b !== "object" || Array.isArray(b)) return null;
   const o = {}; Object.entries(BOX).forEach(([k, [lo, hi, def]]) => { const v = b[k]; o[k] = typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v * 10) / 10)) : def; });
@@ -1198,7 +1220,7 @@ function fixGame(g) {
   c.vars = (Array.isArray(c.vars) ? c.vars : []).filter(v => v && v.id && v.type in VAR_TYPES).slice(0, MAX_VARS);
   c.boxes = (Array.isArray(c.boxes) ? c.boxes : []).map(cleanBox).filter(Boolean).slice(0, MAX_BOXES);
   c.objs = cleanObs(c.objs); tidySounds(c); tidyArt(c);
-  c.rooms = (Array.isArray(c.rooms) ? c.rooms : []).filter(r => typeof r === "string").slice(0, MAX_ROOMS).map(r => cleanRoom(r, c.objs));
+  loadRooms(c, c);
   c.vars.forEach(v => { v.name = varName(c.vars, v.name || "", v); tidyVar(v); });
   c.funcs = cleanFuncs(c.funcs, c.objs); Object.keys(g.rules).forEach(k => { if (isFn(k) && k !== "func" && !fnOf(c, k) || /^ob\d/.test(k) && !obKeys(c).includes(k)) delete g.rules[k]; }); oldCalls(g, old);
   Object.keys(RULES).concat(obKeys(c), c.funcs.map(f => f.id)).forEach(k => {
@@ -1293,7 +1315,7 @@ function letPass(g, w, secs) {
 }
 /* The event that makes the player fire, tried on a fresh game. */
 const gunOf = g => ["fire", "action"].concat(busyRules(g)).find(ev => isUsed(g, ev) && (a => !a.err && a.w.fired > 0)(trial(g, ev, w => g.cfg.vars.forEach(v => { if (v.type === "int" && !v.start) w.vars[v.id] = 5; }))));
-const wayOut = (g, n) => { const w = makeWorld(g.cfg, n), e = w.things.find(t => t.k === "exit"); return !!e && flood(w, w.player)[cellOf(e)] < Infinity; };
+const wayOut = (g, n) => { const w = makeWorld(g.cfg, n), e = w.things.find(t => t.k === "exit"); return !!e && flood(w, w.player)[w.cellOf(e)] < Infinity; };
 const GOALS = [
   {title:"Collect each coin once", rule:"coin", text:"Coins already add 1 to the score, but they stay there and can be taken again and again. Make each one disappear.",
     hint:"Add Destroy Actor and wire it after Add to Score. It needs to know which coin, so wire Touched coin on the event into its Target actor.",
@@ -1844,8 +1866,8 @@ const fromKit = r => (kitPrints = kitPrints || new Set(Object.values(KITS).conca
 const CODE = "SP1-", LIMITS = {speed:[1, 10], hp:[1, 100], coins:[0, 15], enemies:[0, 8], medkits:[0, 4]};
 function packGame(g, by) {
   const {title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, rooms, objs, funcs} = g.cfg, rules = {};
-  ruleKeys(g.cfg).forEach(k => { const r = g.rules[k]; if (r.nodes.length > 1) rules[k] = {n:r.nodes.map(n => [n.id, n.b, n.x, n.y]), w:r.wires, o:r.ops}; });
-  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...(g.cfg.tune ? {tune:g.cfg.tune} : {}), ...Object.fromEntries(["mats", "wear", "meshes"].filter(k => g.cfg[k]).map(k => [k, g.cfg[k]]))}, rules}));
+  ruleKeys(g.cfg).forEach(k => { const r = g.rules[k]; if (r.nodes.length > 1 || r.comments?.length) rules[k] = {n:r.nodes.map(n => [n.id, n.b, n.x, n.y]), w:r.wires, o:r.ops, comments:r.comments, bends:r.bends}; });
+  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms, roomInfo:g.cfg.roomInfo} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...(g.cfg.tune ? {tune:g.cfg.tune} : {}), ...Object.fromEntries(["mats", "wear", "meshes"].filter(k => g.cfg[k]).map(k => [k, g.cfg[k]]))}, rules}));
   return CODE + btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function unpackGame(text) {
@@ -1867,7 +1889,7 @@ function cleanGame(o) {
   });
   c.boxes = (Array.isArray(from.boxes) ? from.boxes : []).slice(0, MAX_BOXES).map(cleanBox).filter(Boolean);
   c.objs = cleanObs((Array.isArray(from.objs) ? from.objs : []).slice(0, MAX_OBJS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null));
-  c.rooms = (Array.isArray(from.rooms) ? from.rooms : []).filter(r => typeof r === "string").slice(0, MAX_ROOMS).map(r => cleanRoom(r, c.objs));
+  loadRooms(c, from);
   c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); c.tune = from.tune; tidySounds(c); c.mats = from.mats; c.wear = from.wear; c.meshes = from.meshes; tidyArt(c);
   const fids = Object.create(null); if (Array.isArray(from.funcs)) c.funcs = [];
   (Array.isArray(from.funcs) ? from.funcs : []).slice(0, MAX_FUNCS + MAX_OBJS * MAX_OWN).forEach((f, i) => { if (!f || typeof f.id !== "string" || own(fids, f.id)) return; const n = cleanFunc({...f, id:f.id === "func" ? "func" : "fn" + (i + 1), name:words(f.name, 20), ins:Array.isArray(f.ins) ? f.ins.slice(0, 20).map(p => p && typeof p === "object" ? {...p, name:words(p.name, 20), val:typeof p.val === "string" ? words(p.val, 40) : p.val} : null) : null}, c.funcs, c.objs); if (n) { fids[f.id] = n.id; c.funcs.push(n); } });
@@ -1894,7 +1916,14 @@ function cleanGame(o) {
       if (typeof w !== "string") return; const [[a, p], [b, q]] = w.split(">").concat("", "").slice(0, 2).map(x => x.split(".")); if (!own(to, a) || !own(to, b) || a === b) return;
       const A = pin(to[a], p, "outs"), B = pin(to[b], q, "ins"); if (!A || !B || (A.type === "exec") !== (B.type === "exec")) return;
       const f = `${to[a]}.${p}`, t = `${to[b]}.${q}`, key = A.type === "exec" ? f : t; if (used.has(key)) return; used.add(key); r.wires.push(f + ">" + t);
+      const bend = src.bends?.[w];
+      if (Array.isArray(bend) && bend.length === 2 && bend.every(Number.isFinite)) (r.bends ||= {})[f+'>'+t] = bend.map(snapTo);
     });
+    if (Array.isArray(src.comments)) for (const c of src.comments.slice(0,24)) {
+      if (typeof c?.text !== 'string' || !Array.isArray(c.ids)) continue;
+      const ids = c.ids.slice(0,24).filter(id=>typeof id==='string' && own(to,id)).map(id=>to[id]);
+      if (ids.length) (r.comments ||= []).push({ids,text:words(c.text,100)});
+    }
   });
   oldCalls(g, noIns(from.funcs).filter(id => typeof id === "string" && own(fids, id)).map(id => fids[id]));
   g.next = Math.max(next, 50); g.tab = "set"; g.played = true; return {game:fixGame(g), by:words(o.by, 24).trim()};

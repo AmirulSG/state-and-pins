@@ -1,5 +1,7 @@
 # State & Pins
 
+**Studio update · 1 January 2027** — [Read the patch notes](CHANGELOG.md) for resizable rooms, graph editing shortcuts and the playtest debugger.
+
 **Learn the logic behind games by wiring nodes, watching them run, and building a small game of your own.**
 
 [Open State & Pins](https://amirulsg.github.io/state-and-pins/). It is free, with nothing to install and no sign-up.
@@ -29,6 +31,14 @@ Learners do not type code to begin with. They join nodes together, press Play, a
 ![My Game: the event that throws a disc when F is pressed](images/my-game.jpg)
 
 ## The My Game editor
+
+In an event graph, right-click empty space to search for a node. Drag a pin into empty space or right-click it to list matching connections. Keyboard users can select a pin and choose **Quick add**. Use the arrow keys and Enter to choose a result, or Escape to cancel. Adding a connected node counts as one edit. Alt-click a pin to remove its links. With focus in the graph, use Ctrl+F to find a placed node, Ctrl+Z to undo and Ctrl+Y to redo.
+
+Click **Main menu** three times quickly to reveal lecturer controls. Choose **Lesson plans → Room design challenge → Open My Game**. Three more quick clicks hide the controls. Anyone who knows the shortcut can use it.
+
+The first visit includes a short introduction to targets. In **Project → Level**, draw a room, name it and apply a width of 6–30 and depth of 6–24. Older layouts open at 12×8. Resize from the top-left corner; review the list of cropped items before confirming. Duplicate layout copies tiles only. Trigger boxes are separate, and events belong to the game. Use Open Level to move between rooms.
+
+Use **Inspect** to select a square, copy a tile, or play from an empty square. The arrow keys move between squares and Enter applies the current tool. Rectangle takes two corners. Fill replaces connected squares of the same type. Pause a playtest to review recent actions when available. Share resized games with this version of the editor; earlier releases assume a 12×8 layout.
 
 It uses the names and the layout of Unreal Engine 5, so that Unreal looks familiar when learners move on.
 
@@ -78,6 +88,7 @@ Plain HTML, CSS and JavaScript, with no libraries, no build step and no server. 
 | `lessons.js` | Lessons, films, test questions, bugs, engine projects and lesson plans |
 | `screens.js` | Saving, moving around, and most of the screens |
 | `my-game.js` | The My Game editor |
+| `graph-tools.js` | Graph selection, zoom, comments, validation, Details and debug preferences |
 | `making.js` | Making sounds, colours, models and animations for My Game |
 | `sound.js` | Every sound, loop and tune |
 | `play.js` | Drawing and playing the game, the tests and the summary |
