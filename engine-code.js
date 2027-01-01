@@ -450,6 +450,11 @@ function translate(g, ev) {
       if (seen.includes(id)) return emit("Back to " + n.title, pins, "// This wire goes back to an earlier node. Code would need a loop here.", d);
       if (rows.length > 60) return emit("And so on", pins, "// This event is long, so the rest is left out here.", d);
       seen = seen.concat(id);
+      if (b === 'sequence') {
+        emit('Sequence',pins.concat(n.outs.map(p=>['exec',p.label])), '// Run the connected paths in order.',d);
+        for (const p of n.outs) if (next[id+'.'+p.id]) walk(next[id+'.'+p.id],d,'From '+p.label,seen);
+        return;
+      }
       if (b === "branch") {
         const c = val(n, "c"), t = next[id + ".t"], f = next[id + ".f"], flip = !t && f; pins.push(["bool", "Condition: " + (c ? c.ue : "nothing wired in")]);
         emit("Branch", pins, `if (${!c ? none.cs : flip ? "!" + wrap(c) : c.cs})\n{`, d);

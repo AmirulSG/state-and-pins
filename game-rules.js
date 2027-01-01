@@ -114,7 +114,10 @@ function runner(L, wires, ops, st, emit) {
     if (++work.n > 3000) halt(n.id, "This event is trying to do thousands of things at once. Lower the number on a loop, or use fewer loops inside each other.");
     r.visited.push(n.id);
     const done = msg => { used.push(via); push(n.id, msg); };
-    if (n.kind === "branch") {
+    if (n.kind === 'sequence') {
+      done('Sequence starts its connected outputs from top to bottom.');
+      for (const p of n.outs) if (W.some(w=>w.f===n.id+'.'+p.id)) fire(n,p.id);
+    } else if (n.kind === "branch") {
       const v = read(n, "c"); r.vals[n.id] = v;
       done(`${n.title} got ${v}. The signal leaves through ${v ? "True" : "False"}.`);
       fire(n, v ? "t" : "f");
@@ -769,6 +772,7 @@ const KEEP = (w, r) => ({touched:w.touched, by:w.by, self:w.self, given:w.given,
 const MANY = {coin:"coins", enemy:"enemies", medkit:"medkits", key:"keys", door:"doors", wall:"walls", shot:"shots", exit:"exits", zone:"trigger boxes"};
 const KIND_OPS = {enemy:"enemy", coin:"coin", medkit:"medkit", key:"key", door:"door", wall:"wall", shot:"shot", exit:"exit", zone:"trigger box"};
 const BLOCKS = {
+  sequence:{title:'Sequence', does:'Runs Then 0, Then 1 and Then 2 in order. Empty outputs are skipped.', kind:'sequence', help:'exec', col:2, ins:[IN], outs:[0,1,2].map(i=>P('then'+i,'exec','Then '+i))},
   score:getter("Get Score", "int", "score", "The game's own score. No target needed."), left:getter("Get Coins Left", "int", "left", "How many coins are still in the game."), time:getter("Get Game Time in Seconds", "int", "time", "How long this game has been running."),
   player:getter("Get Player Character", "ref", "player", "A reference to the player."),
   self:Object.assign(getter("Self", "ref", "self", "The actor that this event is running on."), {help:"self"}),
@@ -998,7 +1002,7 @@ const BLOCKS = {
 /* The name of a sound, as the menus and messages show it. Learners can make up to six of their own. */
 const soundName = (cfg, k) => (soundsOf(cfg).find(s => s.id === k) || {name:SOUND_OPS[k] || k}).name;
 const PALETTE = [["Get: read a value", ["score","left","time","room","count","hp","getspeed","getdmg","getpos","dist"]], ["Set: change a value", ["points","setscore","health","hurt","sethp","clamp","speed"]],
-  ["Look around", ["see","within","trace","ahead","isa"]], ["Decide", ["branch","switch","cmp","logic","not","valid","inside","chance","choose","held"]], ["Time", ["wait","once","cool","glide","slow"]], ["Maths and text", ["math","round","keep","rand","join"]], ["Arrays and loops", ["all","rooms","each","repeat","len","item","pick","without","inlist","find"]], ["Functions", ["call"]],
+  ["Look around", ["see","within","trace","ahead","isa"]], ["Decide", ["branch","sequence","switch","cmp","logic","not","valid","inside","chance","choose","held"]], ["Time", ["wait","once","cool","glide","slow"]], ["Maths and text", ["math","round","keep","rand","join"]], ["Arrays and loops", ["all","rooms","each","repeat","len","item","pick","without","inlist","find"]], ["Functions", ["call"]],
   ["Actors and components", ["self","player","near","getob","getc","toggle","jump","push","remove","place","setpos","getrot","setrot","lookrot","size","setdmg","mind","face","attach","letgo","getown","setown"]], ["Shoot and spawn", ["shoot","spawnat","vel","enemyat","coin","enemy","medkit"]],
   ["Feedback", ["message","say","shake","tint","anim","animoff","burst","bar","light","cam"]], ["Sound and music", ["sound","soundat","pitched","looped","music","mix","noise"]], ["Story and saving", ["ask","keepnum","loadnum"]], ["Game", ["goroom","win","lose"]]];
 
