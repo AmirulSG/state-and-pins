@@ -3070,7 +3070,7 @@ const BLOCKS = {
   /* ---- mood ---- */
   burst:act("Spawn System at Location", "A short effect on the target", (w, read, x) => { const o = theObject(read, x.halt, "Spawn System at Location"); if (!x.opt) x.halt("", "Choose an effect from the menu on this node."); if (w.effects && w.effects.length < 8) w.effects.push({k:x.opt, x:o.x, y:o.y, z:o.z, size:o.size}); const name = BLOCKS.burst.ops[x.opt]; return `${name[0].toUpperCase() + name.slice(1)} on the ${low(o)}.`; },
     {ins:[IN, target("object")], ops:{boom:"explosion", sparks:"sparks", smoke:"smoke", hearts:"hearts", stars:"stars", confetti:"confetti"}, pre:"boom", plain:true, help:"mood"}),
-  music:act("Play Music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this node."); w.tune = x.opt === "off" ? null : x.opt; return w.tune === "mine" ? "Your own tune starts." : w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", chase:"chase", puzzle:"puzzle", off:"off"}, pre:"action", plain:true, help:"mood"}),
+  music:act("Play Music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this node."); w.tune = x.opt === "off" ? null : x.opt; w.tuneStep=0; return slotTune(w.cfg,w.tune) ? tuneLabel(w.cfg,w.tune)+" starts." : w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", chase:"chase", puzzle:"puzzle", off:"off"}, pre:"action", plain:true, help:"mood"}),
   mix:act("Adjust Music", "1 is normal for both", (w, read, x) => {
     if (x.opt !== "loud" && x.opt !== "fast") x.halt("", "Choose speed or volume from the menu on this node."); const v = x.opt === "loud" ? w.tuneLoud = Math.max(0, Math.min(1, x.num)) : w.tuneFast = Math.max(.5, Math.min(2, x.num)); return `The ${MIX_OPS[x.opt]} of the music is now ${show(v)}.${w.tune ? "" : " There is no music playing yet."}`;
   }, {num:{def:1.5, min:0, max:2, step:.1, pin:"n"}, ins:[IN, amount("float","Value")], ops:MIX_OPS, pre:"fast", plain:true, help:"mood"}),
@@ -3241,7 +3241,7 @@ const defOf = (b, from) => {
   if (SOUND_MENUS.includes(b) && soundsOf(from).length) return Object.assign({}, BLOCKS[b], {ops:Object.assign({}, BLOCKS[b].ops, Object.fromEntries(soundsOf(from).map(o => [o.id, o.name])))});
   if (b === "tint" && matsOf(from).length) { const {none, ...rest} = BLOCKS.tint.ops; return Object.assign({}, BLOCKS.tint, {ops:Object.assign(rest, Object.fromEntries(matsOf(from).map(m => [m.id, m.name])), {none})}); }
   if (b === "anim" && allAnims(from).length) return Object.assign({}, BLOCKS.anim, {ops:Object.fromEntries(allAnims(from).map(([k, a, o]) => [k, `${o.name}: ${a.name}`]))});
-  if (b === "music" && from && from.tune) return Object.assign({}, BLOCKS.music, {ops:Object.assign({mine:"my own tune"}, BLOCKS.music.ops)});
+  if (b === 'music' && from) return {...BLOCKS.music,ops:{...Object.fromEntries(tuneKeys.filter(key=>slotTune(from,key)).map(key=>[key,tuneLabel(from,key)])),...BLOCKS.music.ops}};
   if (BLOCKS[b]) return BLOCKS[b]; const v = ((from || {}).vars || []).find(x => x.id === id); return v ? varBlock(k, v) : null;
 };
 /* Changing the type keeps as much of the starting value as the new type can hold, the way an engine converts it. */
@@ -3335,10 +3335,14 @@ const inSteps = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ?
 const soundTitle = (had, want, self) => varName(Object.entries(SOUND_OPS).flat().map(name => ({name})).concat(had), String(want).trim() || "My sound", self);
 const cleanSounds = list => (Array.isArray(list) ? list : []).reduce((all, o) => !o || typeof o !== "object" || !/^sn[1-6]$/.test(o.id) || all.some(x => x.id === o.id) ? all
   : o.wave === "file" ? all.concat(cleanFile(o, all) || []) : all.concat({id:o.id, name:soundTitle(all, typeof o.name === "string" ? o.name : ""), wave:typeof o.wave === "string" && has(WAVES, o.wave) ? o.wave : "triangle", from:inSteps(o.from, 40, 4000, 600, 10), to:inSteps(o.to, 40, 4000, 200, 10), len:inSteps(o.len, .05, 1, .2, .05), times:inSteps(o.times, 1, 8, 1, 1)}), []);
+const tuneKeys = ['mine','mine2','mine3','mine4','mine5','mine6','mine7','mine8'];
+const tuneProp = key => 'tune'+key.slice(4);
+const slotTune = (cfg,key) => tuneKeys.includes(key) ? cfg[tuneProp(key)] : null;
+const tuneLabel = (cfg,key) => 'Slot '+(tuneKeys.indexOf(key)+1)+(slotTune(cfg,key)?.name ? ': '+slotTune(cfg,key).name : '');
 const cleanTune = t => !t || typeof t !== "object" || !Array.isArray(t.notes) ? null
-  : {bpm:inSteps(t.bpm, 60, 200, 110, 5), wave:typeof t.wave === "string" && has(WAVES, t.wave) && t.wave !== "n" ? t.wave : "triangle", notes:Array.from({length:16}, (_, i) => Number.isInteger(t.notes[i]) && t.notes[i] >= 0 && t.notes[i] < 8 ? t.notes[i] : null), bass:t.bass === true, beat:t.beat === true};
+  : {name:typeof t.name==='string'?t.name.trim().slice(0,32):'', bpm:inSteps(t.bpm, 60, 200, 110, 5), wave:typeof t.wave === "string" && has(WAVES, t.wave) && t.wave !== "n" ? t.wave : "triangle", notes:Array.from({length:Math.max(16,Math.min(128,Math.ceil(t.notes.length/16)*16))}, (_, i) => Number.isInteger(t.notes[i]) && t.notes[i] >= 0 && t.notes[i] < 8 ? t.notes[i] : null), bass:t.bass === true, beat:t.beat === true};
 /* Puts both right in a game's cfg, and leaves them out altogether if there are none. */
-function tidySounds(c) { const l = cleanSounds(c.sounds), t = cleanTune(c.tune); if (l.length) c.sounds = l; else delete c.sounds; if (t) c.tune = t; else delete c.tune; }
+function tidySounds(c) { for(const key of tuneKeys.slice(1)){const p=tuneProp(key), t=cleanTune(c[p]); if(t)c[p]=t;else delete c[p];} const l = cleanSounds(c.sounds), t = cleanTune(c.tune); if (l.length) c.sounds = l; else delete c.sounds; if (t) c.tune = t; else delete c.tune; }
 /* What starts an event or a function that a learner made, in a few words. */
 function startsOn(cfg, id) {
   const f = fnOf(cfg, id) || {}, all = [f.key && `when ${keyName(f.key)} is ${f.up ? "released" : "pressed"}`, f.on && `with ${evName(f.on)}`].filter(Boolean);
@@ -3375,7 +3379,7 @@ function fixGame(g) {
   c.funcs = cleanFuncs(c.funcs, c.objs); Object.keys(g.rules).forEach(k => { if (isFn(k) && k !== "func" && !fnOf(c, k) || /^ob\d/.test(k) && !obKeys(c).includes(k)) delete g.rules[k]; }); oldCalls(g, old);
   Object.keys(RULES).concat(obKeys(c), c.funcs.map(f => f.id)).forEach(k => {
     const r = g.rules[k] = g.rules[k] || d.rules[k] || blankRule(); r.nodes = r.nodes.filter(n => !n.b || defOf(n.b, c) && (n.b !== "self" || ownerOf(c, k)));
-    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^ob\da\d$/.test(r.ops[n.id]) && !animOf(c, r.ops[n.id]) || n.b === "tint" && /^m\d$/.test(r.ops[n.id]) && !matOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^sn\d$/.test(r.ops[n.id]) && !soundsOf(c).some(o => o.id === r.ops[n.id]) || n.b === "music" && r.ops[n.id] === "mine" && !c.tune) delete r.ops[n.id]; else if (/^(set|is):/.test(n.b)) { const v = c.vars.find(x => x.id === n.b.split(":")[1]); if (v && v.type === "enum" && r.ops[n.id] && !nameOf(v, r.ops[n.id])) delete r.ops[n.id]; } });   // a menu that still names an object or a sound which has gone
+    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^ob\da\d$/.test(r.ops[n.id]) && !animOf(c, r.ops[n.id]) || n.b === "tint" && /^m\d$/.test(r.ops[n.id]) && !matOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^sn\d$/.test(r.ops[n.id]) && !soundsOf(c).some(o => o.id === r.ops[n.id]) || n.b === "music" && tuneKeys.includes(r.ops[n.id]) && r.ops[n.id] !== "mine" && !slotTune(c,r.ops[n.id])) delete r.ops[n.id]; else if (/^(set|is):/.test(n.b)) { const v = c.vars.find(x => x.id === n.b.split(":")[1]); if (v && v.type === "enum" && r.ops[n.id] && !nameOf(v, r.ops[n.id])) delete r.ops[n.id]; } });   // a menu that still names an object or a sound which has gone
     const L = ruleLevel(k, r, c), real = ref => { const [a, b] = ref.split("."), n = L.nodes.find(x => x.id === a); return n && n.ins.concat(n.outs).some(p => p.id === b); };
     r.wires = r.wires.filter(w => w.split(">").every(real));
   });
@@ -4017,7 +4021,7 @@ const CODE = "SP1-", LIMITS = {speed:[1, 10], hp:[1, 100], coins:[0, 15], enemie
 function packGame(g, by) {
   const {title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, rooms, objs, funcs} = g.cfg, rules = {};
   ruleKeys(g.cfg).forEach(k => { const r = g.rules[k]; if (r.nodes.length > 1 || r.comments?.length) rules[k] = {n:r.nodes.map(n => [n.id, n.b, n.x, n.y]), w:r.wires, o:r.ops, comments:r.comments, bends:r.bends}; });
-  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms, roomInfo:g.cfg.roomInfo} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...(g.cfg.tune ? {tune:g.cfg.tune} : {}), ...Object.fromEntries(["mats", "wear", "meshes"].filter(k => g.cfg[k]).map(k => [k, g.cfg[k]]))}, rules}));
+  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms, roomInfo:g.cfg.roomInfo} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...Object.fromEntries(tuneKeys.filter(key=>slotTune(g.cfg,key)).map(key=>[tuneProp(key),slotTune(g.cfg,key)])), ...Object.fromEntries(["mats", "wear", "meshes"].filter(k => g.cfg[k]).map(k => [k, g.cfg[k]]))}, rules}));
   return CODE + btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function unpackGame(text) {
@@ -4040,7 +4044,7 @@ function cleanGame(o) {
   c.boxes = (Array.isArray(from.boxes) ? from.boxes : []).slice(0, MAX_BOXES).map(cleanBox).filter(Boolean);
   c.objs = cleanObs((Array.isArray(from.objs) ? from.objs : []).slice(0, MAX_OBJS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null));
   loadRooms(c, from);
-  c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); c.tune = from.tune; tidySounds(c); c.mats = from.mats; c.wear = from.wear; c.meshes = from.meshes; tidyArt(c);
+  c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); for(const key of tuneKeys)c[tuneProp(key)]=from[tuneProp(key)]; tidySounds(c); c.mats = from.mats; c.wear = from.wear; c.meshes = from.meshes; tidyArt(c);
   const fids = Object.create(null); if (Array.isArray(from.funcs)) c.funcs = [];
   (Array.isArray(from.funcs) ? from.funcs : []).slice(0, MAX_FUNCS + MAX_OBJS * MAX_OWN).forEach((f, i) => { if (!f || typeof f.id !== "string" || own(fids, f.id)) return; const n = cleanFunc({...f, id:f.id === "func" ? "func" : "fn" + (i + 1), name:words(f.name, 20), ins:Array.isArray(f.ins) ? f.ins.slice(0, 20).map(p => p && typeof p === "object" ? {...p, name:words(p.name, 20), val:typeof p.val === "string" ? words(p.val, 40) : p.val} : null) : null}, c.funcs, c.objs); if (n) { fids[f.id] = n.id; c.funcs.push(n); } });
   let next = 20; if (!Array.isArray(from.funcs)) fids.func = "func";
@@ -8020,10 +8024,11 @@ const SOUND_IDEAS = [["Zap","sawtooth",1800,300,.15,1],["Boing","sine",200,900,.
 const TUNE_IDEA = {bpm:110, wave:"triangle", notes:[0,null,2,null,4,null,2,null,3,null,5,4,null,2,0,null], bass:true, beat:true};
 const usesSound = (g, id) => ruleKeys(g.cfg).filter(k => g.rules[k].nodes.some(n => g.rules[k].ops[n.id] === id && (id === "mine" ? n.b === "music" : SOUND_MENUS.includes(n.b))));
 const fromHz = hz => Math.round(Math.log(hz / 40) / Math.log(100) * 100), toHz = v => Math.round(4 * 100 ** (v / 100)) * 10;   // the pitch sliders move in equal musical steps
+let editTuneKey = "mine";
 let tuneCell = [0, 0], listening = false;   // tuneCell: the square of the grid that the arrow keys are on
 const usedIn = (g, id, none) => { const u = usesSound(g, id); return `<p class="note vuse">${u.length ? "Used in: " + u.map(k => `<button class="link" data-vr="${k}">${esc(ruleName(g.cfg, k))}</button>`).join(" ") : none}</p>`; };
 function soundsHtml(g) {
-  const l = soundsOf(g.cfg), t = g.cfg.tune, opt = (list, v) => Object.entries(list).map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`).join("");
+  const l = soundsOf(g.cfg), t = slotTune(g.cfg,editTuneKey), opt = (list, v) => Object.entries(list).map(([k, n]) => `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`).join("");
   const slide = (o, k, label, lo, hi, step, v, say) => `<label>${label}<output>${say}</output><input type="range" data-sk="${k}" data-si="${o.id}" min="${lo}" max="${hi}" step="${step}" value="${v}"></label>`;
   return `<section class="snds" aria-labelledby="sndH"><h2 id="sndH">Your sounds</h2><p class="note">Make up to ${MAX_SOUNDS} sounds. Each one joins the menu on the Play Sound 2D nodes, in every event.</p><p class="varmsg" id="varMsg" role="status"></p>
     ${l.map(o => o.wave === "file" ? fileRow(g, o) : `<div class="srow" role="group" aria-label="${esc(o.name)}"><label>Name<input class="txt" type="text" maxlength="20" data-sk="name" data-si="${o.id}" value="${esc(o.name)}"></label>
@@ -8032,19 +8037,20 @@ function soundsHtml(g) {
       <div class="bar"><button class="btn main" data-sp="${o.id}" aria-label="Play ${esc(o.name)}">Play</button><button class="btn" data-sw="${o.id}" aria-label="Save ${esc(o.name)} as a WAV file">Save as WAV</button><button class="btn" data-sd="${o.id}" aria-label="Delete ${esc(o.name)}">Delete</button></div>${usedIn(g, o.id, "Not used yet. Add a Play Sound 2D node to an event, and choose it there.")}</div>`).join("")}
     <div class="bar"><button class="btn ${l.length ? "" : "main"}" id="sndAdd" ${l.length >= MAX_SOUNDS ? "disabled" : ""}>Add a sound</button>${l.length >= MAX_SOUNDS ? `<span class="note">${MAX_SOUNDS} is the limit.</span>` : `<span class="note">or try</span>${SOUND_IDEAS.map(([n], i) => l.some(o => o.name === n) ? "" : `<button class="btn idea" data-sn="${i}">${n}</button>`).join("")}`}</div>
     <div class="bar"><button class="btn" id="sndRec" ${l.length >= MAX_SOUNDS ? "disabled" : ""}>Record a sound</button><button class="btn" id="sndFile" ${l.length >= MAX_SOUNDS ? "disabled" : ""}>Use a sound file</button><input type="file" id="sndPick" accept="audio/*" hidden><span class="note" id="sndRoom">Up to ${FILE_MOST} seconds each. ${roomNote(g)}</span></div><p class="note">A recording stays in this browser. It only leaves if you share your game. Ask before you record somebody else, and only use sounds that you are allowed to use.</p>
-    <h2 id="tuneH">Your tune</h2><p class="note">A tune here is an Array of 16 numbers. When it reaches the end, it starts again. Play it in your game with the Play Music node.</p><p class="varmsg" id="tuneMsg" role="status"></p>
-    ${!t ? '<div class="bar"><button class="btn" id="tuneAdd">Make a tune</button></div>' : `<div class="tgrid" id="tgrid" role="group" aria-labelledby="tuneH"><span class="tl">Index</span>${t.notes.map((_, i) => `<span class="ti" data-tc="${i}">${i}</span>`).join("")}
+    <h2 id="tuneH">Your tune</h2><p class="note">Choose a slot. Play Music switches tunes during play. Adjust Music → Speed changes playback from 0.5× to 2×.</p><p class="varmsg" id="tuneMsg" role="status"></p>
+    <label>Tune slot <select class="txt" id="tuneSlot">${tuneKeys.map(k=>`<option value="${k}" ${k===editTuneKey?'selected':''}>${esc(tuneLabel(g.cfg,k))}${slotTune(g.cfg,k)?'':' (empty)'}</option>`).join('')}</select></label>
+    ${!t ? '<div class="bar"><button class="btn" id="tuneAdd">Create tune</button></div>' : `<div class="bar"><label>Name <input id="tuneName" class="txt" maxlength="32" value="${esc(t.name || '')}"></label><label>Loop length <select id="tuneLength" class="txt">${Array.from({length:8},(_,i)=>(i+1)*16).map(n=>`<option ${n===t.notes.length?'selected':''} value="${n}">${n} steps</option>`).join('')}</select></label></div><div style="overflow-x:auto"><div class="tgrid" style="grid-template-columns: auto repeat(${t.notes.length},minmax(24px,1fr))" id="tgrid" role="group" aria-labelledby="tuneH"><span class="tl">Index</span>${t.notes.map((_, i) => `<span class="ti" data-tc="${i}">${i}</span>`).join("")}
       ${NOTES.map((_, k) => 7 - k).map(r => `<span class="tl">${NOTES[r]}</span>${t.notes.map((n, i) => `<button data-tn="${r},${i}" data-tc="${i}" class="${i % 4 ? "" : "b"}" aria-pressed="${n === r}" aria-label="Index ${i}, ${NOTES[r]}" tabindex="${tuneCell[0] === r && tuneCell[1] === i ? 0 : -1}"></button>`).join("")}`).join("")}
-      <span class="tl">Value</span>${t.notes.map((n, i) => `<b class="tv" data-tc="${i}" data-tv="${i}">${n == null ? "\u2013" : n}</b>`).join("")}</div>
+      <span class="tl">Value</span>${t.notes.map((n, i) => `<b class="tv" data-tc="${i}" data-tv="${i}">${n == null ? "\u2013" : n}</b>`).join("")}</div></div>
       <p class="note" id="tuneNow">Select a square to put a note there. Arrow keys move around the grid. A dash is a rest.</p>
       <div class="srow"><label class="two2">Speed<output>${t.bpm} beats a minute</output><input type="range" id="tuneBpm" min="60" max="200" step="5" value="${t.bpm}"></label><label>Kind of sound<select class="txt" id="tuneWave">${opt(Object.fromEntries(Object.entries(WAVES).filter(([k]) => k !== "n")), t.wave)}</select></label>
       <label class="ck"><input type="checkbox" id="tuneBass" ${t.bass ? "checked" : ""}>Bass</label><label class="ck"><input type="checkbox" id="tuneBeat" ${t.beat ? "checked" : ""}>Drums</label>
-      <div class="bar"><button class="btn main" id="tunePlay">Play</button><button class="btn" id="tuneClear">Clear the notes</button><button class="btn" id="tuneWav">Save as WAV</button><button class="btn" id="tuneDel">Delete the tune</button></div>${usedIn(g, "mine", "Not used yet. Add a Play Music node to Event BeginPlay, and choose \u201cmy own tune\u201d.")}</div>
-      <details class="vcode" ${S.tuneCode ? "open" : ""}><summary>See this tune in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5</div><div>Unity C#</div></div><div class="pair"><div class="bp"><b>Set Timer by Event</b><div class="t-float">${glyph("float")}<span style="color:var(--ink)">Time: <span id="tuneSec"></span></span></div><b>Get (a copy), from Notes</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Index: Step % 16</span></div><b>Branch: is Note at least 0?</b><div>True: Play Sound 2D, with the sound for that note</div><b>Set Step</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Step + 1</span></div></div><pre><code id="tuneCs"></code></pre></div></details>`}
+      <div class="bar"><button class="btn main" id="tunePlay">Play</button><button class="btn" id="tuneClear">Clear the notes</button><button class="btn" id="tuneWav">Save as WAV</button><button class="btn" id="tuneDel">Delete the tune</button></div>${usedIn(g, editTuneKey, "Not used yet. Add a Play Music node to Event BeginPlay, and choose this slot.")}</div>
+      <details class="vcode" ${S.tuneCode ? "open" : ""}><summary>See this tune in Unity and Unreal</summary><div class="pair head"><div>Unreal Engine 5</div><div>Unity C#</div></div><div class="pair"><div class="bp"><b>Set Timer by Event</b><div class="t-float">${glyph("float")}<span style="color:var(--ink)">Time: <span id="tuneSec"></span></span></div><b>Get (a copy), from Notes</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Index: Step % ${t.notes.length}</span></div><b>Branch: is Note at least 0?</b><div>True: Play Sound 2D, with the sound for that note</div><b>Set Step</b><div class="t-int">${glyph("int")}<span style="color:var(--ink)">Step + 1</span></div></div><pre><code id="tuneCs"></code></pre></div></details>`}
     <p class="note">A WAV file works in both engines. In Unreal, drag it into the Content Browser. In Unity, drag it into the Assets folder.</p></section><div class="bar"><button class="btn" id="undo">Undo</button></div>`;
 }
-const tuneSecs = t => Math.round(15 / t.bpm * 1000) / 1000;
-const tuneCs = t => `public AudioClip[] sounds;   // one for each note\npublic AudioSource speaker;\n// \u22121 is a rest\nint[] notes = { ${t.notes.map(n => n == null ? -1 : n).join(", ")} };\nint step = 0;\nvoid Start()\n{\n    InvokeRepeating("PlayStep", 0f, ${tuneSecs(t)}f);\n}\nvoid PlayStep()\n{\n    int note = notes[step % 16];\n    if (note >= 0)\n        speaker.PlayOneShot(sounds[note]);\n    step++;\n}`;
+const tuneSecs = t => Math.round(t.notes.length * 60 / t.bpm * 1000) / 1000;
+const tuneCs = t => `public AudioClip[] sounds;   // one for each note\npublic AudioSource speaker;\n// \u22121 is a rest\nint[] notes = { ${t.notes.map(n => n == null ? -1 : n).join(", ")} };\nint step = 0;\nvoid Start()\n{\n    InvokeRepeating("PlayStep", 0f, ${tuneSecs(t)}f);\n}\nvoid PlayStep()\n{\n    int note = notes[step % notes.Length];\n    if (note >= 0)\n        speaker.PlayOneShot(sounds[note]);\n    step++;\n}`;
 function bindSounds(g) {
   const get = id => soundsOf(g.cfg).find(o => o.id === id), tell = (a, b, at) => $(at || "#varMsg").innerHTML = `<b>${esc(a)}</b> ${esc(b || "")}`, silent = at => S.mute && (tell("Sound is switched off.", "Select Sound at the top of the page to hear it.", at), true), T_MSG = "#tuneMsg";
   const done = (focus, a, b, at) => { edited(); renderRule(); const f = focus && $(focus); if (f) f.focus({preventScroll:true}); if (a) tell(a, b, at); };
@@ -8070,30 +8076,34 @@ function bindSounds(g) {
     done("#sndAdd", `${o.name} is deleted.`, u.length ? `Choose another sound in: ${u.map(k => ruleName(g.cfg, k)).join(", ")}. Or select Undo to bring it back.` : "Select Undo to bring it back.");
   });
   $$("[data-sw]").forEach(b => b.onclick = () => { const o = get(b.dataset.sw); saveWav(o.name, (o.wave === "file" ? fileSecs(o) : (o.len + .04) * o.times) + .15, ctx => ring(ctx, ctx.destination, ownLayers(o), .01, 1, 1)).then(ok => tell(ok ? `${o.name}.wav is saved.` : "The file could not be made.", ok ? "Look in your Downloads folder." : "This browser does not allow it.")); });
-  if ($("#tuneAdd")) $("#tuneAdd").onclick = () => { g.cfg.tune = clone(TUNE_IDEA); done("#tunePlay", "Here is a tune to start from.", "Play it, then change some notes.", T_MSG); };
-  if (!g.cfg.tune) return;
-  const t = g.cfg.tune, grid = $("#tgrid"), code = () => { $("#tuneSec").textContent = tuneSecs(t); $("#tuneCs").textContent = tuneCs(t); }; code();
+  const prop=tuneProp(editTuneKey);
+  $('#tuneSlot').onchange=e=>{listening=false;if(tuneOn)quietAll(); editTuneKey=e.target.value;tuneCell=[0,0];renderRule();$('#tuneSlot').focus();};
+  if ($("#tuneAdd")) $("#tuneAdd").onclick = () => { g.cfg[prop] = cleanTune({notes:Array(16).fill(null)}); done("#tunePlay", "Your slot is ready.", "Select squares to add notes.", T_MSG); };
+  if (!g.cfg[prop]) return;
+  const t = g.cfg[prop], grid = $("#tgrid"), code = () => { $("#tuneSec").textContent = tuneSecs(t); $("#tuneCs").textContent = tuneCs(t); }; code();
+  $('#tuneName').onchange=e=>{t.name=e.target.value.trim().slice(0,32); done('#tuneName');};
+  $('#tuneLength').onchange=e=>{const n=+e.target.value;if(n<t.notes.length && t.notes.slice(n).some(v=>v!=null) && !confirm('Remove notes beyond step '+n+'? Undo can restore them.')){e.target.value=t.notes.length;return;}stop();t.notes=Array.from({length:n},(_,i)=>t.notes[i]??null);tuneCell[1]=Math.min(n-1,tuneCell[1]);done('#tuneLength');};
   const drawNotes = i => { $$(`button[data-tc="${i}"]`, grid).forEach(b => b.setAttribute("aria-pressed", t.notes[i] === +b.dataset.tn.split(",")[0])); $(`[data-tv="${i}"]`, grid).textContent = t.notes[i] == null ? "\u2013" : t.notes[i]; };
   const stop = () => { listening = false; if (tuneOn) quietAll(); if ($("#tunePlay")) $("#tunePlay").textContent = "Play"; $$(".now", grid).forEach(x => x.classList.remove("now")); };
   $$("[data-tn]", grid).forEach(b => {
     const [r, i] = b.dataset.tn.split(",").map(Number);
     b.onclick = () => { t.notes[i] = t.notes[i] === r ? null : r; edited(); drawNotes(i); code(); move(r, i); if (!listening && t.notes[i] != null) { const f = 110 * 2 ** ((SCALE[r] + 15) / 12), ctx = speakers(); if (ctx) ring(ctx, desk, [[t.wave, f, f, 0, .25, .2]], ctx.currentTime + .004, 1, 1); } };
-    b.onkeydown = e => { const d = {ArrowUp:[1, 0], ArrowDown:[-1, 0], ArrowLeft:[0, -1], ArrowRight:[0, 1], Home:[0, -16], End:[0, 16]}[e.key]; if (!d) return; e.preventDefault(); move(Math.max(0, Math.min(7, r + d[0])), Math.max(0, Math.min(15, i + d[1])), true); };
+    b.onkeydown = e => { const d = {ArrowUp:[1, 0], ArrowDown:[-1, 0], ArrowLeft:[0, -1], ArrowRight:[0, 1], Home:[0, -t.notes.length], End:[0, t.notes.length]}[e.key]; if (!d) return; e.preventDefault(); move(Math.max(0, Math.min(7, r + d[0])), Math.max(0, Math.min(t.notes.length-1, i + d[1])), true); };
   });
   const move = (r, i, focus) => { const a = $('[data-tn][tabindex="0"]', grid), b = $(`[data-tn="${r},${i}"]`, grid); if (a) a.tabIndex = -1; b.tabIndex = 0; tuneCell = [r, i]; if (focus) b.focus(); };
   $("#tunePlay").onclick = () => {
     if (listening) { stop(); $("#tuneNow").textContent = "Stopped."; return; } if (silent(T_MSG)) return; $(T_MSG).textContent = ""; listening = true; $("#tunePlay").textContent = "Stop"; let at = -1;
     const go = () => {
       if (!listening) return; if (!grid.isConnected || S.mute || playing) return stop(); playTune("mine", 1, .9, t); const now = audio ? tuneStep - Math.ceil((tuneAt - audio.currentTime) / (15 / t.bpm)) : 0;
-      if (now >= 0 && now !== at) { at = now; const i = at % 16, n = t.notes[i]; $$(".now", grid).forEach(x => x.classList.remove("now")); $$(`[data-tc="${i}"]`, grid).forEach(x => x.classList.add("now")); $("#tuneNow").textContent = `Step ${at}. ${at} % 16 is ${i}, so it plays index ${i}: ${n == null ? "a rest" : `${n}, which is ${NOTES[n]}`}.`; }
+      if (now >= 0 && now !== at) { at = now; const i = at % t.notes.length, n = t.notes[i]; $$(".now", grid).forEach(x => x.classList.remove("now")); $$(`[data-tc="${i}"]`, grid).forEach(x => x.classList.add("now")); $("#tuneNow").textContent = `Step ${at}. ${at} % ${t.notes.length} is ${i}, so it plays index ${i}: ${n == null ? "a rest" : `${n}, which is ${NOTES[n]}`}.`; }
       requestAnimationFrame(go);
     }; tuneOn = null; go();
   };
   $("#tuneBpm").oninput = e => { $("output", e.target.parentNode).textContent = e.target.value + " beats a minute"; }; $("#tuneBpm").onchange = e => { t.bpm = +e.target.value; edited(); code(); };
   $("#tuneWave").onchange = e => { t.wave = e.target.value; edited(); }; $("#tuneBass").onchange = e => { t.bass = e.target.checked; edited(); }; $("#tuneBeat").onchange = e => { t.beat = e.target.checked; edited(); };
   $("#tuneClear").onclick = () => { t.notes.fill(null); edited(); t.notes.forEach((_, i) => drawNotes(i)); code(); tell("The notes are cleared.", "Select Undo to bring them back.", T_MSG); };
-  $("#tuneDel").onclick = () => { const u = usesSound(g, "mine"); delete g.cfg.tune; Object.values(g.rules).forEach(r => r.nodes.forEach(n => { if (n.b === "music" && r.ops[n.id] === "mine") delete r.ops[n.id]; })); done("#tuneAdd", "The tune is deleted.", u.length ? `Choose other music in: ${u.map(k => ruleName(g.cfg, k)).join(", ")}. Or select Undo to bring it back.` : "Select Undo to bring it back.", T_MSG); };
-  $("#tuneWav").onclick = () => { const len = 15 / t.bpm; saveWav(g.cfg.title + " tune", len * 32, ctx => { for (let i = 0; i < 32; i++) tuneNotes(ctx, ctx.destination, ownTune(t), i, .002 + i * len, len, 1); }).then(ok => tell(ok ? "The tune is saved as a WAV file." : "The file could not be made.", ok ? "It is in your Downloads folder, and it loops." : "This browser does not allow it.", T_MSG)); };
+  $("#tuneDel").onclick = () => { const u = usesSound(g, editTuneKey); stop(); delete g.cfg[prop]; Object.values(g.rules).forEach(r => r.nodes.forEach(n => { if (n.b === "music" && r.ops[n.id] === editTuneKey) delete r.ops[n.id]; })); done("#tuneAdd", "The tune is deleted.", u.length ? `Choose other music in: ${u.map(k => ruleName(g.cfg, k)).join(", ")}. Or select Undo to bring it back.` : "Select Undo to bring it back.", T_MSG); };
+  $("#tuneWav").onclick = () => { const len = t.notes.length * 60 / t.bpm; saveWav(g.cfg.title + " tune", len * t.notes.length * 2, ctx => { for (let i = 0; i < t.notes.length * 2; i++) tuneNotes(ctx, ctx.destination, ownTune(t), i, .002 + i * len, len, 1); }).then(ok => tell(ok ? "The tune is saved as a WAV file." : "The file could not be made.", ok ? "It is in your Downloads folder, and it loops." : "This browser does not allow it.", T_MSG)); };
   const c = $(".snds .vcode"); if (c) c.ontoggle = () => { S.tuneCode = c.open; save(); };
 }
 /* Works a sound out without playing it, and saves it as a 16-bit WAV file. write(ctx) puts the sound in. */
@@ -9147,7 +9157,7 @@ const SCALE = [0,2,4,7,9,12,14,16], NOTES = ["C","D","E","G","A","high C","high 
 let tuneOn = null, tuneAt = 0, tuneStep = 0;
 /* Call it on every frame. It writes the next notes a moment before they are due. rate and loud belong to the game. own is the learner's tune, for the name "mine". */
 function playTune(name, rate, loud = 1, own) {
-  const t = name === "mine" ? own && ownTune(own) : has(TUNES, name || "") ? TUNES[name] : null; if (S.mute || !t) { tuneOn = null; return; } const ctx = speakers(); if (!ctx) return;
+  const t = tuneKeys.includes(name) ? own && ownTune(own) : has(TUNES, name || "") ? TUNES[name] : null; if (S.mute || !t) { tuneOn = null; return; } const ctx = speakers(); if (!ctx) return;
   try {
     if (tuneOn !== name) { tuneOn = name; tuneStep = 0; tuneAt = ctx.currentTime + .06; } const len = 15 / t.bpm / Math.max(.3, rate || 1); if (tuneAt < ctx.currentTime) tuneAt = ctx.currentTime + .03;
     for (; tuneAt < ctx.currentTime + .16; tuneAt += len, tuneStep++) if (loud > .01) tuneNotes(ctx, desk, t, tuneStep, tuneAt, len, loud);
@@ -9641,7 +9651,7 @@ function frame(t) {
   const dt = Math.min(.25, Math.max(0, (t - last) / 1000)); stepFx(dt); last = t;
   for (let d = dt * world.rate; d > 1e-6 && playing && !paused && !world.asking; d -= .05) gameTick(Math.min(.05, d));
   if (paused) return quietAll();
-  if (playing) { playTune(world.tune, world.rate * world.tuneFast, world.tuneLoud, G().cfg.tune); playLoops(world); } drawGame(); drawHud();
+  if (playing) { playTune(world.tune, world.rate * world.tuneFast, world.tuneLoud, slotTune(G().cfg,world.tune)); playLoops(world); } drawGame(); drawHud();
   if (playing) requestAnimationFrame(frame);
 }
 const asksKey = k => Object.values(G().rules).some(r => r.nodes.some(n => n.b === "held" && r.ops[n.id] === k));   // a key that some Is a key held? block wants to know about

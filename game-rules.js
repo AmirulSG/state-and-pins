@@ -934,7 +934,7 @@ const BLOCKS = {
   /* ---- mood ---- */
   burst:act("Spawn System at Location", "A short effect on the target", (w, read, x) => { const o = theObject(read, x.halt, "Spawn System at Location"); if (!x.opt) x.halt("", "Choose an effect from the menu on this node."); if (w.effects && w.effects.length < 8) w.effects.push({k:x.opt, x:o.x, y:o.y, z:o.z, size:o.size}); const name = BLOCKS.burst.ops[x.opt]; return `${name[0].toUpperCase() + name.slice(1)} on the ${low(o)}.`; },
     {ins:[IN, target("object")], ops:{boom:"explosion", sparks:"sparks", smoke:"smoke", hearts:"hearts", stars:"stars", confetti:"confetti"}, pre:"boom", plain:true, help:"mood"}),
-  music:act("Play Music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this node."); w.tune = x.opt === "off" ? null : x.opt; return w.tune === "mine" ? "Your own tune starts." : w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", chase:"chase", puzzle:"puzzle", off:"off"}, pre:"action", plain:true, help:"mood"}),
+  music:act("Play Music", "Keeps playing until you change it", (w, read, x) => { if (!x.opt) x.halt("", "Choose some music from the menu on this node."); w.tune = x.opt === "off" ? null : x.opt; w.tuneStep=0; return slotTune(w.cfg,w.tune) ? tuneLabel(w.cfg,w.tune)+" starts." : w.tune ? `The ${BLOCKS.music.ops[x.opt]} music starts.` : "The music stops."; }, {ins:[IN], ops:{calm:"calm", action:"action", spooky:"spooky", boss:"boss fight", chase:"chase", puzzle:"puzzle", off:"off"}, pre:"action", plain:true, help:"mood"}),
   mix:act("Adjust Music", "1 is normal for both", (w, read, x) => {
     if (x.opt !== "loud" && x.opt !== "fast") x.halt("", "Choose speed or volume from the menu on this node."); const v = x.opt === "loud" ? w.tuneLoud = Math.max(0, Math.min(1, x.num)) : w.tuneFast = Math.max(.5, Math.min(2, x.num)); return `The ${MIX_OPS[x.opt]} of the music is now ${show(v)}.${w.tune ? "" : " There is no music playing yet."}`;
   }, {num:{def:1.5, min:0, max:2, step:.1, pin:"n"}, ins:[IN, amount("float","Value")], ops:MIX_OPS, pre:"fast", plain:true, help:"mood"}),
@@ -1105,7 +1105,7 @@ const defOf = (b, from) => {
   if (SOUND_MENUS.includes(b) && soundsOf(from).length) return Object.assign({}, BLOCKS[b], {ops:Object.assign({}, BLOCKS[b].ops, Object.fromEntries(soundsOf(from).map(o => [o.id, o.name])))});
   if (b === "tint" && matsOf(from).length) { const {none, ...rest} = BLOCKS.tint.ops; return Object.assign({}, BLOCKS.tint, {ops:Object.assign(rest, Object.fromEntries(matsOf(from).map(m => [m.id, m.name])), {none})}); }
   if (b === "anim" && allAnims(from).length) return Object.assign({}, BLOCKS.anim, {ops:Object.fromEntries(allAnims(from).map(([k, a, o]) => [k, `${o.name}: ${a.name}`]))});
-  if (b === "music" && from && from.tune) return Object.assign({}, BLOCKS.music, {ops:Object.assign({mine:"my own tune"}, BLOCKS.music.ops)});
+  if (b === 'music' && from) return {...BLOCKS.music,ops:{...Object.fromEntries(tuneKeys.filter(key=>slotTune(from,key)).map(key=>[key,tuneLabel(from,key)])),...BLOCKS.music.ops}};
   if (BLOCKS[b]) return BLOCKS[b]; const v = ((from || {}).vars || []).find(x => x.id === id); return v ? varBlock(k, v) : null;
 };
 /* Changing the type keeps as much of the starting value as the new type can hold, the way an engine converts it. */
@@ -1199,10 +1199,14 @@ const inSteps = (v, lo, hi, def, step) => typeof v === "number" && isFinite(v) ?
 const soundTitle = (had, want, self) => varName(Object.entries(SOUND_OPS).flat().map(name => ({name})).concat(had), String(want).trim() || "My sound", self);
 const cleanSounds = list => (Array.isArray(list) ? list : []).reduce((all, o) => !o || typeof o !== "object" || !/^sn[1-6]$/.test(o.id) || all.some(x => x.id === o.id) ? all
   : o.wave === "file" ? all.concat(cleanFile(o, all) || []) : all.concat({id:o.id, name:soundTitle(all, typeof o.name === "string" ? o.name : ""), wave:typeof o.wave === "string" && has(WAVES, o.wave) ? o.wave : "triangle", from:inSteps(o.from, 40, 4000, 600, 10), to:inSteps(o.to, 40, 4000, 200, 10), len:inSteps(o.len, .05, 1, .2, .05), times:inSteps(o.times, 1, 8, 1, 1)}), []);
+const tuneKeys = ['mine','mine2','mine3','mine4','mine5','mine6','mine7','mine8'];
+const tuneProp = key => 'tune'+key.slice(4);
+const slotTune = (cfg,key) => tuneKeys.includes(key) ? cfg[tuneProp(key)] : null;
+const tuneLabel = (cfg,key) => 'Slot '+(tuneKeys.indexOf(key)+1)+(slotTune(cfg,key)?.name ? ': '+slotTune(cfg,key).name : '');
 const cleanTune = t => !t || typeof t !== "object" || !Array.isArray(t.notes) ? null
-  : {bpm:inSteps(t.bpm, 60, 200, 110, 5), wave:typeof t.wave === "string" && has(WAVES, t.wave) && t.wave !== "n" ? t.wave : "triangle", notes:Array.from({length:16}, (_, i) => Number.isInteger(t.notes[i]) && t.notes[i] >= 0 && t.notes[i] < 8 ? t.notes[i] : null), bass:t.bass === true, beat:t.beat === true};
+  : {name:typeof t.name==='string'?t.name.trim().slice(0,32):'', bpm:inSteps(t.bpm, 60, 200, 110, 5), wave:typeof t.wave === "string" && has(WAVES, t.wave) && t.wave !== "n" ? t.wave : "triangle", notes:Array.from({length:Math.max(16,Math.min(128,Math.ceil(t.notes.length/16)*16))}, (_, i) => Number.isInteger(t.notes[i]) && t.notes[i] >= 0 && t.notes[i] < 8 ? t.notes[i] : null), bass:t.bass === true, beat:t.beat === true};
 /* Puts both right in a game's cfg, and leaves them out altogether if there are none. */
-function tidySounds(c) { const l = cleanSounds(c.sounds), t = cleanTune(c.tune); if (l.length) c.sounds = l; else delete c.sounds; if (t) c.tune = t; else delete c.tune; }
+function tidySounds(c) { for(const key of tuneKeys.slice(1)){const p=tuneProp(key), t=cleanTune(c[p]); if(t)c[p]=t;else delete c[p];} const l = cleanSounds(c.sounds), t = cleanTune(c.tune); if (l.length) c.sounds = l; else delete c.sounds; if (t) c.tune = t; else delete c.tune; }
 /* What starts an event or a function that a learner made, in a few words. */
 function startsOn(cfg, id) {
   const f = fnOf(cfg, id) || {}, all = [f.key && `when ${keyName(f.key)} is ${f.up ? "released" : "pressed"}`, f.on && `with ${evName(f.on)}`].filter(Boolean);
@@ -1239,7 +1243,7 @@ function fixGame(g) {
   c.funcs = cleanFuncs(c.funcs, c.objs); Object.keys(g.rules).forEach(k => { if (isFn(k) && k !== "func" && !fnOf(c, k) || /^ob\d/.test(k) && !obKeys(c).includes(k)) delete g.rules[k]; }); oldCalls(g, old);
   Object.keys(RULES).concat(obKeys(c), c.funcs.map(f => f.id)).forEach(k => {
     const r = g.rules[k] = g.rules[k] || d.rules[k] || blankRule(); r.nodes = r.nodes.filter(n => !n.b || defOf(n.b, c) && (n.b !== "self" || ownerOf(c, k)));
-    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^ob\da\d$/.test(r.ops[n.id]) && !animOf(c, r.ops[n.id]) || n.b === "tint" && /^m\d$/.test(r.ops[n.id]) && !matOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^sn\d$/.test(r.ops[n.id]) && !soundsOf(c).some(o => o.id === r.ops[n.id]) || n.b === "music" && r.ops[n.id] === "mine" && !c.tune) delete r.ops[n.id]; else if (/^(set|is):/.test(n.b)) { const v = c.vars.find(x => x.id === n.b.split(":")[1]); if (v && v.type === "enum" && r.ops[n.id] && !nameOf(v, r.ops[n.id])) delete r.ops[n.id]; } });   // a menu that still names an object or a sound which has gone
+    if (r.ops) r.nodes.forEach(n => { if (isOb(r.ops[n.id]) && !objOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^ob\da\d$/.test(r.ops[n.id]) && !animOf(c, r.ops[n.id]) || n.b === "tint" && /^m\d$/.test(r.ops[n.id]) && !matOf(c, r.ops[n.id])) delete r.ops[n.id]; else if (/^sn\d$/.test(r.ops[n.id]) && !soundsOf(c).some(o => o.id === r.ops[n.id]) || n.b === "music" && tuneKeys.includes(r.ops[n.id]) && r.ops[n.id] !== "mine" && !slotTune(c,r.ops[n.id])) delete r.ops[n.id]; else if (/^(set|is):/.test(n.b)) { const v = c.vars.find(x => x.id === n.b.split(":")[1]); if (v && v.type === "enum" && r.ops[n.id] && !nameOf(v, r.ops[n.id])) delete r.ops[n.id]; } });   // a menu that still names an object or a sound which has gone
     const L = ruleLevel(k, r, c), real = ref => { const [a, b] = ref.split("."), n = L.nodes.find(x => x.id === a); return n && n.ins.concat(n.outs).some(p => p.id === b); };
     r.wires = r.wires.filter(w => w.split(">").every(real));
   });
@@ -1881,7 +1885,7 @@ const CODE = "SP1-", LIMITS = {speed:[1, 10], hp:[1, 100], coins:[0, 15], enemie
 function packGame(g, by) {
   const {title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, rooms, objs, funcs} = g.cfg, rules = {};
   ruleKeys(g.cfg).forEach(k => { const r = g.rules[k]; if (r.nodes.length > 1 || r.comments?.length) rules[k] = {n:r.nodes.map(n => [n.id, n.b, n.x, n.y]), w:r.wires, o:r.ops, comments:r.comments, bends:r.bends}; });
-  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms, roomInfo:g.cfg.roomInfo} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...(g.cfg.tune ? {tune:g.cfg.tune} : {}), ...Object.fromEntries(["mats", "wear", "meshes"].filter(k => g.cfg[k]).map(k => [k, g.cfg[k]]))}, rules}));
+  const bytes = new TextEncoder().encode(JSON.stringify({by:by || "", cfg:{title, speed, hp, coins, enemies, medkits, chase, look, view, vars, boxes, ...(rooms.length ? {rooms, roomInfo:g.cfg.roomInfo} : {}), ...(objsOf(g.cfg).length ? {objs} : {}), ...(JSON.stringify(funcs) === JSON.stringify(cleanFuncs()) ? {} : {funcs}), ...(soundsOf(g.cfg).length ? {sounds:g.cfg.sounds} : {}), ...Object.fromEntries(tuneKeys.filter(key=>slotTune(g.cfg,key)).map(key=>[tuneProp(key),slotTune(g.cfg,key)])), ...Object.fromEntries(["mats", "wear", "meshes"].filter(k => g.cfg[k]).map(k => [k, g.cfg[k]]))}, rules}));
   return CODE + btoa(Array.from(bytes, b => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 function unpackGame(text) {
@@ -1904,7 +1908,7 @@ function cleanGame(o) {
   c.boxes = (Array.isArray(from.boxes) ? from.boxes : []).slice(0, MAX_BOXES).map(cleanBox).filter(Boolean);
   c.objs = cleanObs((Array.isArray(from.objs) ? from.objs : []).slice(0, MAX_OBJS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null));
   loadRooms(c, from);
-  c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); c.tune = from.tune; tidySounds(c); c.mats = from.mats; c.wear = from.wear; c.meshes = from.meshes; tidyArt(c);
+  c.sounds = (Array.isArray(from.sounds) ? from.sounds : []).slice(0, MAX_SOUNDS).map(x => x && typeof x === "object" ? {...x, name:words(x.name, 20)} : null); for(const key of tuneKeys)c[tuneProp(key)]=from[tuneProp(key)]; tidySounds(c); c.mats = from.mats; c.wear = from.wear; c.meshes = from.meshes; tidyArt(c);
   const fids = Object.create(null); if (Array.isArray(from.funcs)) c.funcs = [];
   (Array.isArray(from.funcs) ? from.funcs : []).slice(0, MAX_FUNCS + MAX_OBJS * MAX_OWN).forEach((f, i) => { if (!f || typeof f.id !== "string" || own(fids, f.id)) return; const n = cleanFunc({...f, id:f.id === "func" ? "func" : "fn" + (i + 1), name:words(f.name, 20), ins:Array.isArray(f.ins) ? f.ins.slice(0, 20).map(p => p && typeof p === "object" ? {...p, name:words(p.name, 20), val:typeof p.val === "string" ? words(p.val, 40) : p.val} : null) : null}, c.funcs, c.objs); if (n) { fids[f.id] = n.id; c.funcs.push(n); } });
   let next = 20; if (!Array.isArray(from.funcs)) fids.func = "func";

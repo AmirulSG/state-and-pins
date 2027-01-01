@@ -117,7 +117,7 @@ const SCALE = [0,2,4,7,9,12,14,16], NOTES = ["C","D","E","G","A","high C","high 
 let tuneOn = null, tuneAt = 0, tuneStep = 0;
 /* Call it on every frame. It writes the next notes a moment before they are due. rate and loud belong to the game. own is the learner's tune, for the name "mine". */
 function playTune(name, rate, loud = 1, own) {
-  const t = name === "mine" ? own && ownTune(own) : has(TUNES, name || "") ? TUNES[name] : null; if (S.mute || !t) { tuneOn = null; return; } const ctx = speakers(); if (!ctx) return;
+  const t = tuneKeys.includes(name) ? own && ownTune(own) : has(TUNES, name || "") ? TUNES[name] : null; if (S.mute || !t) { tuneOn = null; return; } const ctx = speakers(); if (!ctx) return;
   try {
     if (tuneOn !== name) { tuneOn = name; tuneStep = 0; tuneAt = ctx.currentTime + .06; } const len = 15 / t.bpm / Math.max(.3, rate || 1); if (tuneAt < ctx.currentTime) tuneAt = ctx.currentTime + .03;
     for (; tuneAt < ctx.currentTime + .16; tuneAt += len, tuneStep++) if (loud > .01) tuneNotes(ctx, desk, t, tuneStep, tuneAt, len, loud);

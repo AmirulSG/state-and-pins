@@ -459,7 +459,7 @@ function frame(t) {
   const dt = Math.min(.25, Math.max(0, (t - last) / 1000)); stepFx(dt); last = t;
   for (let d = dt * world.rate; d > 1e-6 && playing && !paused && !world.asking; d -= .05) gameTick(Math.min(.05, d));
   if (paused) return quietAll();
-  if (playing) { playTune(world.tune, world.rate * world.tuneFast, world.tuneLoud, G().cfg.tune); playLoops(world); } drawGame(); drawHud();
+  if (playing) { playTune(world.tune, world.rate * world.tuneFast, world.tuneLoud, slotTune(G().cfg,world.tune)); playLoops(world); } drawGame(); drawHud();
   if (playing) requestAnimationFrame(frame);
 }
 const asksKey = k => Object.values(G().rules).some(r => r.nodes.some(n => n.b === "held" && r.ops[n.id] === k));   // a key that some Is a key held? block wants to know about
